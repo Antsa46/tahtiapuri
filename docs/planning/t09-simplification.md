@@ -70,7 +70,8 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
 ## Seuraavan työn valinta
 
-[S2:n tulos](t09-evidence.md#verkoton-käynnistys) rajaa seuraavan päätöksen
-omistajan menetyksestä palautumiseen (#32). Tarkista ennen jatkoa samaan
-versioon kuuluva näyttö. T11-A voidaan valita erikseen paikallisen
-iltakatsauksen kokeiluun. Kumpikaan ei muuta #10:n ehtoja.
+[S3:n tuloksen](t09-evidence.md#omistajan-menetys) jälkeen tunnista
+yksi minimipaketti (#33) ja vertaa sen osia aiempiin näyttöihin ennen
+uusia ajoja. Pidä isännän palautumisedellytykset erillään vieraan
+hävityksestä. Verkkokoe pysyy suljettuna. T11-A voidaan valita
+erikseen paikallisen iltakatsauksen kokeiluun.

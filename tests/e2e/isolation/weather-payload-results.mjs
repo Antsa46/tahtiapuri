@@ -1,0 +1,393 @@
+import { createHash } from 'node:crypto';
+import { parseActiveOwnerLine } from './weather-active-owner-output.mjs';
+
+const shared = ['origin-guest.exe', 'desktop-launcher.exe', 'copy-bundle.ps1'];
+const roles = ['weather-field-host.exe', 'desktop-fmi-worker.exe', 'weather-role-broker.exe', 'account-field.exe'];
+const cancellation = [
+  'cancelClosed', 'staleRefused', 'extraRefused', 'eofRefused', 'deadlineRefused',
+  'noEnrollment', 'lockVerified', 'noRequest',
+];
+const closure = [
+  'chainVerified', 'slotsRemoved', 'enrolled', 'disabledAtEnrollment',
+  'heldGuardClosed', 'beforeJVerified', 'ownerAccessGranted', 'ownerAccessRevoked', 'recoveryComplete',
+  'baselineAbsent', 'processClosed', 'ownedProfileDeleted', 'profileKeyGone', 'profileHiveGone',
+  'profileCopyGone', 'profileAbsent', 'accountRemoved', 'requestAbsentBefore', 'requestLocked',
+  'requestRemoved', 'closeAbsent', 'requestAbsentAtL', 'requestObservedAfterL', 'requestRemovalObserved',
+  'peersReserved', 'boundCaller', 'removed',
+];
+const ownerStart = ['startupReleased', 'catalogInitiallyFree'];
+const ownerClosure = [...ownerStart, 'catalogHeldAtEnrollment', 'catalogHeldAtReservation', ...closure];
+const ownerRefusal = [
+  ...ownerStart, 'digestRefused', 'noEnrollment', 'catalogReleased',
+  'processClosed', 'removed', 'slotsRemoved', 'closeAbsent',
+];
+const privateRefusal = [
+  ...ownerStart, 'enrolled', 'disabledAtEnrollment', 'catalogHeldAtEnrollment', 'ownerAccessGranted',
+  'requestAbsentBefore', 'peersReserved', 'catalogHeldAtReservation', 'privateRestricted',
+  'requestAbsentAtL', 'privateRefused', 'ownerAccessRevoked', 'disabledAfterRefusal',
+  'reservationOnly', 'processClosed', 'removed', 'closeAbsent',
+];
+const privateRecovery = [
+  ...privateRefusal, 'slotsRemoved', 'reservationClosed', 'recoveryComplete', 'baselineAbsent',
+  'profileKeyGone', 'profileHiveGone', 'profileCopyGone', 'profileAbsent', 'accountRemoved',
+];
+
+function check(condition) {
+  if (!condition) throw new Error('Invalid offline payload trial pair.');
+}
+
+function digest(value) {
+  check(typeof value === 'string' && /^[a-f0-9]{64}$/.test(value));
+  return value;
+}
+
+function identity(value) {
+  check(typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value));
+  return value;
+}
+
+// Pins come from the separate per-run verification, never from the guest.
+function pinned(bytes, expected, limit) {
+  check(Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= limit);
+  const copy = Buffer.from(bytes);
+  check(createHash('sha256').update(copy).digest('hex') === digest(expected));
+  return copy;
+}
+
+function read(bytes, expected, plan = false, terminator = '') {
+  const copy = pinned(bytes, expected, plan ? 16384 : 4096);
+  let value;
+  try {
+    value = JSON.parse(copy.toString('utf8'));
+  } catch {
+    // Do not leak a fragment of a private receipt in a parser diagnostic.
+    check(false);
+  }
+  check(value && typeof value === 'object' && !Array.isArray(value));
+  check(copy.equals(Buffer.from(JSON.stringify(value, null, plan ? 2 : 0) + terminator)));
+  return value;
+}
+
+function instant(value) {
+  check(typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$/.test(value));
+  const ms = Date.parse(value);
+  check(Number.isFinite(ms) && new Date(ms).toISOString() === value.slice(0, 23) + 'Z');
+  return ms;
+}
+
+function exact(record, fields) {
+  check(Object.keys(record).length === Object.keys(fields).length);
+  for (const [name, value] of Object.entries(fields)) {
+    check(Object.hasOwn(record, name) && record[name] === value);
+  }
+}
+
+function authenticatedTrial(data, trusted, control, hostResult) {
+  const plan = read(data.inputs, trusted.inputs, true);
+  const host = read(data.host, trusted.host);
+  const guest = read(data.guest, trusted.guest);
+  const attempt = identity(plan.attempt);
+  const sandboxId = identity(host.sandboxId);
+  check(attempt !== sandboxId && plan.control === control);
+  // Only the two owner-stop trials have an independent connection monitor.
+  // Neither the pinned plan nor the trusted ID can opt out of the other.
+  const monitored = plan.scope === 'disconnected-sandbox-only';
+  check(monitored === Object.hasOwn(trusted, 'sandboxId'));
+  if (monitored) {
+    check(hostResult === 'safeStopVerified' || hostResult === 'activeStopVerified');
+    check(plan.supervisor === 'monitor-v1' && plan.network === false &&
+      plan.sandboxId === sandboxId && trusted.sandboxId === sandboxId);
+  }
+  const availableKiB = host.availableKiB;
+  check(Number.isSafeInteger(availableKiB) && availableKiB >= 12 * 1024 ** 2);
+  exact(host, {
+    attempt, sandboxId, mode: 'authority', availableKiB, memoryMiB: 9216,
+    adminPin: digest(plan.guest.sha256), started: true, guestClosed: true,
+    receiptSeen: true, guestStage: 'complete', control, guestVerified: true,
+    [hostResult]: true,
+    stopExit: 0, stopTimedOut: false,
+    ...(monitored ? { absentAfterStop: true } :
+      { connectClosed: true, connectExit: 0, absentAfterConnect: true }),
+  });
+  const timestampUtc = guest.timestampUtc;
+  const at = instant(timestampUtc);
+  // Host time bounds are whole milliseconds. Reject either edge because
+  // truncating the guest's finer timestamp could hide the event ordering.
+  check(Number.isSafeInteger(trusted.startedMs) && Number.isSafeInteger(trusted.closedMs) &&
+    trusted.startedMs < at && at < trusted.closedMs);
+  const names = control === 'payload-cancellation' ? shared : [...shared, ...roles];
+  check(Object.keys(plan.files).length === names.length);
+  for (const name of names) {
+    const pair = plan.files[name];
+    check(Array.isArray(pair) && pair.length === 2 && digest(pair[0].sha256) === pair[1].sha256);
+  }
+  return { plan, guest, attempt, sandboxId, timestampUtc, monitored };
+}
+
+function trial(data, trusted, control, flags) {
+  const discard = control === 'private-refusal';
+  const { plan, guest, attempt, sandboxId, timestampUtc } = authenticatedTrial(
+    data, trusted, control, discard ? 'denialVerified' : 'cleanupVerified',
+  );
+  const recovered = control === 'private-recovery';
+  const profile = {};
+  if (recovered) {
+    check(typeof guest.ownedProfileDeleted === 'boolean');
+    profile.ownedProfileDeleted = guest.ownedProfileDeleted;
+    profile.profileNotCreated = !guest.ownedProfileDeleted;
+  }
+  const refusalCode = discard || control === 'owner-refusal' ? 1 : 0;
+  exact(guest, {
+    schema: 1, purpose: 'tahtiapuri-offline-' + control, stage: 'complete',
+    code: recovered ? 2713 : refusalCode,
+    attempt, sandboxId, timestampUtc, fresh: true, protected: true, noRemainingImage: true,
+    ...(discard ? {} : { controlFilesRemoved: true }), ...profile,
+    proofRootReleased: true, ...Object.fromEntries(flags.map(key => [key, true])),
+  });
+  return { plan, sandboxId };
+}
+
+// The two stopping points have distinct plans, host verdicts and native
+// outcomes. Both require the original journal and disposal of the guest.
+function ownerStop(data, trusted, active, profiled = false) {
+  const { plan, guest, attempt, sandboxId, timestampUtc, monitored } = authenticatedTrial(
+    data, trusted, 'account-closure', active ? 'activeStopVerified' : 'safeStopVerified',
+  );
+  // Historical receipts predate all four fields. Reject partial upgrades.
+  if (!monitored) {
+    for (const key of ['scope', 'supervisor', 'sandboxId', 'network']) check(!Object.hasOwn(plan, key));
+  }
+  const held = plan.heldForecast;
+  const stage = active ? 'last-owner-before-forecast-ack' : 'last-owner-after-permit-release';
+  check(held?.stage === stage && held.witnessLoss === !active &&
+    held.traffic === false && held.rolesHeld === true && held.dnsAnswer === 'synthetic' &&
+    held.permit === 'guest WFP, loopback interface only' && held.lifecycle === 'shared-account-completion');
+  for (const key of ['manifest', 'overlay', 'sourceSet']) digest(plan[key]);
+  const outcome = active ? {
+    schema: 2, purpose: 'tahtiapuri-offline-active-owner', code: 2814,
+    witnessPin: digest(trusted.witness), deliveryAbsent: true, originalGroupEmpty: true,
+  } : {
+    schema: 1, purpose: 'tahtiapuri-offline-last-owner', code: 2794,
+    guardianInterrupted: true, guardianLossVerified: true,
+  };
+  // Only the pinned guest in this comparison reads its original account's
+  // profile on both sides of the refused restart. Neither state proves removal.
+  if (profiled) {
+    check(monitored && ['absent', 'retained-unloaded'].includes(guest.profileState));
+    Object.assign(outcome, { schema: 3, profileBefore: guest.profileState, profileState: guest.profileState });
+  }
+  // ACL text is diagnostic. The structural access check must succeed independently.
+  check(typeof guest.aclTextMatch === 'boolean');
+  exact(guest, {
+    ...outcome, stage: 'complete',
+    attempt, sandboxId, timestampUtc, fresh: true, protected: true, catalogInitiallyFree: true,
+    startupReleased: true, enrolled: true, catalogHeldAtEnrollment: true, disabledAtEnrollment: true,
+    ownerAccessGranted: true, requestAbsentBefore: true, peersReserved: true, catalogHeldAtReservation: true,
+    requestAbsentAtL: true, ownerTransferred: true, childReadBack: true, requestObservedAfterL: true,
+    noClosePublished: true, lastOwnerStopped: true, chainVerified: true, boundCaller: true,
+    usedAccountClosed: true,
+    aclTextMatch: guest.aclTextMatch, restartRefused: true, journalUnchanged: true,
+    accessUnchanged: true, requestRetained: true, processClosed: true, noRemainingImage: true,
+    proofRootReleased: true, closeAbsent: true,
+  });
+  const observer = read(data.observer, trusted.observer);
+  const times = ['requestMs', 'acceptedMs', 'callerEndMs', 'pendingMs', 'ownerEndMs', 'durationMs'];
+  let previous = -1;
+  for (const key of times) {
+    check(Number.isSafeInteger(observer[key]) && observer[key] > previous);
+    previous = observer[key];
+  }
+  exact(observer, {
+    attempt, driverPin: digest(plan.host.sha256), inputsPin: trusted.inputs, hostPin: trusted.host,
+    seenId: sandboxId, ok: true, callerExit: 47, pendingAfterExit: true, callerClosed: true,
+    ownerClosed: true, driverExit: 0, guestAbsent: true, lockFree: true, streamsClosed: true,
+    receiptsBound: true, ...Object.fromEntries(times.map(key => [key, observer[key]])),
+    ...(monitored ? { submitted: true, connectClosed: true, connectExit: 0, connectStreams: true } : {}),
+    ...(active ? { guestPin: trusted.guest } : {}),
+  });
+  return { attempt, sandboxId, plan, monitored, durationMs: observer.durationMs, profileState: guest.profileState };
+}
+
+// The guardian stops during the held forecast. The last owner stops later,
+// after permit release. Only disposal of this particular guest is attested.
+export function verifyLastOwnerStop(data, trusted) {
+  ownerStop(data, trusted, false);
+  return { restartRefused: true, requestRetained: true, recovery: 'guest-disposal' };
+}
+
+export function verifyProfiledLastOwnerStop(data, trusted) {
+  const trial = ownerStop(data, trusted, false, true);
+  monitorClosure(trial, data, trusted);
+  return { restartRefused: true, requestRetained: true, recovery: 'guest-disposal', profileState: trial.profileState };
+}
+
+// Consume the independent read-only creator's observation. Its native
+// clock and OS checks must run in the guest. Host elapsed time cannot
+// stand in for permission lifetime, nor does this grant permission to run.
+export function verifyActiveOwnerStop(data, trusted) {
+  const trial = activeOwnerStop(data, trusted);
+  // A v2 observation is only meaningful with the paired build, raw
+  // creator stream and independent shutdown receipts.
+  check(!Object.hasOwn(trial.plan.heldForecast, 'retainedReader'));
+  return trial.result;
+}
+
+function activeOwnerStop(data, trusted, profiled = false) {
+  const trial = ownerStop(data, trusted, true, profiled);
+  const { attempt, sandboxId, plan } = trial;
+  check(plan.heldForecast.observationHeader === digest(trusted.observation));
+  const witness = read(data.witness, trusted.witness);
+  const { activeMs, stoppedMs, withdrawnMs, limitMs } = witness;
+  for (const t of [activeMs, stoppedMs, withdrawnMs, limitMs]) check(Number.isSafeInteger(t));
+  // Consecutive samples may share a Windows tick. The native reader
+  // enforces the event sequence, even if the elapsed offsets are equal.
+  check(0 <= activeMs && activeMs <= stoppedMs && stoppedMs <= withdrawnMs &&
+    withdrawnMs < limitMs && limitMs <= 2500 - 2 * 32);
+  exact(witness, {
+    schema: 1, purpose: 'tahtiapuri-offline-active-observation', attempt, sandboxId,
+    creatorPin: plan.files['origin-guest.exe'][0].sha256,
+    stage: plan.heldForecast.stage, ownerExit: 2812, limitedCallerExit: 2813,
+    originalOwner: true, originalAccount: true, sameRoute: true, originalBlockPair: true,
+    lookupWithdrawn: true, forecastHeld: true, originalForecast: true, bothPermitsGone: true,
+    blocksRechecked: true, accountDisabled: true, beforeAck: true, forcedByCreator: false,
+    activeMs, stoppedMs, withdrawnMs, limitMs,
+  });
+  const post = read(data.post, trusted.post);
+  exact(post, {
+    attempt, sandboxId, observerPin: trusted.observer, guestPin: trusted.guest,
+    sameGuestAbsent: true, trialLockFree: true, connectClosed: true,
+  });
+  return { ...trial, witness, result: { restartRefused: true, requestRetained: true, recovery: 'guest-disposal',
+    stage: plan.heldForecast.stage, withdrawnMs, limitMs } };
+}
+
+// Only the Windows monitor brackets the guest. The post-check is a second
+// Windows process. Never compare its timestamp with a WSL capture timestamp.
+function monitorClosure(trial, data, trusted) {
+  const { attempt, sandboxId, durationMs } = trial;
+  const { startedMs, closedMs } = trusted;
+  exact(read(data.outer, trusted.outer), {
+    attempt, sandboxId, monitorPin: digest(trusted.monitor), recovered: false, settled: true,
+    startMs: startedMs, monitorExit: 0, streamsClosed: true, verified: true,
+    monitorClosed: true, endMs: closedMs,
+  });
+  check(durationMs <= closedMs - startedMs);
+  const post = read(data.postRaw, trusted.postRaw, false, '\r\n');
+  exact(post, { attempt, sandboxId, sameGuestAbsent: true, trialLockFree: true, checkedUtc: post.checkedUtc });
+  const checkedMs = instant(post.checkedUtc);
+  check(checkedMs > closedMs);
+  return checkedMs;
+}
+
+function monitoredPair(before, after, control, interruption, trusted, version) {
+  check(trusted.control.monitor !== trusted.interruption.monitor);
+  const checkedMs = monitorClosure(before, control, trusted.control);
+  check(checkedMs < trusted.interruption.startedMs);
+  monitorClosure(after, interruption, trusted.interruption);
+  const bytes = pinned(interruption.creatorOutput, trusted.interruption.creatorOutput, 36);
+  const offsets = parseActiveOwnerLine(bytes, version);
+  for (const [key, value] of Object.entries(offsets)) check(value === after.witness[key]);
+}
+
+// Different from a paired control running twice with the same lease.
+// Each trial needs its own reviewed package and a fresh helper trio.
+export function verifyOwnerStopComparison(control, interruption, trusted) {
+  return compareStops(control, interruption, trusted, 1);
+}
+
+// An explicit entry point stops an old record or a missing version pin
+// from silently turning the retained-journal check into a v1 replay.
+export function verifyRetainedOwnerStopComparison(control, interruption, trusted) {
+  return compareStops(control, interruption, trusted, 2);
+}
+
+export function verifyProfiledOwnerStopComparison(control, interruption, trusted) {
+  // Guest schema 3 adds profile evidence. The native timing frame remains v2.
+  return compareStops(control, interruption, trusted, 2, true);
+}
+
+function compareStops(control, interruption, trusted, version, profiled = false) {
+  const packages = trusted.packages;
+  check(packages && packages.control === trusted.control.inputs &&
+    packages.interruption === trusted.interruption.inputs &&
+    packages.observation === trusted.interruption.observation);
+  const payload = digest(packages.payload);
+  const before = ownerStop(control, trusted.control, false, profiled);
+  const after = activeOwnerStop(interruption, trusted.interruption, profiled);
+  check(before.monitored === after.monitored);
+  const retained = version === 2;
+  check(!Object.hasOwn(before.plan.heldForecast, 'retainedReader'));
+  for (const source of [packages, trusted.interruption, after.plan.heldForecast])
+    check(Object.hasOwn(source, 'retainedReader') === retained);
+  if (retained) {
+    const reader = digest(packages.retainedReader);
+    check(before.monitored && reader !== packages.observation && reader !== after.plan.heldForecast.recoveryHeader &&
+      reader === trusted.interruption.retainedReader && reader === after.plan.heldForecast.retainedReader);
+  }
+  if (before.monitored) monitoredPair(before, after, control, interruption, trusted, version);
+  check(new Set([before.attempt, before.sandboxId, after.attempt, after.sandboxId]).size === 4);
+  check(trusted.control.closedMs < trusted.interruption.startedMs);
+  const a = before.plan, b = after.plan;
+  for (const key of ['manifest', 'overlay']) check(a[key] === b[key]);
+  for (const key of ['guest', 'host']) check(a[key].sha256 !== b[key].sha256);
+  const variable = ['origin-guest.exe', 'weather-field-host.exe', 'account-field.exe'];
+  const fixed = ['copy-bundle.ps1', 'desktop-launcher.exe', 'desktop-fmi-worker.exe', 'weather-role-broker.exe'];
+  const pins = fixed.map(key => a.files[key][0].sha256);
+  for (const key of fixed) check(a.files[key][0].sha256 === b.files[key][0].sha256);
+  for (const key of variable) pins.push(a.files[key][0].sha256, b.files[key][0].sha256);
+  check(new Set(pins).size === pins.length);
+  return { control: 'last-owner-after-permit-release', interruption: after.result, guests: 2, payload,
+    ...(profiled ? { profiles: { control: before.profileState, interruption: after.profileState } } : {}),
+    ...(retained ? { retainedJournalReadBack: true } : {}) };
+}
+
+// Only compare already verified runs. The host records closedMs after checking
+// the guest is absent and the connection has ended. Guest timestamps alone
+// cannot establish that the two disposable environments never overlapped.
+function sameBuild(first, second, before, after, names) {
+  check(first.sandboxId !== second.sandboxId && before.closedMs < after.startedMs);
+  const a = first.plan;
+  const b = second.plan;
+  check(a.attempt === b.attempt && a.guest.sha256 !== b.guest.sha256);
+  for (const key of ['manifest', 'overlay', 'sourceSet']) check(digest(a[key]) === b[key]);
+  for (const name of names) check(a.files[name][0].sha256 === b.files[name][0].sha256);
+}
+
+export function verifyPayloadPair(cancel, proceed, trusted) {
+  const first = trial(cancel, trusted.cancel, 'payload-cancellation', cancellation);
+  const second = trial(proceed, trusted.proceed, 'account-closure', ['preflightReleased', ...closure]);
+  sameBuild(first, second, trusted.cancel, trusted.proceed, shared);
+  return { controls: 5, packageTrials: 1, guests: 2 };
+}
+
+// Unlike the creator-only control, both guests receive every role image.
+// One altered fixture must be refused by the authenticated owner itself.
+export function verifyOwnerPayloadPair(intact, altered, trusted) {
+  const first = trial(intact, trusted.intact, 'account-closure', ownerClosure);
+  const second = trial(altered, trusted.altered, 'owner-refusal', ownerRefusal);
+  sameBuild(first, second, trusted.intact, trusted.altered, [...shared, ...roles]);
+  return { controls: 1, packageTrials: 1, guests: 2 };
+}
+
+export function verifyPrivatePayloadPair(intact, restricted, trusted) {
+  const first = trial(intact, trusted.intact, 'account-closure', ownerClosure);
+  const second = trial(restricted, trusted.restricted, 'private-refusal', privateRefusal);
+  sameBuild(first, second, trusted.intact, trusted.restricted, [...shared, ...roles]);
+  return { controls: 1, packageTrials: 1, guests: 2, recovery: 'guest-disposal' };
+}
+
+function recoveredPair(intact, restricted, trusted, additional) {
+  const first = trial(intact, trusted.intact, 'account-closure', [...ownerClosure, ...additional]);
+  const second = trial(restricted, trusted.restricted, 'private-recovery', [...privateRecovery, ...additional]);
+  sameBuild(first, second, trusted.intact, trusted.restricted, [...shared, ...roles]);
+  return { controls: 1, packageTrials: 1, guests: 2, recovery: 'verified-before-disposal' };
+}
+
+export function verifyRecoveredPayloadPair(intact, restricted, trusted) {
+  return recoveredPair(intact, restricted, trusted, []);
+}
+
+export function verifyTransferredPayloadPair(intact, restricted, trusted) {
+  const pair = recoveredPair(intact, restricted, trusted, ['ownerTransferred', 'childReadBack']);
+  return { ...pair, transfer: 'owner' };
+}

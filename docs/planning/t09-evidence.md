@@ -1,7 +1,8 @@
-# T09 – aiempi näyttö ja verkoton käynnistys
+# T09 – verkottomien kokeiden näyttö
 
-**S2 (#31) osoitti suojatun käynnistyksen ja hylkäyksen kahdessa
-verkottomassa vieraskokeessa.** Katso [tulos ja sen rajat](#verkoton-käynnistys).
+**S3 (#32) osoitti turvallisen pysähtymisen viimeisen omistajan poistuessa.**
+Katso [palautumisen rajat](#omistajan-menetys) ja
+[S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
 Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
 
@@ -74,3 +75,46 @@ läpäisseessä tapauksessa. Keskeytyneistä yrityksistä ei päätellä palautu
 Isännän häiriöpalautuminen, minimipaketti ja verkkohaku kuuluvat
 [omiin vaiheisiinsa](t09-simplification.md#kuusi-erikseen-arvioitavaa-tulosta).
 Noudata [verkkokäytön ehtoja](../architecture/security-and-permissions-plan.md#hyväksymisnäyttö-ennen-verkkokäyttöä).
+
+## Omistajan menetys
+
+S3 (#32) käytti kahta erillistä verkotonta Windows Sandbox -vierasta.
+Koesarjassa 190 lähtökohtana oli `d6441ad` ja paikallinen tekninen työpuu.
+Molemmat käyttivät samaa sovellusaineistoa. Kummallakin oli omat
+tunnisteensa, kolme sitä varten käännettyä apuohjelmaa ja oma kuittiketjunsa.
+Nimikyselyn vastaus oli synteettinen. Luvat koskivat vain vieraan
+loopback-liitäntää. Verkkoliikennettä ei tarvittu.
+
+| Keskeytys | Todettu vaikutus |
+| --- | --- |
+| Valvoja poistui, ulompi omistaja säilyi (aiempi 154/59) | Alkuperäisten kahvojen haltija varmisti sulun ja poisti omat tiedostot, käyttäjäprofiilin ja koetilin. Näyttö koskee tuota koontia. Lukon avaaminen ja aloitustarkistus ovat sittemmin muuttuneet. |
+| Viimeinen omistaja poistui luvan päätyttyä (190, vertailu) | Lupa oli poistunut ennen keskeytystä. Käytetyn yrityksen käynnistys estyi alkuperäisen pyyntömerkin säilyessä. |
+| Viimeinen omistaja poistui ennen ennusteen kuittausta (190, aktiivinen) | Erillinen luojaprosessi havaitsi alkuperäisen ennusteluvan voimassa, omistajan päättyneen ja molempien lupien poistuneen määräajassa. Alkuperäiset estot säilyivät. Lukijan ajoitusrivi vastasi saman yrityksen havaintokuittia. |
+
+Kummassakin uudessa kokeessa prosessiryhmä tyhjeni ja tili pysyi pois
+käytöstä. Ennen kiellettyä uudelleenkäynnistystä ja sen jälkeen saman
+käyttäjätunnisteen profiili löytyi levyltä lataamattomana. Tarkistus koski
+nimettyä käyttäjäprofiilia. Pyyntömerkki, muut alkuperäiset merkit ja
+oikeuksien rakenne säilyivät. Oikeuksien tekstiesitys poikkesi.
+Tarkistin vaati rakenteellisen vastaavuuden erikseen.
+
+Kun omistajuus jäi epävarmaksi, koe ei poistanut yksittäisiä kohteita.
+Siivous perustui koko kertavieraan hävittämiseen. Isäntä varmisti kummankin
+vieraan, ajurien ja ohjausyhteyden sulun sekä koelukon vapautumisen.
+[Profiilihavainto](../../tests/e2e/isolation/native/weather-offline-profile-observation.ps1)
+ja [kuittitarkistin](../../tests/e2e/isolation/weather-payload-results.mjs)
+hylkäävät puuttuvan, ristiriitaisen tai muuttuneen tilan tässä vertailussa.
+Vanhemmista kuiteista ei päätellä profiilin tilaa.
+
+**Keskeytys 2845.** Kokeessa 182 valmistelija ehti luoda kuitin.
+Virhevaihe kattoi useita tarkistuksia ja luovutuksen. Tarkka syy, kuitin
+kulutus, uudelleenkäytön esto ja vieraan sisäinen siivous jäivät avoimiksi.
+Päätös käsitellään käytettynä. Vaikutus rajautui verkottomaan kertavieraaseen,
+jonka poistuminen ja ohjausyhteyden sulku varmistettiin erikseen.
+Myöhempi onnistuminen eri koonnilla ei selvitä vanhaa virhettä.
+
+**Ennen verkkopäätöstä** tarvitaan vielä saman minimipaketin näyttö,
+luotettu myöntäjä ja toimitus sekä isännälle soveltuva tapa tunnistaa
+ja siivota jäljelle jääneet luvat, estot, tili, profiili, tiedostot ja
+prosessit myös alkuperäisten kahvojen kadottua. Epävarma omistajuus
+estää poistamisen ja selvittämätön jäännös estää verkkokokeen.

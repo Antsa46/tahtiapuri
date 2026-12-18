@@ -1,0 +1,169 @@
+import { createHash } from 'node:crypto';
+import { payloadCatalog } from './weather-payload-catalog.mjs';
+
+const owner = 'origin-guest.exe', host = 'weather-field-host.exe', peer = 'account-field.exe';
+const worker = 'desktop-fmi-worker.exe', broker = 'weather-role-broker.exe', desktop = 'desktop-launcher.exe';
+const images = [owner, host, peer, worker, broker, desktop];
+const members = [...images, 'copy-bundle.ps1'];
+const hash = data => createHash('sha256').update(data).digest('hex');
+const invalid = () => new Error('Invalid offline weather package.');
+function check(condition) { if (!condition) throw invalid(); }
+
+function fields(value, keys) {
+  check(value && typeof value === 'object' && !Array.isArray(value) && Reflect.ownKeys(value).length === keys.length);
+  for (const key of keys) {
+    const field = Object.getOwnPropertyDescriptor(value, key);
+    check(field?.enumerable && Object.hasOwn(field, 'value'));
+  }
+}
+
+function verified(bytes, pin, limit) {
+  check(Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= limit);
+  const copy = Buffer.from(bytes);
+  check(hash(copy) === pin);
+  return copy;
+}
+
+function read(bytes, sha256, pretty = false) {
+  const copy = verified(bytes, sha256, 64 * 1024);
+  const data = JSON.parse(copy.toString('utf8'));
+  check(copy.equals(Buffer.from(JSON.stringify(data, null, pretty ? 2 : 0))));
+  return data;
+}
+
+function containsOnce(bytes, value) {
+  const index = bytes.indexOf(value);
+  check(index >= 0 && bytes.lastIndexOf(value) === index);
+}
+
+// No paths from the plan are opened. The caller supplies both copies, the reviewed
+// manifest buffers and independent pins. This only compares disconnected builds.
+// The guest stages origin-guest.exe as weather-consent.exe after checking its bytes.
+export function offlineWeatherPackage(data, trusted) {
+  return comparePackage(data, trusted, false);
+}
+
+// Keep the new timing witness out of the historical stop controls.
+export function offlineActiveOwnerPackage(data, trusted) {
+  return comparePackage(data, trusted, true);
+}
+
+// Never pass guest-provided "comparison results" to the receipt reader.
+// The reviewed plan pins bind the two byte comparisons to their receipts.
+export function offlineOwnerPackages(control, interruption) {
+  const a = offlineWeatherPackage(control.data, control.trusted);
+  const b = offlineActiveOwnerPackage(interruption.data, interruption.trusted);
+  check(a.payload.sha256 === b.payload.sha256 && a.sha256 !== b.sha256 &&
+    control.trusted.reader === interruption.trusted.reader &&
+    control.trusted.plan !== interruption.trusted.plan);
+  return Object.freeze({
+    control: control.trusted.plan, interruption: interruption.trusted.plan,
+    observation: interruption.trusted.observation, payload: a.payload.sha256,
+    ...(Object.hasOwn(interruption.trusted, 'retainedReader') ?
+      { retainedReader: interruption.trusted.retainedReader } : {}),
+  });
+}
+
+function comparePackage(data, trusted, active) {
+  try {
+    const retained = active && Object.hasOwn(trusted, 'retainedReader');
+    const keys = ['plan', 'payload', 'reader'];
+    if (active) keys.push('observation');
+    if (retained) keys.push('retainedReader');
+    fields(trusted, keys);
+    fields(data, ['plan', 'payload', 'reader', 'files', 'builds', 'proof']);
+    const plan = read(data.plan, trusted.plan, true);
+    const held = plan.heldForecast;
+    check(Object.hasOwn(held, 'retainedReader') === retained);
+    if (retained) {
+      check(typeof trusted.retainedReader === 'string' && /^[a-f0-9]{64}$/.test(trusted.retainedReader) &&
+        held.retainedReader === trusted.retainedReader && held.retainedReader !== trusted.observation &&
+        held.retainedReader !== held.recoveryHeader);
+    }
+    check(plan.control === 'account-closure' && held.traffic === false && held.rolesHeld === true &&
+      held.dnsAnswer === 'synthetic' && held.permit === 'guest WFP, loopback interface only' &&
+      held.lifecycle === 'shared-account-completion' && held.witnessLoss === !active);
+    if (active) {
+      check(held.stage === 'last-owner-before-forecast-ack' &&
+        typeof trusted.observation === 'string' && /^[a-f0-9]{64}$/.test(trusted.observation) &&
+        held.observationHeader === trusted.observation && held.recoveryHeader !== trusted.observation);
+    } else {
+      check(['guardian-loss-before-forecast-release', 'last-owner-after-permit-release'].includes(held.stage));
+    }
+    const payload = payloadCatalog(data.payload);
+    check(payload.sha256 === trusted.payload && data.payload.build.sha256 === plan.manifest);
+    const { launcher } = JSON.parse(data.payload.build.bytes.toString('utf8'));
+    const app = JSON.parse(data.payload.pins.bytes.toString('utf8'));
+    const workerPin = app.files.find(file => file.path === 'native/weather/desktop-fmi-worker.exe');
+    const reader = verified(data.reader, trusted.reader, 64 * 1024);
+
+    fields(plan.files, members);
+    fields(data.files, members);
+    const bytes = new Map(), pins = new Map();
+    for (const name of members) {
+      const pair = plan.files[name], copies = data.files[name];
+      check(Array.isArray(pair) && pair.length === 2 && Array.isArray(copies) && copies.length === 2);
+      const pin = pair[0].sha256;
+      const source = verified(copies[0], pin, 1024 ** 2);
+      check(pair[1].sha256 === pin && source.equals(verified(copies[1], pin, 1024 ** 2)));
+      bytes.set(name, source);
+      pins.set(name, pin);
+    }
+    check(new Set(pins.values()).size === members.length);
+    function matches(name, row) {
+      check(row.sha256 === pins.get(name) && row.bytes === bytes.get(name).length);
+    }
+    matches(desktop, launcher);
+    matches(worker, workerPin);
+
+    // The host manifest pins the owner and peer indirectly via its reviewed
+    // input receipt. Never rely on the image's filename or a self-reported hash.
+    check(Array.isArray(plan.basis) && plan.basis.length === 6);
+    const [supervisor, receipt, caller, engine, bridge, permit] = plan.basis;
+    const chain = read(data.proof, receipt.sha256, true);
+    check(Array.isArray(chain.proof) && chain.proof.length === 9 && Array.isArray(chain.caller) && chain.caller.length === 2);
+    const expected = [engine.sha256, pins.get(worker), bridge.sha256, pins.get(broker),
+      plan.manifest, pins.get(desktop), permit.sha256, pins.get(peer), trusted.reader];
+    check(expected.every((sha, i) => chain.proof[i].sha256 === sha));
+    check(chain.caller[0].sha256 === caller.sha256 && chain.caller[1].sha256 === pins.get(owner));
+    check(plan.arguments[1] === pins.get(host) && plan.arguments[2] === supervisor.sha256 &&
+      plan.arguments[3] === receipt.sha256 && held.peerReceipt === chain.peer.sha256);
+    fields(data.builds, [host, owner, worker, broker, peer]);
+    for (const [name, ref] of [[host, supervisor], [owner, caller], [worker, engine], [broker, bridge], [peer, permit]]) {
+      const build = read(data.builds[name], ref.sha256);
+      check(build.schema === 1 && build.scope === 'compile-only' && build.file === name);
+      matches(name, build);
+      if (name === owner || name === host) {
+        const input = name === owner ? held.recoveryHeader : chain.header.sha256;
+        check(typeof input === 'string' && /^[a-f0-9]{64}$/.test(input) &&
+          build.sourceFiles.filter(row => row.sha256 === input).length === 1);
+      }
+      if (active) {
+        const uses = build.sourceFiles.filter(row => row.sha256 === trusted.observation);
+        check(uses.length === (name === owner ? 1 : 0));
+        if (retained) {
+          const readers = build.sourceFiles.filter(row => row.sha256 === trusted.retainedReader);
+          check(readers.length === (name === owner ? 1 : 0));
+        }
+      }
+    }
+
+    // These are consistency checks on already pinned artifacts, never proof of
+    // runtime behaviour. Avoid a circular dependency on the final package hash.
+    for (const name of [broker, desktop]) containsOnce(bytes.get(name), pins.get(worker));
+    for (const name of [peer, owner, host]) {
+      for (const dependency of [worker, broker, desktop]) containsOnce(bytes.get(name), pins.get(dependency));
+    }
+    for (const name of [owner, host]) containsOnce(bytes.get(name), pins.get(peer));
+    containsOnce(bytes.get(owner), payload.sha256);
+    containsOnce(bytes.get(host), pins.get(owner));
+    containsOnce(bytes.get(host), reader);
+    const transcript = createHash('sha256').update('tahtiapuri-offline-package-v1\n');
+    for (const value of [trusted.plan, payload.sha256, trusted.reader]) transcript.update(value + '\n');
+    for (const name of members) transcript.update([name, bytes.get(name).length, pins.get(name)].join('\t') + '\n');
+    return { scope: 'offline-comparison', sha256: transcript.digest('hex'), payload, helpers: 3 };
+  } catch {
+    // Parsing errors must not echo any portion of a private document.
+    throw invalid();
+  }
+}
