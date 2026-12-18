@@ -81,6 +81,33 @@ käynnistys-/istuntokontekstin perusteella; asiakkaan lähettämä roolikenttä 
 riitä. Tarpeettomat kahvat, ympäristöarvot ja salaisuudet eivät periydy lapsille.
 Uutta työtä ei oteta vastaan vanhalla käynnistyksellä tai suljetulla yhteydellä.
 
+### Säähaun yhteys käyttöversiossa
+
+**Sovittu tavoite (#33).** Kun [UC-04](../product/observing-session-use-cases.md#uc-04-sääpäivitys)
+sallii uuden haun, käytä Windowsin valitsemaa yhteyttä. Se voi olla VPN
+tai tavallinen yhteys. Tunniste ei ole asetus eikä käyttöversion koontitieto.
+Uusi haku saa tarkistaa eri liitännän. Edellisen haun lupa ei siirry.
+
+1. Luotettu ohjain tarkistaa Windowsin reitin kohteelle ja nimikäytännön.
+   Se sitoo liitännän alkuperäiseen pyyntöön ja sen määräaikaan. Malli,
+   renderer ja säätyöntekijä eivät valitse kohdetta tai reittiä.
+2. Jos tarvitaan nimikysely, rajaa ensimmäinen lupa säätyöntekijän
+   salattuun kyselyyn kiinteästä FMI-nimestä. Verkoton todentaja tarkistaa
+   vastauksen. Varmista nimikyselyluvan poistuminen ennen ennustelupaa.
+3. Tarkista myös todennetun FMI-osoitteen reitti. Vaadi sama liitäntä,
+   hyväksytty työntekijä, TCP 443 ja voimassa oleva pyyntö. Salli vain
+   kiinteä ennustekysely varmennetulle FMI-palvelimelle. Pelkkä IP-osoite
+   ja portti eivät yksilöi HTTPS-pyyntöä.
+4. Puuttuva tai ristiriitainen havainto, liitännän vaihtuminen, peruutus,
+   määräajan ylitys tai omistajan menetys keskeyttää haun. Sulje yhteys,
+   varmista lupien poistuminen ja käsittele epävarma siivous esteenä
+   seuraavalle haulle. Älä vaihda reittiä tai yritä uudelleen kesken haun.
+
+Tämä päätös koskee tuotteen toimintaa. Se ei anna verkkolupaa kokeisiin.
+S4 pysyy verkottomana. S5:n ehdollinen kertakoe edellyttää edelleen
+hyväksyttyä VPN-yhteyttä. VPN:lle sovittu nimikäytännön erityisehto ei
+laajene muihin yhteyksiin. Käyttöversion toiminta on vielä todennettava.
+
 ### Avustajan käynnistämät pysyvät muutokset
 
 Sovittu 3.11.2026: tallennettujen havaintopaikkojen lisääminen, muokkaus ja

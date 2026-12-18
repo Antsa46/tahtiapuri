@@ -1,6 +1,6 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on edennyt [yhteisen paketin vertailuun](#yhteisen-paketin-vertailu).**
+**S4 (#33) on edennyt [hakukohtaisen liitännän tarkistukseen](#hakukohtainen-liitäntä).**
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -151,3 +151,25 @@ muuttuneen sääpolun ja käynnistimen vaikutukset estoihin, peruutukseen,
 selainprofiilin siivoukseen ja uudelleenavaukseen. Osoita mallin
 jatkopyyntö ja molemmat sulkutavat. Pidä MCP kiinni erillisen kokeen
 ulkopuolella. Isännän palautumisedellytykset ja verkkopäätös ovat avoinna.
+
+## Hakukohtainen liitäntä
+
+[Käyttöversion päätös](../architecture/security-and-permissions-plan.md#säähaun-yhteys-käyttöversiossa)
+erottaa vaihtuvan liitännän ohjelman koonnista. Vanhan kenttäkokeen
+tarkistus osoitti, että reitin vaihtaminen muutti käännökseen menevää
+aineistoa. Varattua yritystä ei voinut siirtää uudelle reitille.
+
+Uusi [C++17-tarkistin](../../apps/desktop/native/weather-request-route.h)
+vertaa suojattuun aloitukseen tarkoitettua 48 tavun kenttää alkuperäiseen
+pyyntöön ja tuoreeseen liitäntähavaintoon. Se ei myönnä oikeuksia.
+[Komponenttitesti](../../apps/desktop/native/weather-request-route.test.cpp)
+tarkisti kaksi pyyntöä samoilla ja eri liitännöillä. Se hylkäsi
+keskenään vaihdetut luvat, väärän vaiheen, vaihtuneen kohteen, vanhentuneen
+luvan sekä muuttuneen, liian lyhyen tai liian pitkän reittikentän.
+Molempien vaiheiden jokaisen tavun muutosta kokeiltiin erikseen.
+
+Testi läpäisi tavallisena sekä optimoituna `NDEBUG`-käännöksenä.
+Microsoftin kääntäjä tarkisti syntaksin. Riippumaton katselmus hyväksyi
+tuloksen muistitestinä. Windowsin reitin luku, suojatun aloituksen
+lähettäjä ja vastaanottaja, kohdekohtainen verkkorajoitus ja siivous
+vaativat vielä yhteisen kokeen. Kenttäkoonnin sidonta on ennallaan.

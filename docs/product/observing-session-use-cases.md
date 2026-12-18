@@ -96,6 +96,11 @@ Molemmat käynnistäjät kutsuvat samaa backendin sääkäyttötapausta.
 Sääroolilla on vain nimetty ennustetyökalu; ulkoisen HTTPS-pyynnön tekee
 rajattu säätyöntekijä. Teknistä kutsusopimusta ei päätetä tässä dokumentissa.
 
+Uusi haku voi käyttää Windowsin valitsemaa yhteyttä myös ilman VPN:ää.
+Käyttäjän ei tarvitse valita verkkosovitinta paikan vaihtuessa. Jos
+liitäntä vaihtuu kesken haun, päivitys keskeytyy ja käyttäjä voi aloittaa
+uuden haun. Katso [yhteyden ehdot](../architecture/security-and-permissions-plan.md#säähaun-yhteys-käyttöversiossa).
+
 Kustakin havaintopaikasta säilyy viimeisin onnistunut ennuste myös seuraavaan
 käynnistykseen. Käyttäjä näkee ennusteen iän ja kattaman ajanjakson;
 vanhaa ennustetta ei esitetä tuoreena. Välimuistin puute tai vanheneminen

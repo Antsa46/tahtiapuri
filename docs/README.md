@@ -20,6 +20,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Nykyhetken kartta, katsaus, keskustelun karttaohjaus, sääasetukset ja poikkeukset | [product/observing-session-use-cases.md](product/observing-session-use-cases.md) |
 | Valittu kansiorakenne A, moduulit, kerrokset ja prosessien kulkureitit | [architecture/base-architecture.md](architecture/base-architecture.md) |
 | Osien oikeudet, malliprosessin ajotapa ja eristyksen vaiheistus sekä Windows-/kontti-/VM-vertailu | [architecture/security-and-permissions-plan.md](architecture/security-and-permissions-plan.md) |
+| Säähaun yhteys käyttöversiossa sekä liitännän vaihto hakujen välillä | [Säähaun yhteys](architecture/security-and-permissions-plan.md#säähaun-yhteys-käyttöversiossa) |
 | Backendin ja MCP:n eristyksen vaiheistus sekä ensimmäisen Node-stdio-kokeen rajaus | [architecture/backend-mcp-isolation.md](architecture/backend-mcp-isolation.md) |
 | Pitkäikäinen natiivibackend, suojattu journal, Global Job ja kaatumispalautus | [architecture/native-backend-runtime.md](architecture/native-backend-runtime.md) |
 | Natiivibackendin kokeet: taivas, kaatumispalautus, vartioitu siirto sekä Electronin CPU-malliyhteisajo | [experiments/native-backend-runtime.md](experiments/native-backend-runtime.md) |

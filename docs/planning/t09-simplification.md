@@ -30,7 +30,7 @@ säilyvät voimassa.
 | --- | --- |
 | Toistuvat ajot | Yksi taulukko yhdistää pääehdon, paketin ja sen osien tunnisteet, ympäristön, havainnon, puutteen ja seuraavan päätöksen. Käytä muuttumaton havainto vain sen kattamassa osassa. Kohdista uusinta muuttuneeseen kohtaan ja sen vaikutuksiin. |
 | Testien sulku ja profiilit | [S1:n siivouspäätökset](t09-evidence.md#siivouspäätökset) erottavat kaksi tarkoituksella erilaista sulkua ja yhden myöhemmin yhdistettävän ehdokkaan. Tarkista päätös uudelleen, jos käyttötapa muuttuu. |
-| Koonnit | Käytä yhtä koontiluetteloa ja samoja vertailuperusteita. Säilytä nykyinen yrityskohtainen sidonta. Vakio-ohjelman ja kertakohtaisen luvan erottaminen vaatisi oman arkkitehtuuripäätöksen. |
+| Koonnit | Erota [käyttöversion yhteysvalinta](../architecture/security-and-permissions-plan.md#säähaun-yhteys-käyttöversiossa) kenttäkokeen VPN-vaatimuksesta. Pidä yhteinen ohjelmakoonti ja hakukohtainen liitäntä erillään. Osoita uuden sidonnan toimivuus ennen vanhan korvaamista. |
 | Laajuus | Sääsisällön tulkinta ja välimuisti kuuluvat T10:een, asennin T15:een ja toimitusversion uusintanäyttö T16:een. T11-A voi tuottaa verkottoman iltakatsauksen erikseen. |
 
 Jos yhteinen apukoodi ei poista todellista ylläpitotyötä tai peittää eron,
@@ -73,6 +73,7 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 [S4:n vertailu](t09-evidence.md#yhteisen-paketin-vertailu) rajasi
 muutokset lähimpään koontiin nähden. Säilytä sama sovelluksen aloitus
 eri osakokeissa. Älä korvaa puuttuvaa käynnistyshyväksyntää vaihtamalla
-vertailuluettelon tyyppiä. Tarkista ennen uutta koontia, mihin osiin
-VPN-valinnan muutos vaikuttaa. Pidä isännän palautumisedellytykset
+vertailuluettelon tyyppiä. Tarkista ensin verkottomasti, että kahdella
+eri pyynnöllä voi olla eri liitäntä samassa ohjelmakoosteessa ja että
+käynnissä olevan pyynnön vaihto estyy. Pidä isännän palautumisedellytykset
 erillään vieraan hävityksestä. Verkkokoe pysyy suljettuna.
