@@ -12,7 +12,8 @@ Ensimmäisen kokeen testityökalun versio on valittu
 Vitest ja Playwright; todelliset ajokomennot ja raporttipolut ovat
 [paikallisessa kehitysohjeessa](../development/local-development.md).
 Lähderakenteen omistaa [perusarkkitehtuuri](../architecture/base-architecture.md).
-Alla olevat polut kuvaavat tulevaa rakennetta, eivät olemassa olevaa koodia.
+Alla olevat polut ovat sijoitteluesimerkkejä; nykyiset ajokomennot omistaa
+paikallinen kehitysohje.
 
 ## Paikallinen käyttö ja testien ajaminen
 
@@ -229,6 +230,14 @@ Tavalliset automaattitestit toimivat ilman internetiä tai ladattua
 kielimallia. Aika, paikat, sää ja mallivastaukset ovat vakioituja fixtureita;
 kellon nykyhetkeen tai oikeaan käyttäjäprofiiliin ei nojata.
 
+Paikallisen verkkokokeen palvelin sidotaan nimenomaiseen loopback-osoitteeseen.
+Kokeen omistaja sulkee oman kuuntelijansa ja sen omistavan prosessin myös
+virheen, aikakatkaisun ja peruutuksen jälkeen. Se tarkistaa prosessin
+päättymisen ja saman osoitteen, portin ja prosessin kuuntelurivin poistumisen.
+Erikseen sovittu tilapäinen palomuurisääntö poistetaan ja poisto tarkistetaan.
+Myös tarkastajalle tai testiajajalle annetussa toimeksiannossa nimetään
+kokeen omat resurssit ja niiden sulun tarkistus.
+
 Oikean sääpalvelun ja kielimallin kokeet käynnistetään erikseen. Niistä
 kirjataan aineisto, moottori- ja malliversio, kvantisointi, kontekstikoko,
 ajat ja tulokset. Yhden mallin ja usean roolin hyötyä verrataan samalla
@@ -313,6 +322,24 @@ Näyttö ei tarkoita tämän chatin Codex-liitäntää tai OS-verkkorajan hyväk
 Muutos ajetaan ensin sen vastuuseen kohdistuvilla testeillä. E2E ja oikean
 mallin mittaukset tehdään, kun muuttunut käyttäjäpolku tai riski niitä tarvitsee.
 Laajaa matriisia ei ajeta pelkän dokumentaatiomuutoksen vuoksi.
+
+Nimeä ennen ajoa avoin hyväksymisehto, mitä uutta kokeella voi oppia ja miten
+onnistuminen, hylkäys tai epäselvä tulos vaikuttaa seuraavaan päätökseen.
+Valitse pienin ratkaiseva testijoukko. Erota valmistelun, sovelluksen ja ulkoisen
+palvelun tulokset. Kirjaa viimeinen todella saavutettu vaihe.
+
+Uusi koe vain, kun muutos, uusi hypoteesi tai puuttuva näyttö sitä edellyttää.
+Kirjaa uusinnan syy ja vaikutusalue. Laajenna muuttuneen vastuurajan tai
+havainnon perusteella. Noudata [työnjohtajan pysähtymisehtoa](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
+Se ei anna lupaa uusia kertakoetta. Osakoe ei korvaa oikean runtimen, eristyksen
+tai paketin hyväksyntää. Katselmoi muutos vaikutuksineen riippumattomasti
+työohjeen mukaisesti.
+
+Viimeistele pakolliset sopimukset ja koesuunnitelma ennen lopullista
+paikallista hyväksyntäajoa. Sido kuitti base-revisioon, testatun
+lähdesulkeuman tarkisteisiin ja testatun paketin tarkisteeseen myös
+likaisessa työpuussa. Muutos mitattuun lähteeseen tai pakettiin tarvitsee
+vaikutusta vastaavan uudelleentodennuksen.
 
 Kirjaa ajettu komento, tulos ja testaamatta jäänyt. Säilytä ensimmäisen
 virheen havainto; korjauksen jälkeinen vihreä ajo ei selitä alkuperäistä syytä

@@ -14,6 +14,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Julkisten tekstien yksityisyys ja paikallinen kehityskonteksti | [privacy/publication.md](privacy/publication.md) |
 | Suunnittelun lähtökohdat, päätösten tila ja avoimet valinnat | [planning/decisions.md](planning/decisions.md) |
 | Koko projektin vaiheet, työpaketit ja käyttötapausten jäljitettävyys | [planning/roadmap.md](planning/roadmap.md) |
+| T09:n työjärjestys, aiempi näyttö ja seuraavan kokeen rajaus | [Suunnitelma](planning/t09-simplification.md) ja [näyttötaulukko](planning/t09-evidence.md) |
 | Kehityksen GPT-mallit, issuekohtaiset tokenit ja projektin kertymä | [ai/development-models.md](ai/development-models.md) |
 | Käyttäjä, paikallisen mallin oppimistavoite, illan katsaus, rajaus ja työmäärän reunaehdot | [product/project-definition.md](product/project-definition.md) |
 | Nykyhetken kartta, katsaus, keskustelun karttaohjaus, sääasetukset ja poikkeukset | [product/observing-session-use-cases.md](product/observing-session-use-cases.md) |
@@ -54,8 +55,9 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Asennus, rakentaminen ja paikalliset testikomennot Windowsissa | [development/local-development.md](development/local-development.md) |
 | Rajatun stdio-MCP-kehitysyhteyden käyttö ja Codex-isännän erillinen käyttöönotto | [development/mcp.md](development/mcp.md) |
 | Käyttöön otetut riippuvuudet ja lisenssikoonti | [legal/dependencies.md](legal/dependencies.md) |
-| Kehitystyön pääkehittäjä ja kriittisten muutosten tarkastaja | [AGENTS.md](../AGENTS.md#kehitystyön-roolit-ja-katselmus) |
-| Ensimmäisen oman työskentelyskillin luonnos: tehtävän aloitus ja valmistuminen | [ai/skills/task-start-finish/SKILL.md](ai/skills/task-start-finish/SKILL.md) |
+| Työnjohtaja, toteuttaja ja riippumaton tarkastaja | [Roolit ja katselmus](../AGENTS.md#kehitystyön-roolit-ja-katselmus) |
+| Automaattinen suunnan tarkistus, raporttien vertailu ja siivous | [Suunnan tarkistus](../AGENTS.md#suunnan-tarkistus-ja-raportointi) ja [siivousraja](../AGENTS.md#siivous-katselmuksessa) |
+| Tehtävän aloitus, suunnan tarkistus ja valmistuminen työskentelyskillin luonnoksessa | [ai/skills/task-start-finish/SKILL.md](ai/skills/task-start-finish/SKILL.md) |
 | Yhteinen kehitystapa, GitHub-tehtävien ja ohjeiden työnjako, kymmenen aloituskohtaa ja rakennemallin nimitys | [ai/project-start-checklist.md](ai/project-start-checklist.md) |
 | Ensimmäisen 4B/8B-kokeen lukitut versiot, syötteet, ajotapa ja tulosmuoto | [experiments/model-pilot.md](experiments/model-pilot.md) |
 | 4B/8B-laatuvertailun menetelmä, mittarien rajat ja tulkinta | [experiments/model-comparison.md](experiments/model-comparison.md) |

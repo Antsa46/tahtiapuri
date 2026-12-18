@@ -1,6 +1,6 @@
 ---
 name: task-start-finish
-description: "Ohjaa rajatun ohjelmistotehtävän aloitus ja lopetus AGENTS.md- ja docs-ohjatussa projektissa. Käytä suunnittelu- tai toteutuspalan rajaamiseen ja valmistumisen tarkistamiseen; älä käytä yksittäisiin faktakysymyksiin."
+description: "Tukee rajatun ohjelmistotehtävän aloitusta, suunnan tarkistusta ja valmistumista. Käytä työpaketin rajauksessa, tilanneraportin vertailussa ja hyväksymisnäytön arvioinnissa."
 ---
 
 # Tehtävän aloitus ja valmistuminen
@@ -26,6 +26,16 @@ Pidä muutos sovitussa rajauksessa. Hae uuden kysymyksen omistava ohje
 tarvittaessa ja tarkenna suunnitelmaa, kun uusi näyttö muuttaa päätöstä.
 Noudata projektin testaus- ja katselmuskäytäntöä; erillisiä agentteja
 käytetään vain käyttäjän tai soveltuvien ohjeiden mukaisesti.
+
+## Suunnan tarkistus ja raportointi
+
+Tee suunnan tarkistus raportin yhteydessä projektin
+[ohjeen](../../../../AGENTS.md#suunnan-tarkistus-ja-raportointi) mukaisesti.
+Kerro, mikä edellisen raportin jälkeen muuttui, mitä näyttöä kertyi ja
+vaikuttaako muutos seuraavaan askeleeseen. Viittaa aiempaan raporttiin tai
+jatkamiskohtaan, kun sama tieto on jo siellä. Hoida välitarkistukset
+oma-aloitteisesti. Säilytä edellisen käyttäjäraportin vertailukohta.
+Tarkista myös [siivousraja](../../../../AGENTS.md#siivous-katselmuksessa).
 
 ## Valmistuminen
 

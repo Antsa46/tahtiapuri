@@ -1,0 +1,75 @@
+# T09 / #10 – yksinkertaistamissuunnitelma
+
+**S1 on kartoitus.** [Näyttötaulukko ja suositus](t09-evidence.md) rajaavat
+seuraavan ehdotuksen. S2–S6 käsitellään erillisinä päätöskohtina.
+[Roadmap](roadmap.md) määrittelee työn järjestyksen. Päätehtävän
+hyväksymisehdot ovat GitHub-tehtävässä #10.
+
+## Mikä aiemmin hämäsi
+
+Sama tehtävä sisälsi sekä kokeen rakentamisen että sovelluksen toimivuuden.
+Onnistunut valmistelu ja käsitelty virhe todistivat kumpikin jotakin,
+mutta kummastakaan ei seurannut onnistunutta ennustetta. Siksi jokaisella
+osalla on yksi tulos ja jokaisella lisäkokeella nimetty puute, jonka se ratkaisee.
+
+| Pääehto | Mitä voi käyttää | Mitä vielä tarvitaan |
+| --- | --- | --- |
+| Mallipainojen tiedostoraja | Hyväksytty rajatuille luku- ja kirjoitustapauksille. | Säilytä hyväksyntä. Tarkista vaikutus, jos tiedosto, oikeus tai lukupolku muuttuu. |
+| Verkkoraja | Verkottomat lupien poisto- ja peruutushavainnot omissa kokoonpanoissaan. | Saman paketin estot, luotettava palautuminen ja yksi todellinen, rajattu onnistuminen. |
+| Minimaalinen sovelluspaketti | CPU-, CUDA- ja MCP-osakokeet sekä erilliset käynnistys- ja sulkuhavainnot. | Kohdekoonnin vertailu, täysin tunnistettu käynnistys ja jäljellä oleva yhteisnäyttö. |
+
+Aiemmat verkottomat kokeet osoittivat valmistelun keskeytyksen ja
+kertakäytön. Niissä ei käynnistetty koko kenttäketjua. Mittauksilla muutettu
+ohjelma, vieraan oma hyväksyntä ja alkuperäinen ohjelma kirjataan erikseen.
+[Verkkokäytön ehdot](../architecture/security-and-permissions-plan.md#hyväksymisnäyttö-ennen-verkkokäyttöä)
+säilyvät voimassa.
+
+## Mitä yksinkertaistetaan
+
+| Kohde | Ehdotus ja päätösraja |
+| --- | --- |
+| Toistuvat ajot | Yksi taulukko yhdistää pääehdon, paketin ja sen osien tunnisteet, ympäristön, havainnon, puutteen ja seuraavan päätöksen. Käytä muuttumaton havainto vain sen kattamassa osassa. Kohdista uusinta muuttuneeseen kohtaan ja sen vaikutuksiin. |
+| Testien sulku ja profiilit | [S1:n siivouspäätökset](t09-evidence.md#siivouspäätökset) erottavat kaksi tarkoituksella erilaista sulkua ja yhden myöhemmin yhdistettävän ehdokkaan. Tarkista päätös uudelleen, jos käyttötapa muuttuu. |
+| Koonnit | Käytä yhtä koontiluetteloa ja samoja vertailuperusteita. Säilytä nykyinen yrityskohtainen sidonta. Vakio-ohjelman ja kertakohtaisen luvan erottaminen vaatisi oman arkkitehtuuripäätöksen. |
+| Laajuus | Sääsisällön tulkinta ja välimuisti kuuluvat T10:een, asennin T15:een ja toimitusversion uusintanäyttö T16:een. T11-A voi tuottaa verkottoman iltakatsauksen erikseen. |
+
+Jos yhteinen apukoodi ei poista todellista ylläpitotyötä tai peittää eron,
+jätä polut erilleen. Mahdollinen muutos rajataan erikseen. Tämän
+suunnitelman hyväksyntä ei velvoita tekemään uudelleenkirjoitusta.
+
+## Mitä pidetään erillään
+
+Säilytä kolme apuohjelmaa
+yhdessä poistettavassa koepaketissa. Käynnistyksen vahvistus
+(`weather-consent.exe`), tilin ja työpöydän valvonta (`weather-field-host.exe`)
+sekä lupien hallinta ja erillinen tarkkailu (`account-field.exe`) säilyttävät
+omat tarkistuksensa. Vain säätyöntekijä saa avata sovitut ulkoiset yhteydet.
+Säilytä verkoton nimivastauksen todennus, määräajat ja omistajuuden tarkistus.
+Älä siirrä vieraan valtuuksia isännälle tai käytä päättyneen yrityksen lupaa.
+
+## Kuusi erikseen arvioitavaa tulosta
+
+| Työ | Hyväksyttävä tulos | Milloin työ pysähtyy |
+| --- | --- | --- |
+| T09-S1 (#30) – Näytön kartoitus | Luokittele vanha näyttö pääehdoittain. Merkitse käytettävä, rajattu, vanhentunut tai puuttuva sekä perustelu. Ehdota pienin puuttuva koe. | Lopeta kartoitukseen. Ei koodia, koontia tai ajoa. |
+| T09-S2 (#31) – Verkoton käynnistys | Sama suojattu varaus säilyy tavallisen käyttäjän koontien yli. Tarkistettu käynnistin hyväksyy lopulliset tiedostot. Osoita ketju Electronin käynnistykseen asti sekä hylkäys ja siivous. | Keskeytä ristiriitaiseen omistajaan, tiedostoon tai kuittiin. Pelkkä tarkistusfunktion vastaus ei osoita prosessin toimintaa. |
+| T09-S3 (#32) – Palautuminen | Osoita verkottomasti valvojan ja viimeisen omistajan menetyksen vaikutukset. Varmista lupien, tunnisteiden, tilin, profiilin ja omien prosessien tila. Selvitä aiempi keskeytys 2845 tai rajaa sen vaikutus näytöllä. | Epävarma omistajuus johtaa turvalliseen pysähdykseen. Se voi osoittaa hylkäyksen. Selittämätön jäännös estää verkkokokeen. |
+| T09-S4 (#33) – Yhteinen koepaketti | Samasta yksilöidystä paketista eristetty 4B CPU:lla ja CUDA:lla, Electron, backend, sääpolku ja erikseen avattava MCP. Osoita estot, peruutus ja seuraava pyyntö, virhe, uudelleenavaus sekä sulku. Tarkista isäntävalmius ja palautus riippumattomasti. | Puuttuva näyttö tai vaihtunut paketti palauttaa vain vaikutusalueen tarkistukseen. Ei ulkoyhteyttä. |
+| T09-S5 (#34) – Ehdollinen kenttäkoe | Vasta kaikkien ennakkoehtojen täyttyessä yksi sovittu VPN-haku. Nimikysely ja FMI-haku saavat erilliset peräkkäiset luvat. Todista vastaus alkuperäiseen Electron-pyyntöön ja siivous riippumattomasti. | Reitin tai sidonnan muutos keskeyttää työn. Ei automaattista uusintaa tai varareittiä. `unavailable` ei osoita onnistumista. |
+| T09-S6 (#35) – Päätös | Tarkastaja ja työnjohtaja vertaavat koko aineistoa alkuperäisiin ehtoihin ja käsittelevät avoimet havainnot. Kokoa julkaisukelpoinen yhteenveto sekä mittauksen kattavuus. | Jos näyttö puuttuu, nimeä vain puuttuva osa. Sulje #10 vasta hyväksytyn toteutuksen julkaisun ja kaikkien ehtojen jälkeen. |
+
+Ennen S5:tä varmista S2–S4:n hyväksytty näyttö kyseiselle kokoonpanolle
+sekä erikseen käyttäjän voimassa oleva päätös yhdestä oikeasta pyynnöstä.
+Suunnitelman hyväksyntä ei yksin ole verkkolupa.
+
+Sama paketti voi vaatia monta rajattua ajoa. Säilytä paketin tunniste ja
+erota yritykset. Kriittinen muutos katselmoidaan ennen sitä edellyttävää
+ajoa. Käytä [testausohjetta](../ai/testing-rules.md#tarkistusten-raportointi)
+ja [suunnan tarkistusta](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
+Osatehtävien tokenit lasketaan projektisummaan vain kerran.
+
+## Seuraavan työn valinta
+
+Käytä [näyttötaulukon ehdotusta](t09-evidence.md#pienin-seuraava-koe)
+rajatessasi S2:ta. T11-A voidaan valita erilliseksi työksi, jos halutaan
+ensin kokeilla paikallista iltakatsausta. Kumpikaan ei muuta #10:n ehtoja.

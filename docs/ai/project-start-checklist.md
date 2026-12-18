@@ -10,8 +10,11 @@ Tämä kirjaus ei muuta vertailuprojektin ohjeita tai toteutusta.
 
 ## Yhteinen työtapa
 
-Tavoite -> hyväksymisehdot -> käyttötapaukset ja olennaiset haarat ->
-vaihtoehtojen arviointi -> pienet toteutusvaiheet -> tuloksen tarkistus.
+Tavoite → hyväksymisehdot → käyttötapaukset ja olennaiset haarat →
+vaihtoehtojen arviointi → rajattu toteutus → tuloksen ja suunnan tarkistus.
+Tähtiapurissa [työnjohtaja](../../AGENTS.md#kehitystyön-roolit-ja-katselmus)
+vertaa edistystä [edelliseen raporttiin](../../AGENTS.md#suunnan-tarkistus-ja-raportointi)
+ennen seuraavan kokonaisuuden valintaa.
 
 Suunnittelussa kysytään yksi olennainen päätös kerrallaan ja annetaan
 perusteltu suositus. Tekniset faktat selvitetään lähteistä ja kokeista.
@@ -64,7 +67,7 @@ Tähtiapurissa voidaan toteutusvaiheessa tehdä paikallinen tarkistus
 testiperheiden sijoittelusta, yhteisestä tests/-puusta, apuaineistoista
 ja moduulirajoista.
 [Testausohje](testing-rules.md) omistaa tarkat sijaintisäännöt.
-Skill voi ohjata toistuvan työn aloitusta ja lopetusta; se ei korvaa
+Skill voi tukea myös työn aikaista arviointia. Se ei korvaa
 koneellista tarkistusta tai katselmusta. Yhden kokeen tulos arvioidaan
 ennen työtavan laajentamista.
 

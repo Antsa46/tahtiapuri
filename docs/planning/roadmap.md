@@ -1,9 +1,8 @@
 # Tähtiapurin roadmap
 
-Tämä on koko projektin etenemisjärjestys, 3.11.2026.
-Valmistelut ja toteutus etenevät issue kerrallaan. Roadmap ei ole
-ajettujen kokeiden tai valmistumisen todiste. Käyttöversion rajaus on sovittu; työpakettien tarkka
-jako ja kehitysmallien suositus tarkentuvat ennen niistä riippuvaa työtä.
+Toteutuksen yksikkö on yksi hyväksyttävä tulos. Päätehtävä voi koota useita
+tuloksia. Työnjohtaja valitsee seuraavan työpaketin [suunnan tarkistuksessa](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
+Vaiheen hyväksyminen edellyttää sen omia näyttöjä.
 
 ## Tavoite ja omistajuus
 
@@ -31,9 +30,14 @@ ja käytettävissä olevan ajan mukaan. Vaiheistus ei ole sovelluskoodin aloitus
 flowchart LR
   P0["P0 Lähtötiedot"] --> P1["P1 4B/8B-pilotti"]
   P1 --> P2["P2 Laskenta ja kartta"]
-  P1 --> P3["P3 Oikeudet ja sää"]
-  P2 --> P4["P4 Keskusteleva havaintoilta"]
-  P3 --> P4
+  P1 --> P3["T09 Oikeusrajat"]
+  P2 --> A["T11-A Verkoton illan katsaus"]
+  A --> B["T12 Kartta ja jatkokysymykset"]
+  A --> P4["P4 Yhteinen katsaus ja paikalliset tiedot"]
+  B --> P4
+  P2 -->|Synteettinen valmistelu T08:n jälkeen| W["T10 Sääsovitin"]
+  P3 -->|Verkkointegraatio ja hyväksyntä| W
+  W --> P4
   P4 --> P5["P5 Paketoitu käyttöversio"]
   P1 -.-> E1["E1 Lisämallit ja roolikoe"]
 ```
@@ -48,8 +52,10 @@ E1 voi edetä lähtötason jälkeen, mutta se ei estä ensimmäistä käyttöver
 
 Työpaketin tunniste säilyy myös GitHub-issuen otsikossa.
 Alla on tavoiteltu tulos, ei toinen tehtävien tilataulu.
-Yksittäinen suuri työpaketti pilkotaan ennen toteutusta pieniksi,
-itsenäisesti tarkistettaviksi muutoksiksi.
+Pilko laaja työ ennen toteutusta. Nimeä kullekin osalle tavoite, edellytykset,
+hyväksyttävä näyttö ja pysähtymisehto. Avaa oma issue, kun tulos on itsenäisesti
+hyväksyttävissä ja sillä on oma jatko tai riippuvuus. Muuten käytä nykyisen
+issuen työvaiheita. Osatuloksen hyväksyntä ei sulje päätehtävää.
 
 ### P0: Kokeen lähtötiedot ja kehitystyö
 
@@ -73,8 +79,9 @@ itsenäisesti tarkistettaviksi muutoksiksi.
 
 Kokeessa käytetään synteettisiä taivas- ja säätietoja. Tähtikartan koko
 käyttöliittymää ei viimeistellä ennen mallin toimivuuden näyttöä.
-Ajomoottori on erillinen prosessi; node-llama-cpp UtilityProcessissa
-on ensimmäinen arviointisuunta. CPU/GPU-ajotapa, RAM/VRAM, lataus,
+T03:n kehitysajossa node-llama-cpp toimii Electronin UtilityProcessissa.
+T09:n [Windows-koepaketin ajotavat](../architecture/model-execution-profiles.md)
+testataan erikseen. CPU/GPU-ajotapa, RAM/VRAM, lataus,
 peruutus ja virheistä palautuminen mitataan. Kehityksen stdio-MCP
 kulkee saman sovittimen ja jonon kautta. Tarkka käytäntö on
 [testausohjeessa](../ai/testing-rules.md#ensimmäinen-tekninen-hyväksymiskoe).
@@ -94,13 +101,27 @@ kulkee saman sovittimen ja jonon kautta. Tarkka käytäntö on
 | Työ | Rajattu tulos | Edeltävä näyttö |
 | --- | --- | --- |
 | T09 (#10) — Todista prosessien verkko- ja tiedostorajaus | Valitse oikeusrajojen toteutus ja varmista se minimaalisessa koepaketissa. | T03, T05 |
-| T10 (#11) — Liitä Ilmatieteen laitoksen sääsovitin ja välimuisti | Hae pilvisyystiedot rajatusti ja säilytä viimeisin onnistunut ennuste. | T08, T09 |
+| T10 (#11) — Liitä Ilmatieteen laitoksen sääsovitin ja välimuisti | Ensin synteettisen ennusteen tulkinta, sitten asetus ja paikkakohtainen välimuisti, lopuksi oikea haku. | T08 valmisteluun, lisäksi T09 ennen verkkointegraatiota ja hyväksyntää |
 
 **Vaiheen hyväksyminen:** Verkko- ja tiedostorajojen toiminta on todennettu sovituilla prosesseilla ennen oikeaa sääverkkokäyttöä. Ennusteen lähde, ikä ja kattavuus säilyvät.
 
-AppContainer/LPAC on avoin mekanismi. T09 sisältää varhaisen minimaalisen
-paketointikokeen: desktop-runko, backend, mallimoottori, rajattu
-sääkoetoiminto ja käytössä oleva MCP-sovitin. Se ei odota T14:n valmista
+[T09:n yksinkertaistamissuunnitelma](t09-simplification.md) erottaa valmistelun,
+käynnistyksen, palautumisen, verkottoman yhteiskokeen, yhden ehdollisen
+FMI-haun ja hyväksynnän. [Näyttökartoitus](t09-evidence.md) erottaa
+käyttökelpoisen osanäytön puuttuvasta. Suunnitelma ei valtuuta ajoa.
+
+| Osa | Yksi tulos | Edeltävä näyttö |
+| --- | --- | --- |
+| T09-S1 (#30) | Aiemman näytön kartoitus | T03, T05 ja kartoituksen rajaus |
+| T09-S2 (#31) | Suojattu verkoton käynnistys | S1 |
+| T09-S3 (#32) | Palautuminen omistajan menetyksestä | S2 |
+| T09-S4 (#33) | Minimipaketin yhteinen verkoton näyttö | S2, S3 |
+| T09-S5 (#34) | Yksi ehdollinen FMI-haku | S2–S4 ja voimassa oleva päätös yhdestä hausta |
+| T09-S6 (#35) | Hyväksymispäätöksen valmistelu | S4, S5 |
+
+T09 kokeilee Windowsin AppContainer- ja LPAC-rajoja rooleittain.
+Varhainen koepaketti yhdistää desktop-rungon, backendin, mallimoottorin,
+rajatun sääkoetoiminnon ja käytössä olevan MCP-sovittimen. Se ei odota T14:n valmista
 mallivalikkoa tai T15:n käyttöversion asenninta. Rajat osoitetaan tässä
 koekokoonpanossa myös GPU-ajossa ja virheestä palautuessa.
 
@@ -137,12 +158,17 @@ sääkoe jatkuu fixtureilla. Omistaja on [turvallisuussuunnitelma](../architectu
 
 | Työ | Rajattu tulos | Edeltävä näyttö |
 | --- | --- | --- |
-| T11 (#12) — Yhdistä käynnistyskartta ja yhteinen illan katsaus | Toteuta sovittu ensimmäisen käyttökerran pääpolku. | T04, T07, T08, T10 |
-| T12 (#13) — Ohjaa karttaa keskustelusta ja käsittele jatkokysymykset | Yhdistä keskustelu, kohteen valinta ja tulevan ajan tarkastelu. | T04, T07, T11 |
-| T13 (#14) — Tallenna keskusteluhistoria ja rajaa mallin konteksti | Säilytä keskustelut paikallisesti käyttäjän poistoon asti. | T09, T11 |
-| T14 (#15) — Vaihda paikallismallia asetuksista ja hallitse mallikansiota | Tue useita levyllä olevia hyväksyttyjä malleja ja yhtä ladattua mallia. | T03, T09 |
+| T11-A (#36) — Verkoton illan katsaus | Kartta ensin, yksi paikkaan ja aikaan sidottu katsaus. Ilmoita sään puuttumisesta. | T04, T07, T08 |
+| T11 (#12) — Yhdistä käynnistyskartta ja yhteinen illan katsaus | Liitä sää samaan katsaukseen ja tarkista molemmat hakutavat sekä aikakatkaisu. | T11-A, T10 |
+| T12 (#13) — Ohjaa karttaa keskustelusta ja käsittele jatkokysymykset | Yhdistä keskustelu, kohteen valinta ja tulevan ajan tarkastelu paikallisesti. | T04, T07, T11-A |
+| T13 (#14) — Tallenna keskusteluhistoria ja rajaa mallin konteksti | Erota tallennus ja uudelleenavaus, rajattu konteksti sekä poisto kesken työn. | T09, T11 |
+| T14 (#15) — Vaihda paikallismallia asetuksista ja hallitse mallikansiota | Erota ehdokkaan hyväksyntä ja hallittu vaihto. Yksi malli muistissa. | T03, T09 |
 
-**Vaiheen hyväksyminen:** Käyttötapaukset yhdistyvät samaan paikkaan ja aikaan. Kartan ohjaus, historia, poisto ja mallinvaihto toimivat omistavien sopimusten mukaan.
+T11-A ja T12 voidaan kehittää erillään säästä synteettisellä havaintopaikalla
+verkottomassa kehitysympäristössä. Säilytä sovitut tiedosto- ja prosessirajat.
+Säätiedon puuttuminen on UC-01:n mukainen lopputulos. T11 käyttää samaa
+katsauksen muodostusta ja varmistaa myös säähaaran. P4:n hyväksyntä vaatii
+kaikki edellä mainitut tulokset yhdessä. T16 todentaa ne toimitusversiossa.
 
 ### P5: Paketoitu paikallinen käyttöversio
 
@@ -177,7 +203,7 @@ jos mitattu hyöty perustelee sen. Tämä ei lisää mallille verkkotyökaluja.
 
 | Käyttötapaus | Ensisijaiset työpaketit | Valmistumisen näyttö |
 | --- | --- | --- |
-| [UC-01: käynnistys ja katsaus](../product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) | T06, T07, T08, T10, T11 | Kartta ensin, yksi yhteinen katsaus, sää puuttuvana tai ajantasaisena. |
+| [UC-01: käynnistys ja katsaus](../product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) | T06, T07, T08, T11-A, T10, T11 | Kartta ensin, yksi yhteinen katsaus, sää puuttuvana tai ajantasaisena. |
 | [UC-02: jatkokysymys](../product/observing-session-use-cases.md#uc-02-jatkokysymys-ja-kartan-ohjaaminen) | T04, T06, T12 | Oikea konteksti, validoidut työkalut, ajan ja kartan hallittu muutos. |
 | [UC-03: karttavalinta](../product/observing-session-use-cases.md#uc-03-kohteen-valinta-kartalta) | T07, T12 | Valittu kohde ja keskustelukonteksti vastaavat toisiaan. |
 | [UC-04: sääpäivitys](../product/observing-session-use-cases.md#uc-04-sääpäivitys) | T09, T10 | Sallittu FMI-haku toimii; ikä, virhe ja aikakatkaisu näkyvät. |

@@ -137,36 +137,79 @@ Kaikki E2E-testit ja niiden käynnistysapu pysyvät yhdessä tests/e2e/-puussa.
 Ajotavan, tarkan käytännön ja esimerkit omistaa
 [testausohje](docs/ai/testing-rules.md).
 
+Ennen verkko- tai kuuntelukoetta käy läpi [omistajuus ja sulun tarkistus](docs/ai/testing-rules.md#toistettavuus-ja-ajamisen-rajaus)
+myös testin suorittajan kanssa. Kirjaa siivouksen tulos kokeen yhteyteen.
+
 ## Kehitystyön roolit ja katselmus
 
-Sovittu 3.11.2026: yksi pääkehittäjäagentti ja erillinen tarkastaja
-kriittisille toteutusmuutoksille. Nämä ovat kehitystyön rooleja,
-erillään Tähtiapurin ajonaikaisista mallirooleista.
+Pääagentti toimii työnjohtajana. Käyttäjä päättää tavoitteesta, laajuudesta,
+merkittävistä arkkitehtuurivalinnoista ja oikeuksista. Nämä kehitysroolit ovat
+erillään sovelluksen paikallisista malleista.
 
-- Pääkehittäjä rajaa tehtävän, tekee toteutuksen ja tarvittavat
-  paikalliset tarkistukset sekä päivittää muuttuneet sopimukset.
-  Pienet muutokset hoidetaan tällä roolilla.
-- Käytä erillistä tarkastaja-agenttia, kun toteutusmuutos vaikuttaa
-  tietoturvaan, prosessien tai IPC/MCP:n oikeusrajoihin taikka paketointiin.
-  Tarkastus tehdään ennen työn ilmoittamista valmiiksi.
-- Anna tarkastajalle tavoite, tarkastettavan muutoksen tunniste tai diff,
-  hyväksymisehdot, testinäyttö ja olennaiset omistavat ohjeet.
-  Tarkastaja muodostaa oman arvionsa lähteestä ja tarpeellisesta ympäristöstä.
-- Tarkastaja lukee ja raportoi löydökset, perustelut ja puuttuvan näytön
-  tiedostoviitteineen; se ei korjaa samoja tiedostoja rinnakkain.
-  Pääkehittäjä korjaa löydökset ja tarkastuttaa olennaiset korjaukset.
-- Katselmus ei korvaa testejä. Lopputulos erottaa tehdyt tarkistukset,
-  avoimet havainnot ja ajamattomat kokeet. Katselmus ei laajenna työaluetta
-  tai anna lupaa ulkoisiin toimiin.
-- Tarkastajan lukeva rooli on työohje. Teknisten oikeuksien erillistä
-  rajausta ei oleteta; alagentti perii työistunnon oikeudet.
+- Nimeä alussa yksi todennettava tulos, päätehtävän hyväksymisehto, lähtöversio,
+  rajaus ja pysähtymisehto. Pilko useita itsenäisiä tuloksia vaativa goal.
+  Tarkista ensin, mitä valmista voi käyttää ja mitä edellinen näyttö kattaa.
+- Tee pieni selkeä muutos itse. Anna laajempi rajattu työ yhdelle toteuttajalle
+  kerrallaan. Kerro vastuualue, sallitut tiedostot, sopimukset, tarvittavat
+  tarkistukset ja mitä jätetään tekemättä. Lisää rinnakkaisia toteuttajia vain
+  riippumattomiin tehtäviin. Samalla muutoksella ja koeajolla on yksi omistaja.
+- Työnjohtaja lukee toteutuneen muutoksen ja saman version tulokset itse,
+  tarkistaa moduulirajat, turvallisuuden, siivouksen ja yhteensopivuuden sekä
+  ratkaisee, mikä hyväksymisehto täyttyi. Pelkkä agentin yhteenveto ei riitä.
+- Tietoturvaan, prosessien tai IPC/MCP:n oikeuksiin tai paketointiin vaikuttavan
+  muutoksen arvioi lisäksi riippumaton tarkastaja ennen hyväksyntää ja ennen
+  erikseen katselmusta edellyttävää ajoa. Anna tavoite, diff tai tunniste,
+  ehdot, testinäyttö ja omistavat ohjeet. Tarkastaja lukee lähteen ja raportoi
+  perustellut havainnot ja puuttuvan näytön viitteineen. Hän ei muokkaa samoja
+  tiedostoja. Tarkastuta olennaiset korjaukset uudelleen.
+- Katselmus ei korvaa kokeita eikä delegointi lisää valtuuksia. Lukurooli on
+  työohje. Älä oleta aliagentin teknisiä käyttöoikeuksia rajatummiksi.
+  Ilmoita [mallisuositus ja mittauksen rajaus](docs/ai/development-models.md).
 
-Kehityksen tehtäväkohtaiset GPT-mallisuositukset omistaa
-[kehitysmallien työnjako](docs/ai/development-models.md), mukaan lukien
-käyttäjälle ilmoitettava mallisuositus, issuekohtainen tokeniseuranta
-ja tulevien raporttien projektikohtainen tokenikertymä.
-Suositus ei ole tehty malliasetuksen muutos. Valinnat ovat erillisiä
-sovelluksen paikallisista 4B/8B-malleista ja ajonaikaisista mallirooleista.
+## Suunnan tarkistus ja raportointi
+
+Tarkista suunta **jokaisessa tilanneraportissa** ja ennen uutta työpakettia.
+Pitkässä työssä tee kevyt tarkistus neljän aktiivisen työtunnin välein ja
+laajempi joka kahdeksas tunti seuraavassa turvallisessa työvaiheen vaihdossa.
+Tee tarkistukset oma-aloitteisesti aktiivisen työn aikana. Ne eivät keskeytä
+työtä tai edellytä käyttäjän kuittausta. Jatka hyväksytyissä rajoissa, ellei
+pysähtymisehto täyty. Käytä nykyistä ajanseurantaa ja yhdistä päällekkäiset
+tarkistukset. Kirjaa jatkopisteeseen viimeisin tarkistus, työaikakertymä,
+havaittu muutos ja seuraava tarkistus. Kun käyttäjä pyytää raporttia, vertaa
+edelliseen käyttäjälle annettuun raporttiin myös välitarkistusten yli.
+
+1. Vertaa edelliseen raporttiin. Mikä käyttäjälle näkyvä tulos tai päätehtävän
+   ehto muuttui? Erottele uusi osanäyttö, avoin este, toisto ja ajamatta jäänyt.
+   Sano suoraan, jos yksikään ehto ei täyttynyt. Ensimmäinen raportti on lähtötaso.
+2. Ennen uutta apuohjelmaa, riippuvuutta tai kerrosta perustele tarve suhteessa
+   pienempään ratkaisuun. Laajassa tarkistuksessa arvioi myös arkkitehtuuri,
+   päällekkäisyydet, aika ja tokenit suhteessa hyväksyttyyn hyötyyn.
+   Valitsisitko tämän keinon nyt alusta aloittaen?
+3. Kahden peräkkäisen samaan kohtaan päätyvän kierroksen jälkeen ilman uutta
+   tietoa pysäytä kyseinen haara. Varmista siivous ja selvitä syy. Jatka vasta
+   uudella perustellulla hypoteesilla tai muuttuneella ratkaisulla. Jos tarvitaan
+   uusi omistajapäätös, esittele vaihtoehdot vaikutuksineen. Muut valtuutetut,
+   riippumattomat työt voivat jatkua. Kertakokeen tiukempi raja on aina voimassa.
+4. Arvioi myös siivoustarve. Tarkista työn jäljet ja laajassa katselmuksessa
+   lisäksi käyttämätön koodi, kokeiluhaarat, päällekkäiset testiapurit ja
+   vanhentuneet ohjeet. Noudata [siivousrajaa](#siivous-katselmuksessa).
+5. Päätä raportti suositukseen jatkaa, muuttaa suuntaa tai pitää tauko.
+   Nimeä seuraava todennettava tulos, sen pysähtymisehto ja käyttäjältä tarvittava
+   päätös. Kerro vertailujakson työaika, mitatut tokenit ja puuttuva kattavuus
+   [mittausohjeen](docs/ai/development-models.md#vertailukelpoinen-työpakettiraportti) mukaan.
+
+## Siivous katselmuksessa
+
+- Poista omat tarpeettomat väliaikaistiedostot heti turvallisessa kohdassa.
+  Säilytä tarvittava näyttö ja uudelleen käytettävät kalliit koonnit.
+- Toteutustyössä siivoa saman työalueen osoitetusti tarpeeton koodi pienessä
+  tarkistettavassa muutoksessa. Varmista kutsut, dynaaminen käyttö, testit,
+  paketointi ja virhepolut. Todista toiminnan säilyminen kohdennetusti.
+  Kriittiset muutokset katselmoidaan myös poistojen yhteydessä.
+- Suunnittelu- tai lukutehtävässä kirjaa koodihavainnot ja sopiva korjauskohta.
+  Säilytä epäselvät, toisen omistamat ja keskeneräiset muutokset. Älä poista
+  erillistä varmennusta, turvarajaa tai virhenäyttöä näennäisen toiston takia.
+  Raportoi siivottu, säilytetty ja siirretty työ perusteluineen.
 
 ## Ylläpito ja valmistuminen
 
@@ -182,7 +225,14 @@ sovelluksen paikallisista 4B/8B-malleista ja ajonaikaisista mallirooleista.
   älä ylläpidä samaa sääntöä useassa paikassa.
 - Pidä README tiiviinä projektiesittelynä. Päätösten tila kuuluu
   päätöshakemistoon ja tekniset sopimukset aihedokumentteihin.
-  Toteutustöiden elävä tila säilyy GitHub-issueissa.
+  GitHub-issue omistaa työpaketin tavoitteen, hyväksymisehdot ja julkaistun
+  tilan. Julkaisemattoman työn ensisijainen jatkamiskohta on työpuuta vastaava
+  paikallinen jatkopiste, johon paikallisen kontekstin README osoittaa.
+  Pidä alussa työpaketti, versio, ero edelliseen, este ja seuraava päätös.
+  Linkitä tarkat koetodisteet ja historia erilleen. Älä siirrä hyväksyntää
+  muuttuneeseen versioon. Julkiseen issueen ei kopioida yksityisiä todisteita.
+  Korvaa vanha nykytila. Linkitä ajoselostukset kommentteihin tai koeraporttiin.
+  Paikallinen runbook omistaa ajotavan, ei rinnakkaista työjonoa.
 - Tarkista toteutus issuen jokaista hyväksymisehtoa vasten. Merkitse ruutu
   tehdyksi vasta näytön perusteella ja sulje issue completed-tilaan, kun
   kaikki ehdot ja vaadittu katselmus täyttyvät. Kirjaa tulos ja tokenit

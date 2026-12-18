@@ -74,9 +74,10 @@ varmennetaan erillisissä kokeissa.
 ## AI-avusteinen kehitys
 
 Projektia suunnitellaan ja rakennetaan tekijän ja Codexin yhteistyönä.
-Työ etenee yksi rajattu GitHub-issue kerrallaan: tavoite ja hyväksymisehdot,
-toteutus, paikalliset tarkistukset ja dokumentointi. Kriittiset muutokset
-arvioi erillinen tarkastaja-agentti.
+Pääagentti toimii työnjohtajana. Se rajaa GitHub-tehtävästä yhden todennettavan
+tuloksen, jakaa tarvittaessa toteutuksen ja tarkistaa muutoksen sekä saman
+version testit. Riippumaton agentti arvioi kriittiset muutokset. Tilanneraportti
+kertoo, mikä tavoite täyttyi edellisen raportin jälkeen ja miten työ jatkuu.
 
 Kehityksessä käytettävät GPT-mallit ovat eri asia kuin sovelluksen oma
 paikallinen kielimalli. [Kehitysmallien työnjako](docs/ai/development-models.md)
