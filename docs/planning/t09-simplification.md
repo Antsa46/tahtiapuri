@@ -1,7 +1,7 @@
 # T09 / #10 – yksinkertaistamissuunnitelma
 
-[Näyttötaulukko](t09-evidence.md) kokoaa S1:n kartoituksen ja S2:n
-verkottomat käynnistyskokeet. S3–S6 käsitellään erillisinä päätöskohtina.
+[Näyttötaulukko](t09-evidence.md) kokoaa S1–S3:n tulokset ja S4:n
+koontivertailun. S4–S6 käsitellään erillisinä päätöskohtina.
 [Roadmap](roadmap.md) määrittelee työn järjestyksen. Päätehtävän
 hyväksymisehdot ovat GitHub-tehtävässä #10.
 
@@ -70,8 +70,9 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
 ## Seuraavan työn valinta
 
-[S3:n tuloksen](t09-evidence.md#omistajan-menetys) jälkeen tunnista
-yksi minimipaketti (#33) ja vertaa sen osia aiempiin näyttöihin ennen
-uusia ajoja. Pidä isännän palautumisedellytykset erillään vieraan
-hävityksestä. Verkkokoe pysyy suljettuna. T11-A voidaan valita
-erikseen paikallisen iltakatsauksen kokeiluun.
+[S4:n vertailu](t09-evidence.md#yhteisen-paketin-vertailu) rajasi
+muutokset lähimpään koontiin nähden. Säilytä sama sovelluksen aloitus
+eri osakokeissa. Älä korvaa puuttuvaa käynnistyshyväksyntää vaihtamalla
+vertailuluettelon tyyppiä. Tarkista ennen uutta koontia, mihin osiin
+VPN-valinnan muutos vaikuttaa. Pidä isännän palautumisedellytykset
+erillään vieraan hävityksestä. Verkkokoe pysyy suljettuna.

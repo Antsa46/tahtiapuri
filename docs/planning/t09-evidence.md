@@ -1,7 +1,7 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S3 (#32) osoitti turvallisen pysähtymisen viimeisen omistajan poistuessa.**
-Katso [palautumisen rajat](#omistajan-menetys) ja
+**S4 (#33) on edennyt [yhteisen paketin vertailuun](#yhteisen-paketin-vertailu).**
+Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
 Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
@@ -118,3 +118,36 @@ luotettu myöntäjä ja toimitus sekä isännälle soveltuva tapa tunnistaa
 ja siivota jäljelle jääneet luvat, estot, tili, profiili, tiedostot ja
 prosessit myös alkuperäisten kahvojen kadottua. Epävarma omistajuus
 estää poistamisen ja selvittämätön jäännös estää verkkokokeen.
+
+## Yhteisen paketin vertailu
+
+S4:n ensimmäisessä vaiheessa (191) verrattiin ehdokasta 185 kolmeen
+aiempaan koontiin. Lähtökohta oli `f97a5a6` ja paikallinen työpuu.
+Tarkistuksessa luettiin erillisistä lähdepuista 242 sovellustiedostoa,
+747 SDK-tiedostoa ja mallipainot. Lisäksi tarkistettiin kolme manifestia
+ja käynnistin. CPU-alkuasetus laskettiin luetteloon. Asennuksen tilaa
+ja ajo-oikeuksia ei tutkittu tällä vertailulla.
+
+| Aiempi koonti | Samat sovellustiedostot | Mitä havainto rajaa |
+| --- | ---: | --- |
+| Vanhempi mallin ja MCP:n yhteiskoe | 211/242 | Vanhan ajurin odottama käynnistysmuoto poikkeaa ehdokkaasta. |
+| S3:ssa käytetty sovelluspohja | 230/242 | Myös backendin ja MCP:n tiedostoja vaihtui. |
+| Ehdokkaan oma pohjakoonti | 240/242 | Säätyöntekijä ja sovelluksen hyväksyntätiedosto vaihtuivat. Malli, SDK ja Electronin aloitustiedosto täsmäävät. |
+
+Lähimmän verrokin kolmesta kokeesta tarkistettiin viisi ajotapausta.
+Niissä aiempi koonti osoitti eristetyn CPU:n ja osittaisen CUDA-ajon
+peruutuksen ja jatkopyynnön, mallin omistajan menetyksen jälkeisen
+uudelleenavauksen sekä erillisen MCP-istunnon sulun. Käynnistin on
+taulukon ulkopuolella. Sen tarkiste ja selainprofiilin siivous muuttuivat.
+Pakotettu sulku vaatii oman näytön.
+
+Kaikki 65 komponenttitestiä läpäisivät. Vertailu hylkäsi erikseen
+yhdeksän eri koonneista sekoitettua syötettä. Riippumaton katselmus
+vahvisti rajauksen. Vertailuluettelo ei oikeuta käynnistykseen.
+
+**Seuraava näyttö** edellyttää yhtä tunnistettua koontia, samaa
+Electron-aloitusta ja jokaiselle kokeelle omaa hyväksyntää. Tarkista
+muuttuneen sääpolun ja käynnistimen vaikutukset estoihin, peruutukseen,
+selainprofiilin siivoukseen ja uudelleenavaukseen. Osoita mallin
+jatkopyyntö ja molemmat sulkutavat. Pidä MCP kiinni erillisen kokeen
+ulkopuolella. Isännän palautumisedellytykset ja verkkopäätös ovat avoinna.
