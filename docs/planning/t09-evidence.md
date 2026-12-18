@@ -1,9 +1,13 @@
-# T09-S1 / #30 – mitä aiemmat kokeet osoittavat
+# T09 – aiempi näyttö ja verkoton käynnistys
 
-**Päätösehdotus** on säilyttää #10:n hyväksytty mallipainojen tiedostoehto,
-pitää kaksi muuta ehtoa avoinna ja kohdentaa seuraava verkoton koe
-käynnistykseen. Tämä on olemassa olevan aineiston katselmus. Uusia
-koeajoja ei tehty.
+**S2 (#31) osoitti suojatun käynnistyksen ja hylkäyksen kahdessa
+verkottomassa vieraskokeessa.** Katso [tulos ja sen rajat](#verkoton-käynnistys).
+Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
+Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
+
+## Lähtötilanne
+
+S1 (#30) oli aiempien tulosten katselmus ilman uusia ajoja.
 
 Vertailun lähtökohta on `21ea1ef` ja sen päälle tehty julkaisematon työ.
 Koonti, työpuu ja yksittäinen yritys erotetaan toisistaan. Alla olevat
@@ -36,25 +40,37 @@ kuittikokeen uusinta ei selvitä käynnistyksen puutetta. Säilytä vertailut
 ja epäonnistumiset. Älä käytä päättyneiden yritysten lupia uudelleen.
 Kohdista mahdollinen uusinta muuttuneeseen osaan ja sen vaikutuksiin.
 
-## Pienin seuraava koe
+## Verkoton käynnistys
 
-Ehdotus tehtävään #31 on **kaksi erillistä verkotonta yritystä samalla
-tarkistetulla lähtöversiolla**. Kummallakin on oma kertavaraus.
+S2 (#31) käytti kahta erillistä synteettistä tapausta Windows Sandboxissa.
+Kummankin vieraan verkko oli poistettu käytöstä. Isäntä käänsi käynnistimen
+ja valvojan tavallisena käyttäjänä. Vieraan valmistelija säilytti alkuperäiset
+kahvat koontien ajan. Sama prosessi ja yksinomainen jäsenyys sen ryhmässä
+varmistettiin ennen syötettä, suunnitelman luovutusta ja luettelon lähetystä.
 
-1. Kelvollinen luettelo. Osoita varauksen ja alkuperäisten Windows-kahvojen
-   säilyminen käynnistäjän ja valvojan tavallisen käyttäjän oikeuksilla tehtävien
-   koontien yli. Tarkista kiinteä suunnitelma ennen kuitin avausta ja
-   lopputiedostot riippumattomasta luettelosta. Todista oikean Electronin
-   käynnistyminen. Todenna sulku ja siivous.
-2. Virheellinen luettelo. Osoita, että todellinen Windows-valmistelija
-   hylkää sen ennen sovelluksen vapautusta. Varmista myös tämän yrityksen
-   jäljet. Epävarma omistajuus, tiedosto tai kuitti keskeyttää työn.
+| Tapaus | Havainto | Siivous vieraassa |
+| --- | --- | --- |
+| Virheellinen luettelo | Käynnistimen tarkisteesta muutettiin yksi merkki. Windows-valmistelija palautti täsmällisen hylkäyksen ja koodin 42. Käynnistintä ja Electronia ei vapautettu. | Valmistelija tarkisti tyhjän varauksen ja poisti sen sekä päätöstiedoston. |
+| Kelvollinen luettelo | Koontisuunnitelma, lopulliset tiedostot ja niiden oikeudet täsmäsivät. Käynnistin kulutti kuitin. Valvoja tunnisti Electron 45.2.1:n alkuperäisestä prosessikahvasta. Paikallinen testi-ikkuna avautui ja sulkeutui. | Valvoja varmisti sulkuviestin, putkien lopun ja prosessiryhmän tyhjenemisen. Käytetty kuitti ja päätöstiedosto poistettiin. |
 
-**Kustannusvertailu.** Pelkkä tarkistusfunktion uusinta on halvempi, mutta
-ei osoita prosessin toimintaa. Kahdella rajatulla yrityksellä saadaan yksi
-onnistumis- ja yksi hylkäyshavainto ilman laajan CPU-, CUDA- ja MCP-sarjan
-uusintaa. Lisätyö on perusteltua vain, jos uutta tietoa tarvitaan.
-Jätä isännän palautuminen, koko paketin hyväksyntä ja verkkohaku
+[Luettelon tarkistin](../../tests/e2e/isolation/weather-offline-build-review.mjs)
+ja sen [seitsemän testiä](../../tests/e2e/isolation/weather-offline-build-review.test.mjs)
+voi tarkistaa erikseen komennolla
+`node --test tests/e2e/isolation/weather-offline-build-review.test.mjs`.
+Prosessihavainnot perustuvat paikalliseen koesarjaan 189, jonka pohjana
+oli `c0a026f` ja julkaisematon tekninen työpuu. Pelkät Node-testit eivät
+osoita käynnistystä.
+
+Valmistelija ja luettelon tarkistus säilyivät samoina. Hylkäyskokeen jälkeen
+muuttui vain valvojan ikkunaviestien lukija. Se sallii täsmällisen viestin
+edessä myös yhden tyhjän CRLF-rivin. Hylkäys tapahtui ennen tämän osan ajoa.
+Kokeet eivät osoita koko sovelluspaketin toimintaa samalla versiolla.
+
+Kaksi yritystä läpäisi ja kuusi keskeytyi valmistelussa tai tarkistuksissa.
+Isäntä varmisti kaikkien kahdeksan vieraan ja ohjausyhteyden sulun sekä
+koelukon vapautumisen. Vieraan sisäinen siivous varmistui kummassakin
+läpäisseessä tapauksessa. Keskeytyneistä yrityksistä ei päätellä palautumista.
+
+Isännän häiriöpalautuminen, minimipaketti ja verkkohaku kuuluvat
 [omiin vaiheisiinsa](t09-simplification.md#kuusi-erikseen-arvioitavaa-tulosta).
 Noudata [verkkokäytön ehtoja](../architecture/security-and-permissions-plan.md#hyväksymisnäyttö-ennen-verkkokäyttöä).
-Tämä katselmus ei käynnistä koetta.

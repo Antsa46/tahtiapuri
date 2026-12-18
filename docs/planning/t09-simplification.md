@@ -1,7 +1,7 @@
 # T09 / #10 – yksinkertaistamissuunnitelma
 
-**S1 on kartoitus.** [Näyttötaulukko ja suositus](t09-evidence.md) rajaavat
-seuraavan ehdotuksen. S2–S6 käsitellään erillisinä päätöskohtina.
+[Näyttötaulukko](t09-evidence.md) kokoaa S1:n kartoituksen ja S2:n
+verkottomat käynnistyskokeet. S3–S6 käsitellään erillisinä päätöskohtina.
 [Roadmap](roadmap.md) määrittelee työn järjestyksen. Päätehtävän
 hyväksymisehdot ovat GitHub-tehtävässä #10.
 
@@ -70,6 +70,7 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
 ## Seuraavan työn valinta
 
-Käytä [näyttötaulukon ehdotusta](t09-evidence.md#pienin-seuraava-koe)
-rajatessasi S2:ta. T11-A voidaan valita erilliseksi työksi, jos halutaan
-ensin kokeilla paikallista iltakatsausta. Kumpikaan ei muuta #10:n ehtoja.
+[S2:n tulos](t09-evidence.md#verkoton-käynnistys) rajaa seuraavan päätöksen
+omistajan menetyksestä palautumiseen (#32). Tarkista ennen jatkoa samaan
+versioon kuuluva näyttö. T11-A voidaan valita erikseen paikallisen
+iltakatsauksen kokeiluun. Kumpikaan ei muuta #10:n ehtoja.
