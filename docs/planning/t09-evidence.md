@@ -1,6 +1,6 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on edennyt [hakukohtaisen liitännän tarkistukseen](#hakukohtainen-liitäntä).**
+**S4 (#33) on edennyt [suojattujen aloitusviestien kokeeseen](#suojatut-aloitusviestit).**
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -170,6 +170,30 @@ Molempien vaiheiden jokaisen tavun muutosta kokeiltiin erikseen.
 
 Testi läpäisi tavallisena sekä optimoituna `NDEBUG`-käännöksenä.
 Microsoftin kääntäjä tarkisti syntaksin. Riippumaton katselmus hyväksyi
-tuloksen muistitestinä. Windowsin reitin luku, suojatun aloituksen
-lähettäjä ja vastaanottaja, kohdekohtainen verkkorajoitus ja siivous
-vaativat vielä yhteisen kokeen. Kenttäkoonnin sidonta on ennallaan.
+tuloksen muistitestinä. Kenttäkoonnin sidonta on ennallaan.
+
+## Suojatut aloitusviestit
+
+S4:n [viestikoe](../../tests/e2e/isolation/native/weather-routed-bootstrap-test.cpp)
+(192) läpäisi verkottomassa Windows Sandboxissa. Yksi MSVC:n C++17-koonti
+suoritti kaksi hakua eri synteettisillä liitännöillä. Kummassakin haussa
+nimikysely ja ennuste käyttivät samaa alkuperäistä sidontaa. Reitti
+tarkistettiin uudelleen kummankin vaiheen oman kohteen perusteella.
+
+| Tarkistus | Tulos ja rajaus |
+| --- | --- |
+| [Viestien sisältö](../../tests/e2e/isolation/native/weather-routed-bootstrap-cases.h) | Kuusi onnistunutta koodaus- ja purkukierrosta. Laskuri vahvisti 842 hylkäystä, joista 792 muutti yhtä bittiä kussakin tavussa vuorollaan. Vanhat ja uudet versiot hylkäsivät toisensa myös erillisissä tarkistuksissa. |
+| Suojatut tiedostot | Sama kirjoittaja ja kertakäyttöinen lukija tarkistivat Windows-tiedostojen oikeudet ja identiteetin. Vanhan pituuden, yhden tavun vajaa ja yhden tavun ylimittainen tiedosto hylättiin molemmissa vaiheissa. |
+| Erilliset lupaputket | Virheellinen vapautus, eri haun tunniste, vaihtuneet omistajat ja muuttunut reitti estivät käsittelyn. Ennusteen peruutus kesken käsittelyn esti tuloksen palauttamisen. |
+| Sulku | Testi varmisti kahden omistajaprosessin päättymisen ja omien tiedostojen poiston. Vieraan, ohjausyhteyden ja ajurin sulku vahvistettiin erillisistä kuiteista. Palautustoimia ei tarvittu. |
+
+Tarkastaja täsmäytti saman testikuvan, 25 projektitiedostoa ja kolme
+kuittia. Testi käytti vieraan suojattua hakemistoa. Kirjoittaja ja lukija
+toimivat samassa testiprosessissa. Erilliset odottavat prosessit osoittivat
+omistajien elossaolon. Kokeessa ei avattu verkkoyhteyksiä tai kuuntelijoita
+eikä myönnetty Windowsin verkkolupia.
+
+Koe ei osoita Windowsin todellista reitinvalintaa, työntekijäprosessien
+välistä toimitusta, lupien vaihtoa tai isännän palautumista. Aiemman
+säätyöntekijän oletuskoonnin syntaksi tarkistettiin erikseen. Yhteinen
+Electron-koonti on edelleen osoittamatta. #33:n kaikki kolme ehtoa ovat auki.

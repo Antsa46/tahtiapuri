@@ -108,6 +108,25 @@ S4 pysyy verkottomana. S5:n ehdollinen kertakoe edellyttää edelleen
 hyväksyttyä VPN-yhteyttä. VPN:lle sovittu nimikäytännön erityisehto ei
 laajene muihin yhteyksiin. Käyttöversion toiminta on vielä todennettava.
 
+**Hakukohtainen aloitusviesti (S4).** Versio 02 kuljettaa
+[reittikentän](../../apps/desktop/native/weather-request-route.h) osana
+[suojattua viestiä](../../apps/desktop/native/weather-routed-bootstrap.h).
+Nimikyselyssä pituus on 659 tavua ja ennusteessa 133 tavua. Lukija
+vaatii oikean pituuden, viestityypin ja version. Reittikentän poistaminen
+ei tee viestistä vanhalle lukijalle kelpaavaa.
+
+[Vastaanotin](../../apps/desktop/native/weather-routed-channel.h) vertaa
+vaihetta, lupatunnistetta, kohdetta, omistajia ja määräaikaa säilytettyyn
+pyyntöön. Liitännän GUID-tunnisteen, LUID-arvon ja indeksin täytyy vastata
+myös erikseen hankittua havaintoa juuri kyseiselle kohteelle. Tarkista
+lisäksi nimikyselyn sisäinen LUID. Pidä nimikyselyn erillinen vapautus ja
+ennusteen 41 tavun lupa omissa putkissaan. Vaadi kummankin putken loppu
+ja tarkista reitti uudelleen ennen tuloksen käyttöä.
+
+[Verkoton koe](../planning/t09-evidence.md#suojatut-aloitusviestit) osoitti
+viestien tarkistukset synteettisillä reiteillä. Uutta muotoa ei oteta
+käyttöön kenttäkokeessa tämän tuloksen perusteella.
+
 ### Avustajan käynnistämät pysyvät muutokset
 
 Sovittu 3.11.2026: tallennettujen havaintopaikkojen lisääminen, muokkaus ja

@@ -73,7 +73,10 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 [S4:n vertailu](t09-evidence.md#yhteisen-paketin-vertailu) rajasi
 muutokset lähimpään koontiin nähden. Säilytä sama sovelluksen aloitus
 eri osakokeissa. Älä korvaa puuttuvaa käynnistyshyväksyntää vaihtamalla
-vertailuluettelon tyyppiä. Tarkista ensin verkottomasti, että kahdella
-eri pyynnöllä voi olla eri liitäntä samassa ohjelmakoosteessa ja että
-käynnissä olevan pyynnön vaihto estyy. Pidä isännän palautumisedellytykset
-erillään vieraan hävityksestä. Verkkokoe pysyy suljettuna.
+vertailuluettelon tyyppiä. [Suojattu viestipari](t09-evidence.md#suojatut-aloitusviestit)
+on tarkistettu samassa testiprosessissa synteettisillä liitännöillä.
+Seuraavaksi varmista verkottomasti, mistä ohjain ja erillinen työntekijä
+saavat riippumattomat kohdekohtaiset reittihavainnot. Puuttuvan reitin
+pitää pysäyttää alkuperäinen pyyntö ennen luvan myöntämistä.
+Pidä isännän palautumisedellytykset erillään vieraan hävityksestä.
+Verkkokoe pysyy suljettuna.
