@@ -1,6 +1,8 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on kesken.** [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
+**S4 (#33) on kesken.** [Koonti 199](#yhteisen-koepaketin-työntekijät) on
+uusi yhteinen koepaketti. Aiemman koonnin tulokset on erotettu sen näytöstä.
+[Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta. Tarkista erikseen
 [luvanvaihto ja peruutus](#sääluvan-vaihto-saman-paketin-kokeessa),
 [osakohtaiset estot](#osakohtaiset-estot), [kertakuitti](#kertakuitin-vertailu)
@@ -471,6 +473,80 @@ kolme C++17-testiohjelmaa. Työpuun viiden sarjan 83 tapaukseen
 kuului julkaisematon sovellusvertailu. Näissä sarjoissa on yhteisiä
 testejä. Mikään näistä sarjoista ei ole Windows-sovelluksen hyväksymisajo.
 
+## Yhteisen koepaketin työntekijät
+
+Paikallinen koonti 199 sisältää erillisen, vieraan ajokansioon sidotun
+[mittauksen](../../tests/e2e/isolation/worker-proof-entry.mjs).
+Vertailukoontiin 193 nähden 231 sovellustiedostoa 242:sta täsmäsi.
+Backendin ja MCP:n kummankin viisi tiedostoa sekä yhteinen hyväksyntätiedosto
+muuttuivat. Myös käynnistimen ja luettelon tarkisteet vaihtuivat.
+Kaikki 242 sovellustiedostoa, 747 SDK-tiedostoa ja 4B-malli tarkistettiin
+levyltä. Erillisestä lähdevedoksesta käännetyt 78 JavaScript-tiedostoa ja
+kolme pakettikuvausta täsmäsivät syötteisiin. Vedoksen 184 lähteestä ja
+koontisyötteestä 35 oli versionhallinnan ulkopuolella. Pelkkä julkaistu
+versio ei siis riitä koko koepaketin toistamiseen.
+
+### Verkoton CPU- ja MCP-koe
+
+Ensimmäinen yritys pysähtyi koetilin valmisteluun. Kuvaus oli 60 merkkiä,
+kun käytetty PowerShell-komento hyväksyi enintään 48. Sovellustulosta ei
+syntynyt. Vieras, ohjaus ja paikalliset kuuntelijat sulkeutuivat.
+Uusi yritys käytti uutta ajotunnistetta. [Profiilitarkistus](../../tests/e2e/isolation/native/weather-offline-profile-observation.ps1)
+sitoo 42 merkin kuvauksen koko ajotunnisteeseen. Natiivikokeen oletusmuoto
+säilyy erillään. Väärä muoto tai vaihto havaintojen välillä estää hyväksynnän.
+
+- Uudessa verkottomassa Windows-vieraassa kummankin elävän työntekijän
+  suorituksesta saatiin oma kuitti. Molemmat pystyivät käyttämään omaa
+  työtilaansa. Yksityisen koemerkin luku ja kirjoitus sekä oman
+  aloitustiedoston kirjoitus estyivät. Molempien yhteydet vieraan
+  IPv4- ja IPv6-paikalliskuuntelijoihin estyivät. Koetilin neljä
+  yhteydenestoa tarkistettiin erikseen.
+- Prosessitunnisteista ei löytynyt verkkokyvykkyyksiä. LPAC-tilaa ei
+  saatu luettua. Koe osoittaa nämä paikalliset estot tässä mittausversiossa.
+  Ulkoverkon liikennettä tai eri koonnin käyttäytymistä ei mitattu.
+- Erillisessä stdio-istunnossa tarkistettiin kolme sovittua työkalua.
+  Käynnissä ollut CPU-mallityö peruttiin ja uusi työ valmistui eri
+  tunnisteella. Kehityskytkin suljettiin sovelluksen ollessa auki.
+  Tulos- ja virhevirta päättyivät, välittäjä ja käynnistin sulkeutuivat.
+  Syötevirran päättymisestä ei saatu erillistä havaintoa.
+- Koetilin ajuri poisti vieraskopion. Kopio puuttui ennen profiilin
+  vapautusta ja sen jälkeen. Prosessiryhmä tyhjeni ja koetili, profiili,
+  kuuntelijat, ohjaus ja vieras suljettiin tai poistettiin.
+  [Kopiohavainto](../../tests/e2e/isolation/weather-offline-profile-observation.test.ps1)
+  erottaa nimen näkyvyyden omistajuudesta. Epävarma omistajuus säilyy
+  tuntemattomana. Havainnosta ei johdeta poistolupaa.
+
+### Mallin virhepolku
+
+Erillisessä vieraassa ajuri siirsi mallikopion pois odotetusta polusta
+ensimmäisen pyynnön ajaksi. Sovellus ilmoitti käynnistysvirheestä.
+Tarkistetun kopion palautuksen jälkeen 4B-malli vastasi eristetyllä CPU:lla.
+MCP-istuntoa ei avattu. Lopputarkistuksessa MCP-hakemisto puuttui.
+Kopion molemmat jälkihavainnot ja siivous varmistuivat.
+
+### Peruutus ja uudelleenavaus
+
+Kolmas hyväksytty vierasajo käytti ensin eristettyä CPU:ta ja
+uudelleenavauksen jälkeen CUDA:aa kahdella GPU-kerroksella. Kummassakin
+käyttöliittymä näytti työn peruutuksen ja seuraava vastaus onnistui.
+Havaintotila säilyi. Tässä käyttöliittymäkokeessa työkohtaisia tunnisteita
+ei vahvistettu. CPU-ajossa sovellus kirjoitti virhevirtaan 130 tavua.
+Sisältöä ei tallennettu kuittiin, joten syy jäi avoimeksi. Molempien
+ajojen lopetuskoodi oli nolla. MCP-istuntoa ei avattu. Lopputarkistuksessa
+MCP-hakemisto puuttui. Koetili, profiili,
+kuuntelijat, prosessiryhmä, vieraskopio ja vieras siivottiin.
+
+Kaikki kolme hyväksyttyä ajoa käyttivät samaa sovelluskoontia. Vain
+erillinen MCP-koe käytti työntekijöiden omia lisätarkistuksia.
+Normaalisulkujen tulokset eivät kata pakkosulkua, epäselvän omistajan
+palautumista tai malliprosessin omaa verkkoyritystä.
+
+Kohdennetuissa Node-testeissä läpäisi 105 tapausta. Julkaisuun poimituista
+tiedostoista ajetut 35 työntekijätestiä sisältyvät tähän lukuun. Ne
+käyttävät Noden valitsinta `--experimental-vm-modules` ja simuloituja
+yhteyksiä. Myös synteettiset PowerShell-tarkistukset läpäisivät erillään
+muusta työpuusta.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
@@ -479,6 +555,8 @@ kertakäyttö ja keskeytys samaan pakettiin ennen päätöstä. Isännällä
 on vielä osoitettava hyväksynnän alkuperä, kertaluonteinen toimitus ja
 omistajuuden tarkistus alkuperäisten kahvojen menetyksen jälkeen.
 Vieraan hävittäminen ei ratkaise näitä ehtoja. S5 pysyy suljettuna.
-Seuraavan koonnin valinta edeltää kalliita uusintoja. Rajaa uusinnat
-muuttuneisiin osiin ja niiden vaikutuksiin. Pidä tunnistettu vertailukoonti
-ja epäonnistumisten aineisto tallessa.
+Uuden koonnin luettelo kattaa 995 tiedostoa ja 294 hakemistoa. Tunniste
+poikkeaa aiemmasta. Vanhan ja uuden paketin ristiin yhdistetyt koontitiedot
+ja tiedostoluettelot hylättiin molempiin suuntiin. Varmista luvanvaihto,
+alkuperäisen sääpyynnön peruutus ja keskeytys uudella luettelolla.
+Säilytä vertailukoonti ja epäonnistumisten aineisto.
