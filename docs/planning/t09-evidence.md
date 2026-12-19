@@ -541,6 +541,15 @@ erillinen MCP-koe käytti työntekijöiden omia lisätarkistuksia.
 Normaalisulkujen tulokset eivät kata pakkosulkua, epäselvän omistajan
 palautumista tai malliprosessin omaa verkkoyritystä.
 
+CPU- ja CUDA-toteutusten kaikki 21 mallipaketin tiedostotietuetta
+vastasivat vertailukoontia. Kummankin työntekijän koontitiedoissa lähteen
+tarkiste vastasi tarkistettua paikallista lähdettä. Ennen mallin latausta
+työntekijä vaatii yksityisen koetiedoston lukuun ja omistajamerkin
+kirjoitukseen virheen `ERROR_ACCESS_DENIED`. Onnistunut lataus osoittaa
+ehdon täyttymisen välillisesti. Erillistä tapahtumakuittia ei ole.
+Mallin käynnistimen oikeustarkistus ja koetilin yhteysestot eivät
+osoita malliprosessin omaa verkkoestoa.
+
 Kohdennetuissa Node-testeissä läpäisi 105 tapausta. Julkaisuun poimituista
 tiedostoista ajetut 35 työntekijätestiä sisältyvät tähän lukuun. Ne
 käyttävät Noden valitsinta `--experimental-vm-modules` ja simuloituja
@@ -608,6 +617,33 @@ kattavat muun muassa puutteellisen suunnitelmaparin, väärän kuittiversion
 ja eri vieraiden tietojen sekoittamisen hylkäyksiä. Tämä tarkistus ei
 yksin osoita omistajan menetyksen vaikutusta Windowsissa.
 
+### Viimeisen omistajan menetys koonnilla 199
+
+Koesarja 201 toisti [sarjan 190](#omistajan-menetys) kaksi keskeytystä
+samalla sovellusluettelolla kuin sarja 200. Tarkistin hylkäsi ensin
+58 virheellistä syöteyhdistelmää. Ennen kumpaakin ajoa paketti luettiin
+uudelleen levyltä. Vertailun tulos ja sulku tarkistettiin ennen toista
+ajoa. Kummallakin yrityksellä oli oma verkoton Windows-vieras, tunnisteet
+ja kolme yrityskohtaista apuohjelmaa. Luvat koskivat vain vieraan
+paikallista liitäntää. Työntekijät odottivat.
+
+| Viimeisen omistajan päättyminen | Havainto |
+| --- | --- |
+| Lupien päätyttyä | Molemmat luvat olivat jo poissa. Tarkkaa poistumisaikaa ei mitattu. |
+| Ennen ennusteen kuittausta | Nimikyselylupa oli poissa ja ennustelupa voimassa. Omistajan päättyminen ja molempien lupien puuttuminen havaittiin peräkkäin määräajassa. Havainnoista ei voi päätellä poiston tarkkaa hetkeä. |
+
+Molemmissa tapauksissa prosessiryhmä tyhjeni ja koetili pysyi pois
+käytöstä. Uusinta estyi. Pyyntömerkki, päiväkirja ja oikeuksien rakenne
+säilyivät. Oikeuksien tekstiesitys vaihteli. Sama profiili löytyi
+lataamattomana ennen uusintaa ja sen jälkeen. Aktiivisen vaiheen
+havaintokuitti ja ajoitusrivi täsmäsivät. Alkuperäiset estot säilyivät.
+
+Siivous perustui koko kertavieraan hävittämiseen. Molemmissa tapauksissa
+ohjausprosessit ja yhteys sulkeutuivat ilman varapalautusta. Jälkiluku
+vahvisti vieraan poissaolon ja koelukon vapautumisen. Riippumaton
+tarkastaja vahvisti parin. Koe ei osoita tilin ja profiilin erillistä
+poistoa, isännän palautumista, kertakuitin kulutusta tai ulkoyhteyttä.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
@@ -624,5 +660,6 @@ Kertakuitin kulutus ja hyväksytyn sovelluksen käynnistys ovat edelleen
 eri poluilla. [Omistajan koe](../experiments/weather-offline-recovery.md#omistajan-pysäytys-ennen-käynnistyslupaa)
 pysähtyy kuitin kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
 Koesarjassa 200 kumpikaan ajo ei kuluttanut toimituksen kertakuittia.
-Tarkista keskeytys viimeisen omistajan kadotessa samalla luettelolla.
-Säilytä vertailukoonti ja epäonnistumisten aineisto.
+Sarja 201 osoitti omistajan menetyksen vaikutukset samalla luettelolla.
+Säilytä vertailukoonti ja epäonnistumisten aineisto. Seuraava avoin
+kohta on kertakuitin ja käynnistyvän sovelluksen välinen yhteys.

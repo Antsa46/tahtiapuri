@@ -73,17 +73,16 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 [Yhteinen koonti 199](t09-evidence.md#yhteisen-koepaketin-työntekijät)
 sitoo työntekijöiden omat havainnot, mallikokeet ja
 [sääkokeet](t09-evidence.md#koonnin-199-sääpyynnöt) samoihin
-sovellustiedostoihin. Käytä tätä luetteloa seuraavassa vertailussa.
-Pidä rinnakkain seuraavat tulokset.
+sovellustiedostoihin. Säilytä tämä luettelo toimituksen vertailukohtana.
 
 1. [Ohjausputken sulku ja pakkosulku](t09-evidence.md#omistajan-sulku-ja-pakkosulun-palautuminen)
    ovat eri tapahtumia. Hallittu sulku onnistui. Pakkosulku jätti
    keskeneräistä tilaa. Palautumisen erillinen tarkistus ei muuta
    alkuperäistä hylkäystä. Älä poista työtilaa päiväkirjan perusteella.
-2. Varmista [viimeisen omistajan menetys](t09-evidence.md#omistajan-menetys)
-   sekä luvan päätyttyä että ennen sen kuittausta. Käytä erillisiä
-   verkottomia vieraita, erillisiä yrityksiä ja samaa luetteloa.
-   Vahvista ensimmäisen sulku ennen toisen aloittamista.
+2. [Viimeisen omistajan menetys](t09-evidence.md#viimeisen-omistajan-menetys-koonnilla-199)
+   tarkistettiin luvan päätyttyä ja ennen sen kuittausta. Käytä
+   tätä näyttöä vieraan osalta. Selvitä erikseen, miten malliprosessin
+   oma verkkoesto voidaan osoittaa. Koetilin havainto ei kata sitä.
 3. [Kertakuitti ja toimitus](t09-evidence.md#toimitus-ja-isännän-palautuminen)
    edellyttävät saman sovelluksen käynnistyksen todentamista.
    Pelkkä testi-ikkuna tai pysäytys ennen käynnistystä ei riitä.
