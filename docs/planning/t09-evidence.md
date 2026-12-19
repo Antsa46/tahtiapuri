@@ -3,8 +3,8 @@
 **S4 (#33) on kesken.** [Koonti 199](#yhteisen-koepaketin-työntekijät) on
 uusi yhteinen koepaketti. Aiemman koonnin tulokset on erotettu sen näytöstä.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
-backend palautui ja vanha mallityötila jäi koskematta. Tarkista erikseen
-[luvanvaihto ja peruutus](#sääluvan-vaihto-saman-paketin-kokeessa),
+backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
+Tarkista erikseen [uuden paketin sääkokeet](#koonnin-199-sääpyynnöt),
 [osakohtaiset estot](#osakohtaiset-estot), [kertakuitti](#kertakuitin-vertailu)
 ja [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
@@ -547,6 +547,67 @@ käyttävät Noden valitsinta `--experimental-vm-modules` ja simuloituja
 yhteyksiä. Myös synteettiset PowerShell-tarkistukset läpäisivät erillään
 muusta työpuusta.
 
+### Omistajan sulku ja pakkosulun palautuminen
+
+Kaksi uutta verkotonta koetta käytti saman koonnin alkuperäistä
+käynnistintä. Kummassakaan ei avattu MCP-istuntoa.
+
+- **Hallittu keskeytys.** Kun ohjausputki sulkeutui CPU-laskennan
+  aikana, käynnistin ilmoitti ohjauksen päättymisestä. Prosessiryhmä
+  tyhjeni ilman pakkotoimea. Backendin päiväkirja oli `CLEAN`, eikä
+  mallivaiheita jäänyt. Tila täsmäsi ennen uudelleenavausta. CUDA
+  vastasi kahdella GPU-kerroksella.
+- **Välitön pysäytys.** Sovelluksen sulku hylättiin. Tyhjästä
+  prosessiryhmästä huolimatta päiväkirja oli `RUNNING` ja yksi
+  mallivaihe säilyi. Saman omistajan uudelleenavaus palautti backendin
+  tilaan `CLEAN`. Uusi mallipyyntö epäonnistui käyttöliittymässä.
+  Edellinen mallivaihe säilyi muuttumattomana. Virheen sisäistä syytä
+  ei mitattu. Kumpaakaan sovellusajoa ei hyväksytty onnistuneeksi.
+
+Palautumisen tarkistus hyväksyttiin erikseen. Alkuperäisten kahvojen
+haltija sai välittäjän kuittauksen malliprofiilin vapautuksesta.
+AppContainer-profiilin poissaoloa ei tarkistettu erillisellä kyselyllä.
+Molemmissa kokeissa koekopio puuttui ennen käyttäjäprofiilin vapautusta
+ja sen jälkeen. Prosessiryhmät, kuuntelijat, profiili, koetili, ohjaus
+ja vieras siivottiin. Riippumaton tarkastaja vahvisti tulosten rajauksen.
+
+## Koonnin 199 sääpyynnöt
+
+Koesarja 200 toisti kaksi sääkoetta erillisissä verkottomissa Windows-vieraissa.
+Molempien 242 sovellustiedostoa, 747 SDK-tiedostoa ja 4B-malli
+tarkistettiin uudelleen levyltä ennen ajoa. Sovellusluettelo, säätyöntekijä
+ja välittäjä täsmäsivät. Kolme koekohtaista apuohjelmaa ja yritystunnisteet
+erosivat. Molemmat ajot käyttivät odottavia prosesseja ja synteettistä
+aineistoa.
+
+| Tapaus | Tulos |
+| --- | --- |
+| [Luvanvaihto](#sääluvan-vaihto-saman-paketin-kokeessa) | Alkuperäinen työpöytäpyyntö tunnistettiin. Vieras varmisti nimikyselyluvan poiston ennen ennustelupaa ja lopuksi ennusteluvan poiston. Järjestetty sulku päättyi koodilla 0. |
+| [Vastauksen peruutus](#alkuperäisen-sääpyynnön-peruutus) | Alkuperäiseen pyyntöön sidottu vastaus peruttiin ennen lähetysmerkkiä. Vieras raportoi koodin 2734. Sulkumerkkiä ei julkaistu. Kumpaakaan verkkolupaa ei myönnetty tässä ajossa. |
+
+Kummassakin vieras vahvisti omien oikeuksien purkamisen, pyyntömerkin
+poiston sekä koetilin ja profiilin siivouksen. Ulompi tarkistus vahvisti
+ohjauksen ja vieraan sulun sekä koelukon vapautumisen. Riippumaton
+katselmus yhdisti suunnitelmat ja alkuperäisten kuittien tarkisteet.
+Vieraan sisäistä natiivikuittia ei luettu erikseen isännältä.
+Kokeet eivät mitanneet liikennettä, käynnissä olevan säähaun peruutusta
+tai isännän häiriöpalautumista.
+
+### Omistajan keskeytyskokeiden tarkistus
+
+[Pakettivertailu](../../tests/e2e/isolation/weather-offline-package.mjs)
+vaatii uuden koonnin molemmilta kokeilta ennalta tarkistetut käännöstyökalut
+ja saman kokonaisen sovelluksen. Aiemman koonnin erillistä tiedostokerrosta
+ei oleteta nykyiseen koontiin. [Tulosten lukija](../../tests/e2e/isolation/weather-payload-results.mjs)
+vaatii kummankin ajon ohjaimelta ja tarkkailijalta juuri sen vieraan
+tuloskuittia vastaavan tarkisteen. Myös ensimmäisen ajon tulos edellyttää
+koko parin tunnistetietoja. Historiallisten kuittien luku säilyy erillään.
+
+Neljän testitiedoston 57 komponenttitestiä läpäisi. Synteettiset parit
+kattavat muun muassa puutteellisen suunnitelmaparin, väärän kuittiversion
+ja eri vieraiden tietojen sekoittamisen hylkäyksiä. Tämä tarkistus ei
+yksin osoita omistajan menetyksen vaikutusta Windowsissa.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
@@ -557,6 +618,11 @@ omistajuuden tarkistus alkuperäisten kahvojen menetyksen jälkeen.
 Vieraan hävittäminen ei ratkaise näitä ehtoja. S5 pysyy suljettuna.
 Uuden koonnin luettelo kattaa 995 tiedostoa ja 294 hakemistoa. Tunniste
 poikkeaa aiemmasta. Vanhan ja uuden paketin ristiin yhdistetyt koontitiedot
-ja tiedostoluettelot hylättiin molempiin suuntiin. Varmista luvanvaihto,
-alkuperäisen sääpyynnön peruutus ja keskeytys uudella luettelolla.
+ja tiedostoluettelot hylättiin molempiin suuntiin.
+
+Kertakuitin kulutus ja hyväksytyn sovelluksen käynnistys ovat edelleen
+eri poluilla. [Omistajan koe](../experiments/weather-offline-recovery.md#omistajan-pysäytys-ennen-käynnistyslupaa)
+pysähtyy kuitin kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
+Koesarjassa 200 kumpikaan ajo ei kuluttanut toimituksen kertakuittia.
+Tarkista keskeytys viimeisen omistajan kadotessa samalla luettelolla.
 Säilytä vertailukoonti ja epäonnistumisten aineisto.

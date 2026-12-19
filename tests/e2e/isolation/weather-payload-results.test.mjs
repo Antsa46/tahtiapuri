@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { offlinePackageFixture } from './weather-offline-package.fixture.mjs';
-import { offlineOwnerPackages } from './weather-offline-package.mjs';
+import { fixtureTools, offlinePackageFixture } from './weather-offline-package.fixture.mjs';
+import { offlineAttemptOwnerPackages, offlineOwnerPackages } from './weather-offline-package.mjs';
 import {
   verifyOwnerPayloadPair, verifyPayloadPair, verifyPrivatePayloadPair, verifyRecoveredPayloadPair,
   verifyActiveOwnerStop, verifyLastOwnerStop, verifyOwnerStopComparison, verifyRetainedOwnerStopComparison,
   verifyProfiledLastOwnerStop, verifyProfiledOwnerStopComparison, verifyTransferredPayloadPair,
+  verifyAttemptControlStop, verifyAttemptOwnerStopComparison,
 } from './weather-payload-results.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -78,7 +79,7 @@ function stopFixture() {
   return { inputs, host, guest: proof, observer };
 }
 
-function stopBytes(item, offset = 3000) {
+function stopBytes(item, offset = 3000, direct = false) {
   const data = encode(item);
   const trusted = pins(data, offset);
   if (item.witness) {
@@ -87,9 +88,13 @@ function stopBytes(item, offset = 3000) {
     data.guest = Buffer.from(JSON.stringify({ witnessPin: trusted.witness, ...item.guest }));
     trusted.guest = hash(data.guest);
   }
+  if (direct) {
+    data.host = Buffer.from(JSON.stringify({ guestPin: trusted.guest, ...item.host }));
+    trusted.host = hash(data.host);
+  }
   data.observer = Buffer.from(JSON.stringify({
     inputsPin: trusted.inputs, hostPin: trusted.host,
-    ...(item.witness ? { guestPin: trusted.guest } : {}), ...item.observer,
+    ...(item.witness || direct ? { guestPin: trusted.guest } : {}), ...item.observer,
   }));
   trusted.observer = hash(data.observer);
   if (item.post) {
@@ -303,7 +308,7 @@ function addMonitorEvidence(run, role, attempt, sandboxId) {
 }
 
 function compareStops(edit, changeTrust = () => {}, monitored = {}, retained = false,
-                      verify = verifyOwnerStopComparison) {
+                      verify = verifyOwnerStopComparison, direct = false) {
   const control = stopFixture(), interruption = activeFixture();
   control.guest.timestampUtc = '2024-01-01T00:00:01.0123456Z';
   const { inputs, guest, host, observer, post, witness } = interruption;
@@ -325,21 +330,22 @@ function compareStops(edit, changeTrust = () => {}, monitored = {}, retained = f
       }
       if (phase === 'plan') {
         const { attempt, guest, host, sourceSet, overlay } = item.inputs;
-        Object.assign(plan, { attempt, guest, host, sourceSet, overlay });
+        Object.assign(plan, { attempt, guest, host, sourceSet });
+        if (!direct) plan.overlay = overlay;
         item.inputs = plan;
         const sandboxId = active ? monitored.interruption : monitored.control;
         if (sandboxId) useMonitor(item, sandboxId);
       }
-    }, { attempt: item.inputs.attempt });
+    }, { attempt: item.inputs.attempt, request: direct ? (active ? 'before-ack' : 'after-release') : '' });
     if (active) result.trusted.observation = item.inputs.heldForecast.observationHeader;
     if (active && retained) result.trusted.retainedReader = inputs.heldForecast.retainedReader;
     return result;
   };
   const before = packageFor(control), after = packageFor(interruption);
-  const packages = offlineOwnerPackages(before, after);
+  const packages = direct ? offlineAttemptOwnerPackages(before, after, fixtureTools) : offlineOwnerPackages(before, after);
   witness.creatorPin = interruption.inputs.files['origin-guest.exe'][0].sha256;
   edit?.(interruption, control);
-  const first = stopBytes(control, 0), second = stopBytes(interruption);
+  const first = stopBytes(control, 0, direct), second = stopBytes(interruption, 3000, direct);
   // For negative semantic cases re-pin both modified plans so the
   // assertion exercises the field comparison rather than just the hash.
   const trusted = { control: first.trusted, interruption: second.trusted,
@@ -406,6 +412,48 @@ test('profile evidence is mandatory and stable across each refused restart, inde
       g => { g.schema = 2; }, g => { g.profileState = g.profileBefore = 'unknown'; },
       g => { g.profileState = g.profileBefore = ['absent']; },
     ]) assert.throws(() => run(items => change(items[role])), /Invalid offline/);
+  }
+});
+
+test('direct package receipts bind both observers and hosts to the actual guest bytes', () => {
+  const run = (edit, change, verify = verifyAttemptOwnerStopComparison) =>
+    compareStops((after, before) => {
+      for (const trial of [before, after]) Object.assign(trial.guest,
+        { schema: 3, profileBefore: 'retained-unloaded', profileState: 'retained-unloaded' });
+      edit?.({ before, after });
+    }, change, { control: id(3), interruption: id(7) }, true, verify, true);
+  const first = (data, _, trusted) => verifyAttemptControlStop(data, trusted.control, trusted.packages);
+  assert.equal(run(undefined, undefined, first).profileState, 'retained-unloaded');
+  assert.deepEqual(run().profiles, { control: 'retained-unloaded', interruption: 'retained-unloaded' });
+  assert.throws(() => run(undefined, undefined, verifyProfiledOwnerStopComparison), /Invalid offline/);
+  for (const label of ['before', 'after']) {
+    for (const key of ['host', 'observer']) {
+      for (const pin of [undefined, hash('other guest')]) {
+        assert.throws(() => run(runs => { runs[label][key].guestPin = pin; }), /Invalid offline/);
+      }
+    }
+    for (const edit of [
+      x => { x.inputs.overlay = hash('historical'); }, x => { x.guest.profileState = 'unknown'; },
+      x => { x.guest.usedAccountClosed = false; }, x => { x.guest.accessUnchanged = false; },
+      x => { x.observer.guestAbsent = false; }, x => { x.host.guestClosed = false; },
+    ]) assert.throws(() => run(runs => edit(runs[label])), /Invalid offline/);
+  }
+  for (const verify of [first, verifyAttemptOwnerStopComparison]) {
+    for (const key of ['interruption', 'observation', 'retainedReader', 'payload']) {
+      for (const value of [undefined, 'incomplete', 'control']) {
+        assert.throws(() => run(undefined, t => {
+          t.packages = { ...t.packages, [key]: value === 'control' ? t.packages.control : value };
+          if (value === undefined) delete t.packages[key];
+        }, verify), /Invalid offline/);
+      }
+    }
+    for (const edit of [
+      t => { t.packages = { scope: t.packages.scope, control: t.packages.control }; },
+      t => { t.packages = { ...t.packages, overlay: hash('legacy') }; },
+      t => { t.packages = { ...t.packages, scope: undefined }; },
+      t => { t.packages = { ...t.packages, control: t.interruption.inputs }; },
+      t => { delete t.control.postRaw; },
+    ]) assert.throws(() => run(undefined, edit, verify), /Invalid offline/);
   }
 });
 

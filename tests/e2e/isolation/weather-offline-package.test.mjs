@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
-import { offlineActiveOwnerPackage, offlineOwnerPackages, offlineRequestPackages,
+import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestPackages,
   offlineWeatherPackage } from './weather-offline-package.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -109,6 +109,39 @@ test('binds the three offline helpers and application to a reproducible comparis
   assert.equal(report.payload.sha256, trusted.payload);
   assert.match(report.sha256, /^[a-f0-9]{64}$/);
   assert.doesNotMatch(JSON.stringify(report), /synthetic|\.exe|inputs/);
+});
+
+test('direct owner pair requires the current catalog and both distinct held stop plans', () => {
+  const observation = hash('owner observation'), retainedReader = hash('journal reader');
+  const active = (edit = () => {}) => {
+    const item = fixture(({ rows, heldForecast, plan }) => {
+      if (heldForecast) Object.assign(heldForecast, { witnessLoss: false, stage: 'last-owner-before-forecast-ack',
+        observationHeader: observation, retainedReader });
+      if (rows) rows[owner].sourceFiles.push({ sha256: observation }, { sha256: retainedReader });
+      if (plan) edit(plan);
+    }, { request: 'before-ack' });
+    Object.assign(item.trusted, { observation, retainedReader });
+    return item;
+  };
+  const before = requestFixture('after-release'), after = active();
+  const pair = offlineAttemptOwnerPackages(before, after, fixtureTools);
+  assert.deepEqual(pair, { scope: 'offline-attempt-owner-pair', payload: after.trusted.payload,
+    control: before.trusted.plan, interruption: after.trusted.plan, observation, retainedReader });
+  assert.ok(Object.isFrozen(pair));
+  const verify = (a, b) => offlineAttemptOwnerPackages(a, b, fixtureTools);
+  assert.throws(() => offlineOwnerPackages(before, after), /Invalid offline/);
+  assert.throws(() => offlineAttemptOwnerPackages(before, after), /Invalid offline/);
+  assert.throws(() => verify(fixture(), after), /Invalid offline/);
+  assert.throws(() => verify(after, before), /Invalid offline/);
+  assert.throws(() => verify(requestFixture('ordered'), after), /Invalid offline/);
+  assert.throws(() => verify(before, requestFixture('cancel')), /Invalid offline/);
+  for (const edit of [
+    plan => { plan.overlay = hash('legacy'); }, plan => { plan.network = true; },
+    plan => { plan.heldForecast.witnessLoss = true; }, plan => { delete plan.heldForecast.retainedReader; },
+    plan => { plan.heldForecast.observationHeader = retainedReader; },
+    plan => { plan.heldForecast.completionInput = hash('other'); },
+    plan => { plan.attempt = JSON.parse(before.data.plan).sandboxId; },
+  ]) assert.throws(() => verify(before, active(edit)), /Invalid offline/);
 });
 
 test('active interruption binds a separate timing witness to the owner build only', () => {

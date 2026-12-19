@@ -67,11 +67,26 @@ export function offlineOwnerPackages(control, interruption) {
 // Compare the two request fixtures only. These pins are not owner-loss receipts,
 // a consumed delivery or permission to launch either package.
 export function offlineRequestPackages(ordered, cancellation, trustedTools) {
-  for (const input of [ordered, cancellation]) fields(input, ['data', 'trusted']);
-  const a = comparePackage(ordered.data, ordered.trusted, 'ordered', trustedTools);
-  const b = comparePackage(cancellation.data, cancellation.trusted, 'cancel', trustedTools);
+  compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel');
+  return Object.freeze({ scope: 'offline-comparison', ordered: ordered.trusted.plan,
+    cancellation: cancellation.trusted.plan, payload: ordered.trusted.payload, reader: ordered.trusted.reader });
+}
+
+// The same application layout as the request pair, with separate owner-loss evidence.
+// No legacy overlay or inference of the catalog type from the supplied bytes.
+export function offlineAttemptOwnerPackages(control, interruption, trustedTools) {
+  compareAttemptPair(control, interruption, trustedTools, 'after-release', 'before-ack');
+  return Object.freeze({ scope: 'offline-attempt-owner-pair', control: control.trusted.plan,
+    interruption: interruption.trusted.plan, observation: interruption.trusted.observation,
+    retainedReader: interruption.trusted.retainedReader, payload: control.trusted.payload });
+}
+
+function compareAttemptPair(first, second, trustedTools, firstMode, secondMode) {
+  for (const input of [first, second]) fields(input, ['data', 'trusted']);
+  const a = comparePackage(first.data, first.trusted, firstMode, trustedTools);
+  const b = comparePackage(second.data, second.trusted, secondMode, trustedTools);
   check(new Set([a.plan.attempt, a.plan.sandboxId, b.plan.attempt, b.plan.sandboxId]).size === 4);
-  check(a.payload.sha256 === b.payload.sha256 && ordered.trusted.reader === cancellation.trusted.reader &&
+  check(a.payload.sha256 === b.payload.sha256 && first.trusted.reader === second.trusted.reader &&
     a.held.completionInput === b.held.completionInput && a.held.peerReceipt !== b.held.peerReceipt &&
     a.held.recoveryHeader !== b.held.recoveryHeader);
   for (const index of [4, 5]) check(a.plan.arguments[index] === b.plan.arguments[index]);
@@ -82,13 +97,10 @@ export function offlineRequestPackages(ordered, cancellation, trustedTools) {
     check((a.pins.get(name) === b.pins.get(name)) === shared);
   }
   for (const index of [3, 4]) check(a.plan.basis[index].sha256 === b.plan.basis[index].sha256);
-  return Object.freeze({ scope: 'offline-comparison', ordered: ordered.trusted.plan,
-    cancellation: cancellation.trusted.plan, payload: a.payload.sha256, reader: ordered.trusted.reader });
 }
 
-function requestBranch(plan, mode) {
-  const ordered = mode === 'ordered';
-  const key = ordered ? 'heldForecast' : 'cancelReply';
+function attemptBranch(plan, mode) {
+  const key = mode === 'cancel' ? 'cancelReply' : 'heldForecast';
   fields(plan, ['scope', 'network', key, 'control', 'basis', 'attempt', 'sandboxId', 'manifest',
     'supervisor', 'arguments', 'files', 'guest', 'host', 'sourceSet', 'preparation']);
   check(plan.scope === 'disconnected-sandbox-only' && plan.network === false && plan.supervisor === 'monitor-v1' &&
@@ -101,10 +113,12 @@ function requestBranch(plan, mode) {
   for (const pin of [branch.peerReceipt, branch.recoveryHeader, branch.completionInput, ...plan.arguments.slice(4)]) {
     check(typeof pin === 'string' && /^[a-f0-9]{64}$/.test(pin));
   }
-  if (ordered) {
+  if (mode !== 'cancel') {
+    if (mode === 'before-ack') common.push('observationHeader', 'retainedReader');
     fields(branch, [...common, 'dnsDefine', 'witnessLoss', 'dnsAnswer', 'permit', 'lifecycle']);
     check(branch.define === 'TAHTIAPURI_OFFLINE_HELD_FORECAST' && branch.dnsDefine === 'TAHTIAPURI_OFFLINE_HELD_DNS' &&
-      branch.stage === 'ordered-forecast-revocation');
+      branch.stage === ({ ordered: 'ordered-forecast-revocation', 'after-release': 'last-owner-after-permit-release',
+        'before-ack': 'last-owner-before-forecast-ack' })[mode]);
   } else {
     fields(branch, [...common, 'dnsPermit', 'forecastPermit']);
     check(branch.define === 'TAHTIAPURI_OFFLINE_CANCEL_REPLY' && branch.stage === 'before-signal' &&
@@ -115,8 +129,8 @@ function requestBranch(plan, mode) {
 
 function comparePackage(data, trusted, mode, trustedTools) {
   try {
-    const active = mode === 'interruption';
-    const request = mode === 'ordered' || mode === 'cancel';
+    const active = mode === 'interruption' || mode === 'before-ack';
+    const attempt = mode !== 'control' && mode !== 'interruption';
     const retained = active && Object.hasOwn(trusted, 'retainedReader');
     const keys = ['plan', 'payload', 'reader'];
     if (active) keys.push('observation');
@@ -124,7 +138,7 @@ function comparePackage(data, trusted, mode, trustedTools) {
     fields(trusted, keys);
     fields(data, ['plan', 'payload', 'reader', 'files', 'builds', 'proof']);
     const plan = read(data.plan, trusted.plan, true);
-    const held = request ? requestBranch(plan, mode) : plan.heldForecast;
+    const held = attempt ? attemptBranch(plan, mode) : plan.heldForecast;
     check(Object.hasOwn(held, 'retainedReader') === retained);
     if (retained) {
       check(typeof trusted.retainedReader === 'string' && /^[a-f0-9]{64}$/.test(trusted.retainedReader) &&
@@ -134,16 +148,16 @@ function comparePackage(data, trusted, mode, trustedTools) {
     check(plan.control === 'account-closure' && held.traffic === false && held.rolesHeld === true);
     if (mode !== 'cancel') {
       check(held.dnsAnswer === 'synthetic' && held.permit === 'guest WFP, loopback interface only' &&
-        held.lifecycle === 'shared-account-completion' && held.witnessLoss === (mode === 'control'));
+        held.lifecycle === 'shared-account-completion' && held.witnessLoss === (mode === 'control' || mode === 'after-release'));
     }
     if (active) {
       check(held.stage === 'last-owner-before-forecast-ack' &&
         typeof trusted.observation === 'string' && /^[a-f0-9]{64}$/.test(trusted.observation) &&
         held.observationHeader === trusted.observation && held.recoveryHeader !== trusted.observation);
-    } else if (!request) {
+    } else if (!attempt) {
       check(['guardian-loss-before-forecast-release', 'last-owner-after-permit-release'].includes(held.stage));
     }
-    const payload = request ? attemptPayloadCatalog(data.payload, trustedTools) : payloadCatalog(data.payload);
+    const payload = attempt ? attemptPayloadCatalog(data.payload, trustedTools) : payloadCatalog(data.payload);
     check(payload.sha256 === trusted.payload && data.payload.build.sha256 === plan.manifest);
     const { launcher } = JSON.parse(data.payload.build.bytes.toString('utf8'));
     const app = JSON.parse(data.payload.pins.bytes.toString('utf8'));
@@ -211,7 +225,7 @@ function comparePackage(data, trusted, mode, trustedTools) {
     containsOnce(bytes.get(owner), payload.sha256);
     containsOnce(bytes.get(host), pins.get(owner));
     containsOnce(bytes.get(host), reader);
-    if (request) return { plan, held, pins, payload };
+    if (attempt) return { plan, held, pins, payload };
     const transcript = createHash('sha256').update('tahtiapuri-offline-package-v1\n');
     for (const value of [trusted.plan, payload.sha256, trusted.reader]) transcript.update(value + '\n');
     for (const name of members) transcript.update([name, bytes.get(name).length, pins.get(name)].join('\t') + '\n');

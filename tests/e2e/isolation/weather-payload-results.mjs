@@ -82,7 +82,7 @@ function exact(record, fields) {
   }
 }
 
-function authenticatedTrial(data, trusted, control, hostResult) {
+function authenticatedTrial(data, trusted, control, hostResult, direct = false) {
   const plan = read(data.inputs, trusted.inputs, true);
   const host = read(data.host, trusted.host);
   const guest = read(data.guest, trusted.guest);
@@ -93,6 +93,7 @@ function authenticatedTrial(data, trusted, control, hostResult) {
   // Neither the pinned plan nor the trusted ID can opt out of the other.
   const monitored = plan.scope === 'disconnected-sandbox-only';
   check(monitored === Object.hasOwn(trusted, 'sandboxId'));
+  if (direct) check(monitored && !Object.hasOwn(plan, 'overlay'));
   if (monitored) {
     check(hostResult === 'safeStopVerified' || hostResult === 'activeStopVerified');
     check(plan.supervisor === 'monitor-v1' && plan.network === false &&
@@ -104,6 +105,7 @@ function authenticatedTrial(data, trusted, control, hostResult) {
     attempt, sandboxId, mode: 'authority', availableKiB, memoryMiB: 9216,
     adminPin: digest(plan.guest.sha256), started: true, guestClosed: true,
     receiptSeen: true, guestStage: 'complete', control, guestVerified: true,
+    ...(direct ? { guestPin: trusted.guest } : {}),
     [hostResult]: true,
     stopExit: 0, stopTimedOut: false,
     ...(monitored ? { absentAfterStop: true } :
@@ -149,9 +151,9 @@ function trial(data, trusted, control, flags) {
 
 // The two stopping points have distinct plans, host verdicts and native
 // outcomes. Both require the original journal and disposal of the guest.
-function ownerStop(data, trusted, active, profiled = false) {
+function ownerStop(data, trusted, active, profiled = false, direct = false) {
   const { plan, guest, attempt, sandboxId, timestampUtc, monitored } = authenticatedTrial(
-    data, trusted, 'account-closure', active ? 'activeStopVerified' : 'safeStopVerified',
+    data, trusted, 'account-closure', active ? 'activeStopVerified' : 'safeStopVerified', direct,
   );
   // Historical receipts predate all four fields. Reject partial upgrades.
   if (!monitored) {
@@ -162,7 +164,9 @@ function ownerStop(data, trusted, active, profiled = false) {
   check(held?.stage === stage && held.witnessLoss === !active &&
     held.traffic === false && held.rolesHeld === true && held.dnsAnswer === 'synthetic' &&
     held.permit === 'guest WFP, loopback interface only' && held.lifecycle === 'shared-account-completion');
-  for (const key of ['manifest', 'overlay', 'sourceSet']) digest(plan[key]);
+  digest(plan.manifest);
+  digest(plan.sourceSet);
+  if (!direct) digest(plan.overlay);
   const outcome = active ? {
     schema: 2, purpose: 'tahtiapuri-offline-active-owner', code: 2814,
     witnessPin: digest(trusted.witness), deliveryAbsent: true, originalGroupEmpty: true,
@@ -203,7 +207,7 @@ function ownerStop(data, trusted, active, profiled = false) {
     ownerClosed: true, driverExit: 0, guestAbsent: true, lockFree: true, streamsClosed: true,
     receiptsBound: true, ...Object.fromEntries(times.map(key => [key, observer[key]])),
     ...(monitored ? { submitted: true, connectClosed: true, connectExit: 0, connectStreams: true } : {}),
-    ...(active ? { guestPin: trusted.guest } : {}),
+    ...(active || direct ? { guestPin: trusted.guest } : {}),
   });
   return { attempt, sandboxId, plan, monitored, durationMs: observer.durationMs, profileState: guest.profileState };
 }
@@ -232,8 +236,8 @@ export function verifyActiveOwnerStop(data, trusted) {
   return trial.result;
 }
 
-function activeOwnerStop(data, trusted, profiled = false) {
-  const trial = ownerStop(data, trusted, true, profiled);
+function activeOwnerStop(data, trusted, profiled = false, direct = false) {
+  const trial = ownerStop(data, trusted, true, profiled, direct);
   const { attempt, sandboxId, plan } = trial;
   check(plan.heldForecast.observationHeader === digest(trusted.observation));
   const witness = read(data.witness, trusted.witness);
@@ -306,14 +310,40 @@ export function verifyProfiledOwnerStopComparison(control, interruption, trusted
   return compareStops(control, interruption, trusted, 2, true);
 }
 
-function compareStops(control, interruption, trusted, version, profiled = false) {
+// The control is not a stand-alone trial. Require the complete, externally
+// checked pair before trusting its shutdown as the first half of a comparison.
+function requireAttemptPair(packages, controlInputs) {
+  check(packages?.scope === 'offline-attempt-owner-pair');
+  const keys = ['control', 'interruption', 'observation', 'retainedReader', 'payload'];
+  check(Object.keys(packages).length === keys.length + 1 && Object.hasOwn(packages, 'scope'));
+  const pins = keys.map(key => {
+    check(Object.hasOwn(packages, key));
+    return digest(packages[key]);
+  });
+  check(new Set(pins).size === pins.length && packages.control === controlInputs);
+}
+
+export function verifyAttemptControlStop(data, trusted, packages) {
+  requireAttemptPair(packages, trusted.inputs);
+  const trial = ownerStop(data, trusted, false, true, true);
+  monitorClosure(trial, data, trusted);
+  return { restartRefused: true, requestRetained: true, recovery: 'guest-disposal', profileState: trial.profileState };
+}
+
+export function verifyAttemptOwnerStopComparison(control, interruption, trusted) {
+  requireAttemptPair(trusted.packages, trusted.control.inputs);
+  return compareStops(control, interruption, trusted, 2, true, true);
+}
+
+function compareStops(control, interruption, trusted, version, profiled = false, direct = false) {
   const packages = trusted.packages;
+  if (!direct) check(packages && !Object.hasOwn(packages, 'scope'));
   check(packages && packages.control === trusted.control.inputs &&
     packages.interruption === trusted.interruption.inputs &&
     packages.observation === trusted.interruption.observation);
   const payload = digest(packages.payload);
-  const before = ownerStop(control, trusted.control, false, profiled);
-  const after = activeOwnerStop(interruption, trusted.interruption, profiled);
+  const before = ownerStop(control, trusted.control, false, profiled, direct);
+  const after = activeOwnerStop(interruption, trusted.interruption, profiled, direct);
   check(before.monitored === after.monitored);
   const retained = version === 2;
   check(!Object.hasOwn(before.plan.heldForecast, 'retainedReader'));
@@ -328,7 +358,8 @@ function compareStops(control, interruption, trusted, version, profiled = false)
   check(new Set([before.attempt, before.sandboxId, after.attempt, after.sandboxId]).size === 4);
   check(trusted.control.closedMs < trusted.interruption.startedMs);
   const a = before.plan, b = after.plan;
-  for (const key of ['manifest', 'overlay']) check(a[key] === b[key]);
+  check(a.manifest === b.manifest);
+  if (!direct) check(a.overlay === b.overlay);
   for (const key of ['guest', 'host']) check(a[key].sha256 !== b[key].sha256);
   const variable = ['origin-guest.exe', 'weather-field-host.exe', 'account-field.exe'];
   const fixed = ['copy-bundle.ps1', 'desktop-launcher.exe', 'desktop-fmi-worker.exe', 'weather-role-broker.exe'];

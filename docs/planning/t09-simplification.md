@@ -70,29 +70,26 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
 ## Seuraavan työn valinta
 
-[S4:n vertailu](t09-evidence.md#yhteisen-paketin-vertailu) rajasi
-muutokset lähimpään koontiin nähden. Säilytä sama sovelluksen aloitus
-eri osakokeissa. Älä korvaa puuttuvaa käynnistyshyväksyntää vaihtamalla
-vertailuluettelon tyyppiä. [Suojattu viestipari](t09-evidence.md#suojatut-aloitusviestit)
-on tarkistettu samassa testiprosessissa synteettisillä liitännöillä.
-[Puuttuva Windows-reitti](t09-evidence.md#puuttuva-windows-reitti) pysäytti
-erilliset koepolut. [Saman paketin sulkukokeissa](t09-evidence.md#saman-paketin-sulkukokeet)
-välitön sulku pysäytti prosessit mutta jätti keskeneräistä tilaa.
-[Palautumiskoe](t09-evidence.md#palautuminen-välittömän-sulun-jälkeen)
-vahvisti backendin palautumisen ja uuden mallipyynnön hylkäyksen.
-Vain testiajuri pyysi alkuperäisen malliprofiilin vapautusta. Älä poista
-mallityötilaa pelkän päiväkirjan perusteella.
-[Sääluvan vaihto](t09-evidence.md#sääluvan-vaihto-saman-paketin-kokeessa)
-ja [alkuperäisen pyynnön peruutus](t09-evidence.md#alkuperäisen-sääpyynnön-peruutus)
-todennettiin eri ajoissa odottavilla prosesseilla.
-[Estojen vertailu](t09-evidence.md#osakohtaiset-estot) rajasi puutteen
-alkuperäisten työntekijöiden omiin yhteyskokeisiin. Aiemman mittausversion
-toisto ei täytä tätä ehtoa. [Kertakuitti](t09-evidence.md#kertakuitin-vertailu)
-on tarkistettu muistissa. Windows-toimitus vaatii saman lopullisen paketin.
-[Koepakettien vertailu](t09-evidence.md#koepakettien-vertailu) erotti
-S3:n keskeytykset S4:n pyynnöistä. Ennen uusintoja valitse, millä
-koepaketilla alkuperäisten roolien estot osoitetaan. Tarkista siinä
-toimitus, keskeytys aktiivisen luvan aikana ja
-[profiilin siivous](t09-evidence.md#siivouksen-jälkitarkistus).
-Pidä isännän palautuminen erillään vieraan hävityksestä.
-Verkkokoe pysyy suljettuna.
+[Yhteinen koonti 199](t09-evidence.md#yhteisen-koepaketin-työntekijät)
+sitoo työntekijöiden omat havainnot, mallikokeet ja
+[sääkokeet](t09-evidence.md#koonnin-199-sääpyynnöt) samoihin
+sovellustiedostoihin. Käytä tätä luetteloa seuraavassa vertailussa.
+Pidä rinnakkain seuraavat tulokset.
+
+1. [Ohjausputken sulku ja pakkosulku](t09-evidence.md#omistajan-sulku-ja-pakkosulun-palautuminen)
+   ovat eri tapahtumia. Hallittu sulku onnistui. Pakkosulku jätti
+   keskeneräistä tilaa. Palautumisen erillinen tarkistus ei muuta
+   alkuperäistä hylkäystä. Älä poista työtilaa päiväkirjan perusteella.
+2. Varmista [viimeisen omistajan menetys](t09-evidence.md#omistajan-menetys)
+   sekä luvan päätyttyä että ennen sen kuittausta. Käytä erillisiä
+   verkottomia vieraita, erillisiä yrityksiä ja samaa luetteloa.
+   Vahvista ensimmäisen sulku ennen toisen aloittamista.
+3. [Kertakuitti ja toimitus](t09-evidence.md#toimitus-ja-isännän-palautuminen)
+   edellyttävät saman sovelluksen käynnistyksen todentamista.
+   Pelkkä testi-ikkuna tai pysäytys ennen käynnistystä ei riitä.
+   Arvioi isännän palautumisedellytykset erikseen. Vieraan hävittämisestä
+   ei voi päätellä isännän jälkien poistumista.
+
+[Suojatut aloitusviestit](t09-evidence.md#suojatut-aloitusviestit) ja
+[puuttuva reitti](t09-evidence.md#puuttuva-windows-reitti) säilyvät
+rajattuina tuloksina. Sovelluksen ulkoyhteyttä ei avata S4:ssä.

@@ -58,15 +58,18 @@ export function offlinePackageFixture(change = () => {}, { readerText = 'synthet
     arguments: ['host', hash(raw[host]), hash(builds[host]), hash(proof)],
     basis: [builds[host], proof, builds[owner], builds[worker], builds[broker], builds[peer]].map(ref) };
   if (request) {
-    const ordered = request === 'ordered';
+    const ordered = request === 'ordered' || request === 'after-release';
     const id = digit => digit.repeat(8) + '-0000-4000-8000-000000000000';
     Object.assign(plan, { scope: 'disconnected-sandbox-only', network: false, supervisor: 'monitor-v1',
       attempt: id(ordered ? '1' : '2'), sandboxId: id(ordered ? '3' : '4'),
       guest: ref('guest' + request), host: ref('driver' + request), sourceSet: hash(request), preparation: [ref('prep')] });
     plan.arguments.push(hash('shared input'), hash('shared build'));
     const completionInput = hash('completion');
-    if (ordered) Object.assign(heldForecast, { define: 'TAHTIAPURI_OFFLINE_HELD_FORECAST',
-      dnsDefine: 'TAHTIAPURI_OFFLINE_HELD_DNS', stage: 'ordered-forecast-revocation', witnessLoss: false, completionInput });
+    if (ordered || request === 'before-ack') {
+      Object.assign(heldForecast, { define: 'TAHTIAPURI_OFFLINE_HELD_FORECAST',
+        dnsDefine: 'TAHTIAPURI_OFFLINE_HELD_DNS', completionInput });
+      if (request === 'ordered') Object.assign(heldForecast, { stage: 'ordered-forecast-revocation', witnessLoss: false });
+    }
     else {
       delete plan.heldForecast;
       plan.cancelReply = { define: 'TAHTIAPURI_OFFLINE_CANCEL_REPLY', stage: 'before-signal', traffic: false,
