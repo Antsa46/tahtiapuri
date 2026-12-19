@@ -14,7 +14,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Julkisten tekstien yksityisyys ja paikallinen kehityskonteksti | [privacy/publication.md](privacy/publication.md) |
 | Suunnittelun lähtökohdat, päätösten tila ja avoimet valinnat | [planning/decisions.md](planning/decisions.md) |
 | Koko projektin vaiheet, työpaketit ja käyttötapausten jäljitettävyys | [planning/roadmap.md](planning/roadmap.md) |
-| T09:n työjärjestys, näyttö ja pakotetun sulun rajaus | [Suunnitelma](planning/t09-simplification.md), [näyttötaulukko](planning/t09-evidence.md) ja [sulkukokeet](planning/t09-evidence.md#saman-paketin-sulkukokeet) |
+| T09:n työjärjestys ja hyväksymisnäyttö | [Suunnitelma](planning/t09-simplification.md), [näyttötaulukko](planning/t09-evidence.md), [sulkukokeet](planning/t09-evidence.md#saman-paketin-sulkukokeet), [palautuminen](planning/t09-evidence.md#palautuminen-välittömän-sulun-jälkeen) ja [sääluvan vaihto](planning/t09-evidence.md#sääluvan-vaihto-saman-paketin-kokeessa) |
 | Kehityksen GPT-mallit, issuekohtaiset tokenit ja projektin kertymä | [ai/development-models.md](ai/development-models.md) |
 | Käyttäjä, paikallisen mallin oppimistavoite, illan katsaus, rajaus ja työmäärän reunaehdot | [product/project-definition.md](product/project-definition.md) |
 | Nykyhetken kartta, katsaus, keskustelun karttaohjaus, sääasetukset ja poikkeukset | [product/observing-session-use-cases.md](product/observing-session-use-cases.md) |

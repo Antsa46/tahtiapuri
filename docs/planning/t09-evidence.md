@@ -1,6 +1,8 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on kesken. [Pakotettu sulku](#saman-paketin-sulkukokeet) jätti tilaa levylle.**
+**S4 (#33) on kesken.** [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
+backend palautui ja vanha mallityötila jäi koskematta. Tarkista erikseen
+[luvanvaihto ja peruutus](#sääluvan-vaihto-saman-paketin-kokeessa).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -245,5 +247,101 @@ jokaisen työntekijän omaa verkkorajaa. Erikseen viidessä sovellustason
 komponenttitapauksessa vain ajoissa tullut kontrollivastaus hyväksyttiin.
 Paikallinen peruutus, viestikanavan peruutus, kanavan katkeaminen ja
 määräajan täyttyminen estivät vastauksen hyväksymisen. Ikkuna ja viestikanava
-simuloitiin. Windowsin verkkoluvan vaihto ja peruutus alkuperäiseen
-sääpyyntöön asti sekä isännän toimitus ja palautuminen jäävät avoimiksi.
+simuloitiin. Windowsin luvanvaihdosta ja alkuperäisen pyynnön peruutuksesta
+on jäljempänä omat kokeensa.
+
+## Palautuminen välittömän sulun jälkeen
+
+Kokeissa käytettiin samaa 4B-sovelluspakettia ja joka kerta uutta
+verkotonta vierasta. Erota kolme tulosta.
+
+1. **Sovellusajo hylättiin.** Alkuperäisen käynnistimen Stop-komento
+   päätti käynnissä olleen CPU-ajon. Node palautti koodin 42, Windowsin
+   prosessiryhmä tyhjeni ja putket sulkeutuivat. Backendin päiväkirja oli
+   `RUNNING` ja yksi tunnistettu mallivaihe oli yhä levyllä.
+2. **Uudelleenavaus onnistui ilman uutta mallipyyntöä.** Sama käyttäjä
+   näki tallennetun paikan ja eristetyn CUDA-valinnan. Sama backendin
+   omistaja palautti päiväkirjan tilaan `CLEAN`. Istunnot olivat tyhjät.
+   Mallivaiheen tunniste, merkit ja tiedostosisältö säilyivät. Vain sama
+   elossa oleva testiajuri sai molempien prosessiryhmien sulun jälkeen
+   pyytää alkuperäisen profiilin vapautusta. Välittäjä kuittasi pyynnön.
+   Erillistä malliprofiilin poissaolokyselyä ei tehty.
+3. **Työtilan käytön esto.** Paketin seitsemään tiedostoon sidottu
+   komponenttikoe hylkäsi aiemman CPU-vaiheen, CUDA-vaiheen ja irrallisen
+   tiedoston sekä CPU- että CUDA-valmistelussa. Sisältö ei muuttunut.
+   Tyhjällä työtilalla molemmat etenivät ensimmäiseen luontiyritykseen.
+   Windowsin hakemistoapurin kuittaus, muisti ja mallin tunniste simuloitiin.
+
+**Uusi mallipyyntö käyttöliittymästä.** Erillinen koe toisti sulun.
+Uudelleenavaus säilytti havaintopaikan. Yksi pyyntö sai ilmoituksen
+”Mallimoottori ei käynnistynyt.” Eristetty CUDA-valinta ja aiempi CPU-vaihe
+säilyivät. Ilmoitus ei yksilöi virheen syytä. Malliprosessin syntymättä
+jäämistä ei mitattu erikseen. Electron ja Node päättyivät koodilla 1.
+Käynnistin kirjasi virheen 9 ja varmisti prosessiryhmän pakkosulun.
+Ensimmäinen yritys hylättiin. Se edellytti samaa virhepäätöstä,
+mutta ilman käynnistimen pakkosulkua.
+Uusi virhekoe vaati juuri tämän varasulun kuittauksen. Se vahvisti
+molempien ryhmien tyhjenemisen, virtojen sulun ja backendin palautumisen.
+Kummankin sovellusajon virhe säilyi. Molemmissa onnistuneissa
+palautumiskokeissa testiajuri vahvisti myös koetilin, profiilin,
+vieraskopion, paikallisten kuuntelijoiden ja vieraan siivouksen.
+Sovellus ei saanut oikeutta siivota vanhaa työtilaa.
+
+Aikaisemmissa hylätyissä kokeissa kaksi avausta pysähtyi tiedoston
+tarkistukseen ja yksi profiilin vapautuksen jälkitarkistukseen.
+Seuraava koe piti käynnistimen ja välittäjän lukittuina. Vain metatiedon
+muutosaika vaihtui erillisten lukuvaiheiden välillä. Syy jäi avoimeksi.
+Polun, tiedoston tunnisteen, yhden linkin, koon, sisällön ja käyttöoikeuksien
+piti säilyä. Jokaisen lukuvaiheen aikana myös aikaleimojen piti täsmätä.
+Sovelluksen tiedostotarkistuksia tai poisto-oikeuksia ei muutettu.
+Kaikkien hylättyjenkin kokeiden vieraat suljettiin. Niissä vieraan
+sisäisen siivouksen kaikkia vaiheita ei voitu vahvistaa. Erilliset
+diagnoosikokeet eivät muuta hylättyjä ajoja onnistuneiksi.
+
+## Sääluvan vaihto saman paketin kokeessa
+
+Koonti tarkistettiin uudelleen levyltä ennen ajoa. Verkottomassa
+Windows-vieraassa samaan työpöytäpyyntöön liittyi ensin nimikyselylupa.
+Sen poiston jälkeen molempien lupapaikkojen piti olla tyhjät ennen
+eri tunnisteisen ennusteluvan myöntämistä. Myös ennustelupa poistui.
+Erillinen lukija tarkisti Windowsin suodatustilan ja alkuperäiset
+IPv4- ja IPv6-estot pysyivät voimassa. Kuitti osoittaa tarkistusten
+onnistumisen. Yksittäisiä suodatintunnisteita ei tallennettu erilliseen lokiin.
+
+Nimivastaus ja toimitus olivat synteettisiä. Viisi prosessia pysyi
+odotuksessa ja päättyi keskeytettynä. Koetili, profiili, oikeudet ja
+kokeen omat suodatusobjektit siivottiin. Jälkitarkistus vahvisti vieraan
+poistumisen ja lukon vapautumisen. Ulkoyhteyttä tai liikennettä ei mitattu.
+Tulos ei osoita aktiivisen työntekijän pyynnön peruutusta.
+
+## Alkuperäisen sääpyynnön peruutus
+
+Toinen verkoton ajo käytti samaa tarkistettua sovelluspakettia ja
+erillistä peruutukseen käännettyä koejärjestelyä. Synteettinen vastaus
+sidottiin alkuperäisen Electron-pyynnön kertakäyttöiseen haasteeseen,
+omistajaan ja määräaikaan. Ohjaus sulki alkuperäiset kirjoituspäät
+ennen vastauksen julkaisusignaalia. Vieras raportoi odotetun tuloksen
+2734, oikeuksien purkamisen ja siivouksen. Sulkumerkkiä ei julkaistu.
+Jälkitarkistus vahvisti saman vieraan poistumisen ja koelukon vapautumisen.
+
+Riippumaton katselmus tarkisti sidonnan ja tuloksen. Vieraan natiivikuittia
+ei luettu erikseen sen ulkopuolelta. Viisi roolia odotti. Tässä ajossa
+ei myönnetty nimikysely- tai ennustelupaa. Koe ei osoita käyttöliittymän
+peruutuspainiketta, vapautetun työntekijän keskeytystä eikä verkkoliikennettä.
+
+[Käynnistimen kuitin lukija](../../tests/e2e/isolation/native/weather-field-launcher-receipt.h)
+tarkistaa normaalissa sulussa sisäisen Electron-kuitin. Peruutuksessa
+vastaavan kentän on oltava tyhjä. Käännösaikainen valinta poisti
+saavuttamattoman haaran ilman varoitusten vaimentamista.
+[C++17-testi](../../tests/e2e/isolation/native/weather-field-launcher-receipt-test.cpp)
+erottaa normaalin sulun ja kaksi peruutusmuotoa. Se läpäisi kahdella
+optimointitasolla. Kaikki kolme Windows-koeohjelmaa kääntyivät.
+
+## Toimitus ja isännän palautuminen
+
+Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
+Luvanvaihtokoe ei kuluttanut toimituksen kertakuittia. Sido varaus,
+kertakäyttö ja keskeytys samaan pakettiin ennen päätöstä. Isännällä
+on vielä osoitettava hyväksynnän alkuperä, kertaluonteinen toimitus ja
+omistajuuden tarkistus alkuperäisten kahvojen menetyksen jälkeen.
+Vieraan hävittäminen ei ratkaise näitä ehtoja. S5 pysyy suljettuna.

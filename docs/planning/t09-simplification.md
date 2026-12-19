@@ -77,11 +77,14 @@ vertailuluettelon tyyppiä. [Suojattu viestipari](t09-evidence.md#suojatut-aloit
 on tarkistettu samassa testiprosessissa synteettisillä liitännöillä.
 [Puuttuva Windows-reitti](t09-evidence.md#puuttuva-windows-reitti) pysäytti
 erilliset koepolut. [Saman paketin sulkukokeissa](t09-evidence.md#saman-paketin-sulkukokeet)
-välitön sulku pysäytti prosessit mutta jätti keskeneräistä tilaa. Tarkista
-alkuperäisen omistajan havainto, backendin palautus ja mallin turvallinen
-pysähtyminen erikseen. Älä poista työtilaa pelkän päiväkirjan perusteella.
-Kytke sääroolien omat havainnot alkuperäiseen pyyntöön ja
-osoita myös luvanvaihto ja peruutus. Älä siirrä lukijakokeen tulosta
-sovelluksen työntekijöille.
+välitön sulku pysäytti prosessit mutta jätti keskeneräistä tilaa.
+[Palautumiskoe](t09-evidence.md#palautuminen-välittömän-sulun-jälkeen)
+vahvisti backendin palautumisen ja uuden mallipyynnön hylkäyksen.
+Vain testiajuri pyysi alkuperäisen malliprofiilin vapautusta. Älä poista
+mallityötilaa pelkän päiväkirjan perusteella.
+[Sääluvan vaihto](t09-evidence.md#sääluvan-vaihto-saman-paketin-kokeessa)
+ja [alkuperäisen pyynnön peruutus](t09-evidence.md#alkuperäisen-sääpyynnön-peruutus)
+todennettiin eri ajoissa odottavilla prosesseilla. Tarkista osakohtaiset
+estot ja palautumiskokeiden riippuvuus paketin muuttuneista osista.
 Pidä isännän palautumisedellytykset erillään vieraan hävityksestä.
 Verkkokoe pysyy suljettuna.
