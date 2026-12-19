@@ -430,6 +430,30 @@ Syy-yhteyttä sovelluskopion ja kansion säilymisen välillä ei osoitettu.
 Älä poista kansiota pelkän polun perusteella. Kertavieraan poisto rajasi
 seurauksen vieraaseen.
 
+**Mitä kopiosta tiedetään?** Kaikissa 11 sovelluskokeessa valvoja
+tarkisti kopion puuttumisen ennen profiilin vapautusta vain, jos koetili
+oli kuitannut poiston. Kuudessa kokeessa tarkistus onnistui. Viidessä
+hylätyssä tapauksessa se jäi väliin. Profiilin poistokutsun jälkeen
+valvoja tarkisti profiilikansion olemassaolon. Sen sisällöstä ei ole
+erillistä havaintoa. Sääntöjen poistokuittaus ei koske tiedostoja.
+
+Kahdessa aiemmassa vertailuajossa koetapaus hylättiin tarkoituksella
+normaalin CPU-sulun jälkeen. Kopion, profiilin ja tilin poisto vahvistui.
+Kumpikin käytti eri koontia kuin S4. Niissä ajuri tarkisti sulun
+erikseen koetuloksesta. S4:n kaikissa
+seitsemässä pakkosulkukokeessa käytettiin toista ajuripohjaa, jossa poisto
+edellytti hyväksyttyä koetulosta. Aiempi sulkutarkistin hyväksyi paikallisessa
+syötekokeessa yhdeksän kelvollista tapausta ja hylkäsi 44 muunnosta.
+Se hylkäsi myös erikseen kokeillun pakkosulun ajotavan. Vanhaa
+tarkistinta ei voi käyttää sellaisenaan pakkosulun siivouspäätökseen.
+
+Seuraavassa verkottomassa kokeessa säilytä erikseen sovelluksen tulos,
+alkuperäisten prosessien sulku, kopion poistoyritys ja havaittu lopputila.
+Jos profiilikansio jää, kirjaa, näkyykö sen juuressa kokeen oma kopio.
+Kirjaa havainto tuntemattomaksi, jos omistusta tai turvallista lukua
+ei voi varmistaa. Älä seuraa linkkejä, kerää kansiolistausta tai käytä
+havaintoa poistolupana. Hylätty sovellusajo säilyy hylättynä.
+
 [Ajurin](../../tests/e2e/isolation/run-desktop-launcher-app.mjs) jatkotarkistus
 vaatii tyhjän mallityötilan. Profiilikuittia, selainprofiilia, istuntolukkoa
 tai MCP-tilaa ei saa jäädä. Backendin päiväkirjan on oltava puhdas.
@@ -440,11 +464,12 @@ syystä. [Kohdetesteissä](../../tests/e2e/isolation/run-desktop-launcher-app.te
 tarkistettiin myös puhdas lähtötila ja muuttunut omistajamerkki.
 Tämä oli kuittien ja komponenttien tarkistus. Poistokäytäntö ei muuttunut.
 
-**Toistettavuus.** Versiosta `afac645` poimittiin 22 julkaistua tiedostoa
-erilliseen tyhjään hakemistoon. Kuusi Node-testitiedostoa läpäisi 79 tapausta
-ja kolme C++17-testiohjelmaa läpäisi. Työpuun viiden sarjan 83 tapaukseen
-kuului julkaisematon sovellusvertailu. Näissä kahdessa luvussa on yhteisiä
-testejä. Kumpikaan ei ole Windows-sovelluksen hyväksymisajo.
+**Toistettavuus.** Versioista `afac645` ja `8fcacff` poimittiin kummastakin
+22 julkaistua tiedostoa omaan tyhjään hakemistoon. Kuudessa Node-testitiedostossa
+läpäisi ensin 79 ja myöhemmin 80 tapausta. Kummassakin versiossa läpäisi myös
+kolme C++17-testiohjelmaa. Työpuun viiden sarjan 83 tapaukseen
+kuului julkaisematon sovellusvertailu. Näissä sarjoissa on yhteisiä
+testejä. Mikään näistä sarjoista ei ole Windows-sovelluksen hyväksymisajo.
 
 ## Toimitus ja isännän palautuminen
 
