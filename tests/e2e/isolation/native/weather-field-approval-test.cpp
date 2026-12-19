@@ -303,6 +303,50 @@ void compareDelivery() {
              <<", successful releases 1, interrupted releases 0\n";
 }
 
+// Each direction uses a separate in-memory reservation. A peer swap must
+// fail even when the replacement's plan, manifest and observed bytes agree.
+void checkPeer(const Binding& reviewed,const Binding& observed,const Binding& other) {
+    const auto plan=planFor(grant,reviewed),revised=planFor(grant,other);
+    const auto approved=checkBuild(plan,observed);
+    const Images finals{pins.launcher,pins.host};
+    const auto manifest=manifestFor(plan,finals),replacement=manifestFor(revised,finals);
+    refuses([&]{ checkBuild(plan,other); });
+    const auto reject=[&](const BuildPlan& proposed,const string& record,const Binding& actual) {
+        BuildReview once(plan);
+        string published;
+        refuses([&]{ published=once.finish(proposed,record,actual); });
+        refuses([&]{ published=once.finish(plan,manifest,observed); });
+        check(published.empty());
+    };
+    reject(plan,manifest,other);
+    reject(plan,replacement,observed);
+    reject(revised,replacement,other);
+
+    BuildReview accepted(plan);
+    const auto receipt=accepted.finish(plan,manifest,observed);
+    check(receipt==expected(approved,observed));
+    refuses([&]{ accepted.finish(plan,manifest,observed); });
+    Disk disk;
+    disk.bytes=receipt;
+    refuses([&]{ attempt(disk,approved,other); });
+    check(disk.bytes==receipt && !disk.locked && !disk.durable && !disk.writes && !disk.releases);
+    attempt(disk,approved,observed);
+    refuses([&]{ attempt(disk,approved,observed); });
+    check(disk.bytes==receipt+"spent\n" && disk.durable && !disk.locked && disk.writes==1 && disk.releases==1);
+}
+
+// Four five-line lists: first review and observation, then second review and observation.
+void comparePeer() {
+    const auto first=readComparison(),a=readComparison(),second=readComparison(),b=readComparison();
+    check(std::cin.get()==std::char_traits<char>::eof() && std::cin.eof() && !std::cin.bad());
+    check(a.desktop==b.desktop && a.broker==b.broker && a.worker==b.worker &&
+          a.payload==b.payload && a.peer!=b.peer);
+    checkPeer(first,a,b);
+    checkPeer(second,b,a);
+    check(refusals==20);
+    std::cout<<"peer comparison passed, directions 2, refusals "<<refusals<<", successful releases 2\n";
+}
+
 // The synthetic grant stays in this process while the caller compiles
 // the two test objects. No file paths, commands or grants arrive on stdin.
 void holdBuild() {
@@ -378,6 +422,11 @@ void buildChecks() {
 } // namespace
 
 int main(int argc,char** argv) {
+    if (argc==2 && std::string_view(argv[1])=="--compare-peer") {
+        try { comparePeer(); }
+        catch (const std::exception&) { return 1; }
+        return 0;
+    }
     if (argc==2 && std::string_view(argv[1])=="--compare-delivery") {
         try { compareDelivery(); }
         catch (const std::exception&) { return 1; }

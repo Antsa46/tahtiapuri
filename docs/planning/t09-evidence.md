@@ -644,6 +644,32 @@ vahvisti vieraan poissaolon ja koelukon vapautumisen. Riippumaton
 tarkastaja vahvisti parin. Koe ei osoita tilin ja profiilin erillistä
 poistoa, isännän palautumista, kertakuitin kulutusta tai ulkoyhteyttä.
 
+### Yrityskohtaisen ohjelman vaihto
+
+Kummankin sarjan 201 yrityksen viisi toimitustarkistetta erosivat
+S2:n käynnistyskokeesta. Electronin 74 tiedostosta täsmäsi 73.
+Poikkeava tiedosto oli `startup.cjs`. Kumpikin
+[muistivertailu](#kertakuitin-vertailu) hylkäsi kaikki 31 yhdistelmää,
+joissa vähintään yksi viidestä tarkisteesta oli S2:sta.
+
+Sarjan 201 yritysten välillä neljä tarkistetta täsmäsi. Vain koetilin
+ohjelman tarkiste vaihtui. Käynnistimen ja valvojan kaksi lopullista
+tarkistetta käsitellään erikseen. Vanha testi edellyttää eroa kaikissa
+viidessä kohdassa. [Sopimustestin](../../tests/e2e/isolation/native/weather-field-approval-test.cpp)
+valitsin `--compare-peer` lukee saman viiden tarkisteen järjestyksessä
+ensin ensimmäisen yrityksen tarkistetut ja havaitut arvot, sitten toisen
+yrityksen tarkistetut ja havaitut arvot.
+
+Koe läpäisi molemmissa syöttöjärjestyksissä. Kummassakin tarkistettiin
+vaihto molempiin suuntiin. Väärä ohjelma esti viimeistelyn ja lukitun
+kuitin käytön. Epäonnistunutta varausta ei voinut viimeistellä uudelleen.
+Oikea kuitti kului kerran. Molemmat ajot tuottivat 20 odotettua hylkäystä
+ja kaksi onnistunutta vapautusta erillisillä muistissa olevilla kuiteilla.
+Lisäksi 20 virheellistä syötettä hylättiin. Vanhojen valitsimien tarkistukset
+läpäisivät samalla C++17-käännöksellä. Identiteetit, reitti ja kaksi
+lopullista ohjelmaa olivat testivakioita. Koe ei kuluttanut Windowsin
+kuittia eikä käynnistänyt sovellusta.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
