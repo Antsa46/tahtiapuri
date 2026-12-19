@@ -37,7 +37,11 @@ public:
     void doh(HANDLE release, const weather_dns::bootstrap::DohLookup& expected, Sample&& sample) {
         const auto request = reader_.readAs<DohFrame>(file_, controller_, permit_,
             [&](const DohFrame& bytes, const Processes& live, UINT64 now) {
-                return decodeDoh(bytes, live, now, expected, retained_, observe(expected.resolver, expected.end, sample));
+                // Authenticate the full request against retained state before
+                // consulting Windows. Neither input can replace the other.
+                const auto decoded = decodeDoh(bytes, live, now, expected, retained_, retained_.original);
+                if (decoded) (void)observe(expected.resolver, expected.end, sample);
+                return decoded;
             });
         weather_dns::worker::awaitRelease(release, request, cancel_, [&] {
             owners_.requireLive();
@@ -51,7 +55,9 @@ public:
                          Sample&& sample, Operation&& operate) {
         const auto request = reader_.readAs<ForecastFrame>(file_, controller_, permit_,
             [&](const ForecastFrame& bytes, const Processes& live, UINT64 now) {
-                return decodeForecast(bytes, live, now, expected, retained_, observe(expected.peer, expected.end, sample));
+                const auto decoded = decodeForecast(bytes, live, now, expected, retained_, retained_.original);
+                if (decoded) (void)observe(expected.peer, expected.end, sample);
+                return decoded;
             });
         return Channel::withGrant(input, cancel_, owners_, request, [&](const weather_grant::ActiveGrant& grant) {
             (void)observe(request.peer, request.end, sample);

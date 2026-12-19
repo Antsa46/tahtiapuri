@@ -30,8 +30,10 @@ inline bool loopback(const weather_endpoint::Peer& peer) {
 }
 
 // Endpoints are selected at build time. IPC cannot supply another resolver.
-#if defined(TAHTIAPURI_FMI_CLOUDFLARE_FIELD) || defined(TAHTIAPURI_FMI_PRIVATE_DOH_FIXTURE)
-#ifdef TAHTIAPURI_FMI_CLOUDFLARE_FIELD
+// The standalone route test uses only the numeric address for local OS
+// lookups. Its URI stays .invalid and the real worker excludes this build.
+#if defined(TAHTIAPURI_FMI_CLOUDFLARE_FIELD) || defined(TAHTIAPURI_FMI_PRIVATE_DOH_FIXTURE) || defined(TAHTIAPURI_OFFLINE_ROUTE_MESSAGES)
+#if defined(TAHTIAPURI_FMI_CLOUDFLARE_FIELD) || defined(TAHTIAPURI_OFFLINE_ROUTE_MESSAGES)
 inline constexpr weather_endpoint::Peer controlledPeer{4,{1,1,1,1}};
 #else
 inline constexpr weather_endpoint::Peer controlledPeer{4,{192,0,2,53}};

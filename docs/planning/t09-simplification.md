@@ -75,8 +75,10 @@ muutokset lähimpään koontiin nähden. Säilytä sama sovelluksen aloitus
 eri osakokeissa. Älä korvaa puuttuvaa käynnistyshyväksyntää vaihtamalla
 vertailuluettelon tyyppiä. [Suojattu viestipari](t09-evidence.md#suojatut-aloitusviestit)
 on tarkistettu samassa testiprosessissa synteettisillä liitännöillä.
-Seuraavaksi varmista verkottomasti, mistä ohjain ja erillinen työntekijä
-saavat riippumattomat kohdekohtaiset reittihavainnot. Puuttuvan reitin
-pitää pysäyttää alkuperäinen pyyntö ennen luvan myöntämistä.
+[Puuttuva Windows-reitti](t09-evidence.md#puuttuva-windows-reitti) pysäytti
+erilliset koepolut. Varmista seuraavaksi yhteisen paketin aloitustiedosto
+ja koonti. Kytke sääroolien omat havainnot alkuperäiseen pyyntöön ja
+osoita myös luvanvaihto ja peruutus. Älä siirrä lukijakokeen tulosta
+sovelluksen työntekijöille.
 Pidä isännän palautumisedellytykset erillään vieraan hävityksestä.
 Verkkokoe pysyy suljettuna.

@@ -1,8 +1,9 @@
 // Standalone, synthetic Windows Sandbox protocol test. No socket or WFP APIs.
 #define TAHTIAPURI_OFFLINE_ROUTE_MESSAGES
-#include "weather-bootstrap-issuer.h"
+#include "weather-bootstrap-test-child.h"
 #include "weather-routed-bootstrap-cases.h"
 #include "../../../../apps/desktop/native/weather-routed-channel.h"
+#include "../../../../apps/desktop/native/weather-selected-route.h"
 #include <cstdio>
 #include <exception>
 
@@ -15,9 +16,9 @@ using weather_route::RouteInterface;
 using weather_dns::bootstrap::DohLookup;
 using weather_endpoint::Admission;
 
-static void check(bool accepted, const char* stage) {
-    if (!accepted) throw std::runtime_error(stage);
-}
+using weather_route::Phase;
+static constexpr weather_endpoint::Peer forecastPeer{4, {8, 8, 4, 4}};
+static constexpr RouteInterface fixtureInterface{{1, 2}, 100, 4};
 
 template<class Test>
 static void refused(const char* stage, Test test) {
@@ -67,21 +68,86 @@ public:
     HANDLE get() const { return read_.value; }
 };
 
+// Accept only absence reported by a route lookup. A malformed request,
+// access denial, timeout, empty pipe or adapter read error is a test failure.
+template<class Operation>
+static void noRoute(Operation operation) {
+    try { operation(); }
+    catch (const WinError& e) {
+        const std::string_view stage(e.what());
+        if ((stage == "weather-best-interface" || stage == "weather-route-selection") &&
+            (e.code == ERROR_NETWORK_UNREACHABLE || e.code == ERROR_HOST_UNREACHABLE ||
+             e.code == ERROR_NOT_FOUND || e.code == ERROR_FILE_NOT_FOUND)) return;
+        throw;
+    }
+    throw std::runtime_error("protocol-unexpected-route");
+}
+
+static DohLookup fixtureLookup(const RequestRoute& route, UINT64 until) {
+    return {{route.lease, weather_dns::doh::controlledPeer, route.original.luid, 0, 1, until},
+            std::string(weather_dns::doh::controlledTemplate)};
+}
+
+// This suspended-child control models a route lost after sealing. It does
+// not grant access or depend on the controller finding a route in the guest.
+static std::string offlineReader() {
+    requireLimited(GetCurrentProcess());
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    return weather_bootstrap::Channel::withOriginals(input, GetStdHandle(STD_OUTPUT_HANDLE),
+        GetStdHandle(STD_ERROR_HANDLE), [&](HANDLE file, HANDLE controller, HANDLE permit, HANDLE cancel,
+                                           const weather_grant::OriginalOwners& owners) {
+        std::array<BYTE, 25> expected{};
+        DWORD received = 0;
+        check(GetFileType(input) == FILE_TYPE_PIPE &&
+              ReadFile(input, expected.data(), static_cast<DWORD>(expected.size()), &received, nullptr) &&
+              received == expected.size(), "protocol-expectation");
+        const auto phase = static_cast<Phase>(expected[0]);
+        check(phase == Phase::doh || phase == Phase::forecast, "protocol-phase");
+        weather_route::Lease lease{};
+        std::copy_n(expected.begin() + 1, lease.size(), lease.begin());
+        const auto until = weather_bootstrap::detail::decodeNumber(expected, 17, 8);
+        const RequestRoute retained{lease, fixtureInterface};
+        const auto target = phase == Phase::doh ? weather_dns::doh::controlledPeer : forecastPeer;
+        unsigned observations = 0;
+        const auto sample = [&](const weather_endpoint::Peer& peer) {
+            check(peer.family == target.family && peer.address == target.address, "protocol-wrong-target");
+            ++observations;
+            return weather_route::observeSelected(peer);
+        };
+        routed::Receiver receiver(file, controller, permit, cancel, retained);
+        bool operated = false;
+        noRoute([&] {
+            if (phase == Phase::doh) receiver.doh(input, fixtureLookup(retained, until), sample);
+            else (void)receiver.forecast(input, {lease, forecastPeer, until}, sample,
+                [&](const auto&) { operated = true; return std::string("unexpected"); });
+        });
+        check(!operated && observations == 1, "protocol-route-count");
+        owners.requireLive();
+        weather_grant::detail::remaining(cancel, until);
+        BYTE extra{};
+        check(!ReadFile(input, &extra, 1, &received, nullptr) && GetLastError() == ERROR_BROKEN_PIPE,
+              "protocol-unexpected-release");
+        return std::string(phase == Phase::doh ? "missing-doh" : "missing-forecast");
+    });
+}
+
 class RouteMessages {
     static constexpr wchar_t dns[] = L"weather-doh-bootstrap.bin";
     static constexpr wchar_t fmi[] = L"weather-https-bootstrap.bin";
 
     static SealedWeatherBootstrap seal(const AdminJournalRoot& root, HANDLE controller, HANDLE permit,
-                                       const DohLookup& lookup, const RequestRoute& route) {
-        return SealedWeatherBootstrap(root, GetCurrentProcess(), controller, permit, lookup,
+                                       const DohLookup& lookup, const RequestRoute& route,
+                                       HANDLE worker = GetCurrentProcess()) {
+        return SealedWeatherBootstrap(root, worker, controller, permit, lookup,
             [&](const auto& live, const auto& value) { return routed::encodeDoh(live, value, route); },
             [&](const auto& bytes, const auto& live, UINT64 now) {
                 return routed::decodeDoh(bytes, live, now, lookup, route, route.original);
             }, dns);
     }
     static SealedWeatherBootstrap seal(const AdminJournalRoot& root, HANDLE controller, HANDLE permit,
-                                       const Admission& grant, const RequestRoute& route) {
-        return SealedWeatherBootstrap(root, GetCurrentProcess(), controller, permit, grant,
+                                       const Admission& grant, const RequestRoute& route,
+                                       HANDLE worker = GetCurrentProcess()) {
+        return SealedWeatherBootstrap(root, worker, controller, permit, grant,
             [&](const auto& live, const auto& value) { return routed::encodeForecast(live, value, route); },
             [&](const auto& bytes, const auto& live, UINT64 now) {
                 return routed::decodeForecast(bytes, live, now, grant, route, route.original);
@@ -131,9 +197,8 @@ class RouteMessages {
     static void run(const AdminJournalRoot& root, HANDLE controller, HANDLE permit,
                     const RequestRoute& retained, const RouteInterface& fresh, SECURITY_ATTRIBUTES& security) {
         const auto until = GetTickCount64() + weather_endpoint::maxAdmissionMs;
-        const DohLookup lookup{{retained.lease, weather_dns::doh::controlledPeer, retained.original.luid, 0, 1, until},
-                                std::string(weather_dns::doh::controlledTemplate)};
-        const Admission grant{retained.lease, {4, {8, 8, 4, 4}}, until}; // Numeric bytes only.
+        const auto lookup = fixtureLookup(retained, until);
+        const Admission grant{retained.lease, forecastPeer, until};
         const Handle cancel(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         if (!cancel.value) throw WinError("protocol-event");
         auto different = fresh;
@@ -141,7 +206,9 @@ class RouteMessages {
         auto stale = retained.lease;
         stale[0] ^= 1;
         const RequestRoute another{stale, fresh};
+        unsigned samples = 0;
         const auto observeDns = [&](const auto& peer) {
+            ++samples;
             check(peer.family == lookup.resolver.family && peer.address == lookup.resolver.address, "protocol-resolver");
             return fresh;
         };
@@ -157,6 +224,7 @@ class RouteMessages {
             refused("weather-bootstrap-content", [&] {
                 routed::Receiver(file, controller, permit, cancel.value, another).doh(valid.get(), lookup, observeDns);
             });
+            check(!samples, "protocol-dns-premature-observation");
             refused("dns-release-bytes", [&] { receiver().doh(invalid.get(), lookup, observeDns); });
             unsigned reads = 0;
             const Pipe changing(lookup.lease);
@@ -179,7 +247,9 @@ class RouteMessages {
             mismatch[0] ^= 1;
             const Pipe valid(bytes), invalid(mismatch), changing(bytes), cancelled(bytes);
             unsigned called = 0;
+            samples = 0;
             const auto observe = [&](const auto& peer) {
+                ++samples;
                 check(peer.family == grant.peer.family && peer.address == grant.peer.address, "protocol-peer");
                 return fresh;
             };
@@ -198,6 +268,7 @@ class RouteMessages {
             refused("weather-bootstrap-content", [&] {
                 routed::Receiver(file, permit, controller, cancel.value, retained).forecast(valid.get(), grant, observe, consume);
             });
+            check(!samples, "protocol-forecast-premature-observation");
             refused("weather-grant-pipe-packet", [&] { receiver().forecast(invalid.get(), grant, observe, consume); });
             unsigned reads = 0;
             refused("weather-bootstrap-route-changed", [&] {
@@ -217,8 +288,38 @@ class RouteMessages {
         root.verify();
     }
 
+    static void missing(const AdminJournalRoot& root, HANDLE controller, HANDLE permit,
+                        const weather_route::Lease& lease, const LaunchFilePin& image) {
+        const RequestRoute retained{lease, fixtureInterface};
+        const LimitedToken limited;
+        for (const Phase phase : {Phase::doh, Phase::forecast}) {
+            verifyDistributionObject(image);
+            Child child(image, limited, Child::Environment::windowsDirectory);
+            const Handle cancel(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+            if (!cancel.value) throw WinError("protocol-event");
+            const auto until = GetTickCount64() + weather_endpoint::maxAdmissionMs;
+            const auto issue = [&]() -> SealedWeatherBootstrap {
+                if (phase == Phase::doh)
+                    return seal(root, controller, permit, fixtureLookup(retained, until), retained, child.original());
+                return seal(root, controller, permit, Admission{lease, forecastPeer, until}, retained, child.original());
+            };
+            const auto sealed = issue();
+            child.deliverBootstrap(sealed.reader(), controller, permit, cancel.value);
+            std::array<BYTE, 25> expected{static_cast<BYTE>(phase)};
+            std::copy(lease.begin(), lease.end(), expected.begin() + 1);
+            weather_bootstrap::detail::encodeNumber(expected, 17, until, 8);
+            child.routeFixture(expected);
+            child.resume();
+            const auto receipt = child.finishWithReceipt(until);
+            check(!child.grantWritten() && receipt == (phase == Phase::doh ? "missing-doh" : "missing-forecast"),
+                  "protocol-missing-receipt");
+            root.verify();
+        }
+    }
+
 public:
-    static void exercise(HANDLE controller, HANDLE permit, const RouteInterface& first, const RouteInterface& second) {
+    static void exercise(HANDLE controller, HANDLE permit, const RouteInterface& first, const RouteInterface& second,
+                         const LaunchFilePin* image = nullptr) {
         weather_route::Lease lease{};
         check(BCryptGenRandom(nullptr, lease.data(), static_cast<ULONG>(lease.size()),
                               BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0, "protocol-id");
@@ -236,7 +337,10 @@ public:
         std::exception_ptr failure;
         {
             const AdminJournalRoot root(id);
-            try { run(root, controller, permit, RequestRoute{lease, first}, second, security); }
+            try {
+                if (image) missing(root, controller, permit, lease, *image);
+                else run(root, controller, permit, RequestRoute{lease, first}, second, security);
+            }
             catch (...) { failure = std::current_exception(); }
             root.verify();
             for (const auto leaf : {dns, fmi, L"length.bin"}) {
@@ -259,21 +363,33 @@ int wmain(int argc, wchar_t** argv) {
         check(GetUserNameW(user.data(), &size) && std::wstring_view(user.data()) == L"WDAGUtilityAccount", "protocol-guest");
         if (argc == 2 && std::wstring_view(argv[1]) == L"--wait") { Sleep(6000); return 0; }
         check(argc == 1, "protocol-arguments");
+        if (inspectToken(GetCurrentProcess()).integrity == SECURITY_MANDATORY_MEDIUM_RID) {
+            const auto result = offlineReader();
+            check(std::fwrite(result.data(), 1, result.size(), stdout) == result.size(), "protocol-receipt");
+            return 0;
+        }
         weather_wfp::requireCurrentElevatedAdminToken();
         const auto count = routed_cases::check();
         std::array<wchar_t, MAX_PATH> path{};
         const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
         check(length && length < path.size(), "protocol-image");
+        const LaunchFilePin image(path.data(), false, GENERIC_READ);
+        verifyDistributionObject(image);
+        // The controller cannot construct a route for either destination.
+        // The worker cases below are separate synthetic inputs, not retries.
+        for (const auto& peer : {weather_dns::doh::controlledPeer, forecastPeer})
+            noRoute([&] { (void)weather_route::observeSelected(peer); });
         const Witness controller(path.data()), permit(path.data());
         std::exception_ptr failure;
         try {
             RouteMessages::exercise(controller.get(), permit.get(), {{1, 2}, 100, 4}, {{1, 2}, 100, 4});
             RouteMessages::exercise(controller.get(), permit.get(), {{3, 4}, 200, 8}, {{3, 4}, 200, 8});
+            RouteMessages::exercise(controller.get(), permit.get(), fixtureInterface, fixtureInterface, &image);
         } catch (...) { failure = std::current_exception(); }
         controller.finish();
         permit.finish();
         if (failure) std::rethrow_exception(failure);
-        std::printf("routed-ok %u\n", count);
+        std::printf("routed-offline-ok %u 2 2\n", count);
         return 0;
     } catch (const WinError& e) { std::printf("%s %lu\n", e.what(), e.code); }
       catch (const std::exception& e) { std::printf("%s\n", e.what()); }

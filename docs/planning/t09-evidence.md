@@ -1,6 +1,6 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on edennyt [suojattujen aloitusviestien kokeeseen](#suojatut-aloitusviestit).**
+**S4 (#33) on edennyt [puuttuvan Windows-reitin kokeeseen](#puuttuva-windows-reitti).**
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -197,3 +197,25 @@ Koe ei osoita Windowsin todellista reitinvalintaa, työntekijäprosessien
 välistä toimitusta, lupien vaihtoa tai isännän palautumista. Aiemman
 säätyöntekijän oletuskoonnin syntaksi tarkistettiin erikseen. Yhteinen
 Electron-koonti on edelleen osoittamatta. #33:n kaikki kolme ehtoa ovat auki.
+
+## Puuttuva Windows-reitti
+
+[Koe](../../tests/e2e/isolation/native/weather-routed-bootstrap-test.cpp)
+tehtiin verkottomassa Windows Sandboxissa erikseen työpuun ja julkaistavan
+lähdejoukon koonneilla. Kummassakin oli 34 projektitiedostoa. Julkaisukoe
+käytti kahdesta yleisestä Windows-otsakkeesta aiemmin julkaistua versiota.
+Eri testikuvat saivat omat tunnisteet ja kuitit.
+
+| Tarkistus | Tulos kummassakin ajossa |
+| --- | --- |
+| Viesti | Edellisen kokeen 842 sisältöhylkäystä läpäisivät. Väärä pituus, lupatunniste tai omistajajärjestys pysäytti käsittelyn ennen reitin lukua. |
+| Ohjainpuoli | Windows ei löytänyt reittiä salatun nimikyselyn eikä synteettisen ennusteen numeeriselle kohteelle. Kumpaakaan havaintoa ei käytetty luvan myöntämiseen. |
+| Erilliset lukijat | Kaksi rajattua lapsiprosessia sai kumpikin oman sinetöidyn viestin ja erillisen testiodotteen. Kumpikin tarkisti oikean kohteen kerran ja pysähtyi puuttuvaan reittiin. Kumpaankaan putkeen ei kirjoitettu lupaa. |
+| Sulku | Lukijoiden omat prosessiryhmät tyhjenivät. Putket sulkeutuivat ja koetiedostot poistuivat. Testin, ajurin, ohjausyhteyden ja vieraan lopetus vahvistettiin kolmesta kuitista ilman palautustoimia. |
+
+Tarkastaja täsmäytti kummankin koonnin lähteet ja kuitit. Koe ei avannut
+verkkoyhteyttä eikä kuuntelijaa. Lukijalle annettu alkuperäinen liitäntä oli
+synteettinen. Oikea ohjain ei voi luovuttaa puuttuvaa reittiä seuraavaan
+vaiheeseen. Kokeet ovat siksi erillisiä. Lukija ei ollut sovelluksen
+AppContainer-säätyöntekijä. Toimiva reitti, todellinen luvanvaihto,
+Electron-paketin koetulokset ja isäntäkoneen palautuminen jäävät avoimiksi.

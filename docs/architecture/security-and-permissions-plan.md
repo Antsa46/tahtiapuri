@@ -127,6 +127,15 @@ ja tarkista reitti uudelleen ennen tuloksen käyttöä.
 viestien tarkistukset synteettisillä reiteillä. Uutta muotoa ei oteta
 käyttöön kenttäkokeessa tämän tuloksen perusteella.
 
+[Windowsin reittilukija](../../apps/desktop/native/weather-selected-route.h)
+tarkistaa valitun reitin juuri pyydetylle IPv4-kohteelle. Se palauttaa
+liitännän kolme tunnistetta yhdessä. Käsittele nollatunniste, ristiriita
+ja lukuvirhe hylkäyksenä. Vanha kiinteän liitännän tarkistus vaatii yhä
+odotetun GUID-tunnisteen. Vastaanotin tarkistaa viestin ennen Windowsin
+kyselyä ja vertaa tuoretta havaintoa säilytettyyn liitäntään ennen
+erillisen lupaputken lukua. [Verkoton koe](../planning/t09-evidence.md#puuttuva-windows-reitti)
+kattaa reitin puuttumisen erikseen kummallekin kohteelle.
+
 ### Avustajan käynnistämät pysyvät muutokset
 
 Sovittu 3.11.2026: tallennettujen havaintopaikkojen lisääminen, muokkaus ja
