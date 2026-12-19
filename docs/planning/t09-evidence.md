@@ -416,12 +416,35 @@ sääkoetta. Aiemman S3-paketin kahta vierasta ei laskettu näihin.
 | Vieraan sisäinen siivous | 8/13 | Neljä sovellusajoa, kaksi palautumista selvittänyttä diagnoosia ja kaksi sääkoetta. Luku ei ole sovelluksen onnistumisprosentti. |
 | Profiilin jälkitarkistus esti tilin poiston | 5/13 | Kaikki viisi yritystä jäivät hylätyiksi. |
 
+Seitsemässä välittömässä sulussa prosessiryhmä tyhjeni. Kaikissa
+seitsemässä alkuperäinen sovellusajo hylättiin, koska CPU-työtila säilyi
+ja backend jäi tilaan `RUNNING`. Kaksi erillistä diagnoosia onnistui.
+Viidessä muussa yrityksessä testin oma sovelluskopion poisto jäi ajamatta,
+koska ajuri edellytti koetapauksen onnistumista ennen poistoa.
+
 Kaikissa 11 sovellusyrityksessä oli sama profiilin poiston tarkistus.
-Viidessä hylätyssä yrityksessä poistokutsu onnistui, rekisteriavain oli
+Viidessä hylätyssä yrityksessä profiilin poistokutsu onnistui, rekisteriavain oli
 poistunut ja profiili oli irrotettu rekisteristä. Profiilikansio näkyi
 vielä tarkistuksen lopussa. Ajuri pysähtyi ennen tilin poistokutsua.
-Kansion säilymisen syy jäi avoimeksi. Älä poista kansiota jälkikäteen
-pelkän polun perusteella. Kertavieraan poisto rajasi seurauksen vieraaseen.
+Syy-yhteyttä sovelluskopion ja kansion säilymisen välillä ei osoitettu.
+Älä poista kansiota pelkän polun perusteella. Kertavieraan poisto rajasi
+seurauksen vieraaseen.
+
+[Ajurin](../../tests/e2e/isolation/run-desktop-launcher-app.mjs) jatkotarkistus
+vaatii tyhjän mallityötilan. Profiilikuittia, selainprofiilia, istuntolukkoa
+tai MCP-tilaa ei saa jäädä. Backendin päiväkirjan on oltava puhdas.
+Päiväkirjan ja omistajamerkin tarkisteiden on täsmättävä ensimmäiseen
+havaintoon myös toisella lukukerralla.
+Seitsemän tallennettua tilaa hylättiin uudelleen samasta
+syystä. [Kohdetesteissä](../../tests/e2e/isolation/run-desktop-launcher-app.test.mjs)
+tarkistettiin myös puhdas lähtötila ja muuttunut omistajamerkki.
+Tämä oli kuittien ja komponenttien tarkistus. Poistokäytäntö ei muuttunut.
+
+**Toistettavuus.** Versiosta `afac645` poimittiin 22 julkaistua tiedostoa
+erilliseen tyhjään hakemistoon. Kuusi Node-testitiedostoa läpäisi 79 tapausta
+ja kolme C++17-testiohjelmaa läpäisi. Työpuun viiden sarjan 83 tapaukseen
+kuului julkaisematon sovellusvertailu. Näissä kahdessa luvussa on yhteisiä
+testejä. Kumpikaan ei ole Windows-sovelluksen hyväksymisajo.
 
 ## Toimitus ja isännän palautuminen
 

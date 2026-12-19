@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import timers from "node:timers/promises";
-import { assertCleanBackend, observeInterruptedData, validateForcedStop, checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel, validateNative, savedInferenceKind, savedTestChoice, validateMcpTerminal, validateModelReply } from "./run-desktop-launcher-app.mjs";
+import {
+  assertCleanBackend, observeInterruptedData, validateForcedStop, validateForcedStopResidual,
+  checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel,
+  validateNative, savedInferenceKind, savedTestChoice, validateMcpTerminal, validateModelReply,
+} from "./run-desktop-launcher-app.mjs";
 
 const cancelledJobId = "00000000-0000-4000-8000-000000000001";
 const jobId = "00000000-0000-4000-8000-000000000002";
@@ -265,11 +269,28 @@ test("CLEAN requires the original owner, empty fields and no sessions even after
   await assertCleanBackend(approved);
   const state = await observeInterruptedData(approved);
   assert.deepEqual(Object.keys(state).filter(key => key.startsWith("backend")), ["backendPhase"]);
-  assert.deepEqual(await observeInterruptedData({ ...approved, ownerStop: true }), { ...state,
+  const forced = { ...approved, ownerStop: true };
+  const stopped = await observeInterruptedData(forced);
+  assert.deepEqual(stopped, { ...state,
     backendJournalSha256: digest, backendOwnerSha256: backendHash(encoded), backendSessionSha256: null });
+  const evidence = { originalCpuStage: "a".repeat(64), data: stopped, residualState: "unverified" };
+  validateForcedStopResidual(evidence);
+  assert.equal(evidence.residualState, "requires-review");
+  await assertCleanBackend(forced, stopped);
+  await assert.rejects(assertCleanBackend(forced), /forced-stop-backend-changed/);
+  for (const key of ["backendJournalSha256", "backendOwnerSha256"]) {
+    await assert.rejects(assertCleanBackend(forced, { ...stopped, [key]: "f".repeat(64) }), /forced-stop-backend-changed/);
+  }
   await writeFile(marker, encoded.replace(owner[2], "d".repeat(24)));
-  await assert.rejects(assertCleanBackend(approved), /backend-owner-binding/);
+  await assert.rejects(assertCleanBackend(forced, stopped), /backend-owner-binding/);
+  assert.equal(evidence.residualState, "requires-review");
   await assert.rejects(observeInterruptedData(approved), /backend-owner-binding/);
+  // The second read is internally consistent, but belongs to a different owner.
+  const originalOwner = owner[2];
+  owner[2] = "d".repeat(24);
+  await writeJournal(clean);
+  await assert.rejects(assertCleanBackend(forced, stopped), /forced-stop-backend-changed/);
+  owner[2] = originalOwner;
   await writeFile(marker, encoded);
   for (let i = 1; i < clean.length; i++) {
     await writeJournal(clean.with(i, "unexpected"));
@@ -324,6 +345,31 @@ test("forced-stop requires its own first isolated guest inference", () => {
     assert.throws(() => guestOptions(args.with(index, flag)), /offline-guest-case/);
   }
   assert.throws(() => guestOptions(args.toSpliced(12, 1)), /offline-guest-case/);
+});
+
+test("an empty forced-stop Job cannot hide retained model data or an active backend", () => {
+  const originalCpuStage = "a".repeat(64);
+  const clean = { retainedModelStages: 0, stageIdentity: null, cpuProfileReceipt: "absent",
+    browserProfileRemoved: true, sessionLockRemoved: true, mcpRootAbsent: true, backendPhase: "CLEAN",
+    backendJournalSha256: "b".repeat(64), backendOwnerSha256: "c".repeat(64), backendSessionSha256: null };
+  const proof = change => ({ originalCpuStage, residualState: "unverified",
+    application: { ownerStop: true, originalJobEmpty: true }, data: { ...clean, ...change } });
+  const observed = proof();
+  validateForcedStopResidual(observed);
+  assert.equal(observed.residualState, "requires-review");
+  assert.equal(observed.data.backendSessionsEmpty, undefined);
+  for (const invalid of [{ ...proof(), originalCpuStage: undefined }, proof({ stageIdentity: originalCpuStage }),
+    proof({ retainedModelStages: 1, stageIdentity: "d".repeat(64), backendPhase: "RUNNING" })]) {
+    assert.throws(() => validateForcedStopResidual(invalid), /forced-stop-stage-identity/);
+    assert.equal(invalid.residualState, "unverified");
+  }
+  for (const change of [{ retainedModelStages: 1, stageIdentity: originalCpuStage }, { backendPhase: "RUNNING" },
+    { backendSessionSha256: "d".repeat(64) }, { backendJournalSha256: "invalid" }, { backendOwnerSha256: undefined },
+    { cpuProfileReceipt: "recorded" }, { browserProfileRemoved: false }, { sessionLockRemoved: false }, { mcpRootAbsent: false }]) {
+    const invalid = proof(change);
+    assert.throws(() => validateForcedStopResidual(invalid), /forced-stop-residual-state/);
+    assert.equal(invalid.residualState, "requires-review");
+  }
 });
 
 test("forced-stop requires the original terminal proof and one successful stop after start", () => {

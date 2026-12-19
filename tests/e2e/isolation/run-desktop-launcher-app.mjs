@@ -553,13 +553,17 @@ async function readBackendState(approved, interrupted) {
     await directory(join(sessions, children[0]), "backend-session-directory");
     sessionDigest = createHash("sha256").update(run + "\n" + identity).digest("hex");
   }
-  return { backendPhase: phase, ...(interrupted && approved.ownerStop ? {
+  return { backendPhase: phase, ...(approved.ownerStop ? {
     backendJournalSha256: journal.sha256, backendOwnerSha256: marker.sha256, backendSessionSha256: sessionDigest,
   } : {}) };
 }
 
-export async function assertCleanBackend(approved) {
-  await readBackendState(approved, false);
+export async function assertCleanBackend(approved, observed) {
+  const clean = await readBackendState(approved, false);
+  if (approved.ownerStop || observed !== undefined) {
+    requireValue(approved.ownerStop === true && observed && clean.backendJournalSha256 === observed.backendJournalSha256 &&
+      clean.backendOwnerSha256 === observed.backendOwnerSha256, "forced-stop-backend-changed");
+  }
 }
 
 async function validateData(approved, mcpJobId) {
@@ -733,6 +737,21 @@ export async function observeInterruptedData(approved) {
   const model = await inspectInterruptedModel(join(approved.data, "native-model"));
   const backend = await readBackendState(approved, true);
   return { mcpRootAbsent: true, browserProfileRemoved: true, sessionLockRemoved: true, ...model, ...backend };
+}
+
+// An empty native Job says nothing about retained data. The caller must still
+// recheck the backend before it can record a clean shutdown.
+export function validateForcedStopResidual(evidence) {
+  const { originalCpuStage, data } = evidence;
+  requireValue(typeof originalCpuStage === "string" && digestPattern.test(originalCpuStage) && data &&
+    (data.retainedModelStages === 0 ? data.stageIdentity === null : data.stageIdentity === originalCpuStage),
+  "forced-stop-stage-identity");
+  evidence.residualState = "requires-review";
+  requireValue(data.retainedModelStages === 0 && data.cpuProfileReceipt === "absent" &&
+    data.browserProfileRemoved === true && data.sessionLockRemoved === true && data.mcpRootAbsent === true &&
+    data.backendPhase === "CLEAN" && data.backendSessionSha256 === null &&
+    [data.backendJournalSha256, data.backendOwnerSha256].every(pin => typeof pin === "string" && digestPattern.test(pin)),
+  "forced-stop-residual-state");
 }
 
 async function execute(approved, evidence) {
@@ -961,12 +980,8 @@ async function execute(approved, evidence) {
         evidence.application = validateForcedStop(final, approved.launcherSha256, { ...evidence, close });
         evidence.residualState = "unverified";
         evidence.data = await observeInterruptedData(approved);
-        requireValue(evidence.data.retainedModelStages === 0 || evidence.data.stageIdentity === evidence.originalCpuStage,
-          "forced-stop-stage-identity");
-        evidence.residualState = "requires-review";
-        requireValue(evidence.data.retainedModelStages === 0 && evidence.data.backendPhase === "CLEAN",
-          "forced-stop-residual-state");
-        await assertCleanBackend(approved);
+        validateForcedStopResidual(evidence);
+        await assertCleanBackend(approved, evidence.data);
         evidence.data.backendSessionsEmpty = true;
         evidence.residualState = "no-retained-stage";
         return;
