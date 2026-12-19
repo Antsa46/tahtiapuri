@@ -2,7 +2,8 @@
 
 **S4 (#33) on kesken.** [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta. Tarkista erikseen
-[luvanvaihto ja peruutus](#sääluvan-vaihto-saman-paketin-kokeessa).
+[luvanvaihto ja peruutus](#sääluvan-vaihto-saman-paketin-kokeessa),
+[osakohtaiset estot](#osakohtaiset-estot) ja [kertakuitti](#kertakuitin-vertailu).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -336,6 +337,52 @@ saavuttamattoman haaran ilman varoitusten vaimentamista.
 [C++17-testi](../../tests/e2e/isolation/native/weather-field-launcher-receipt-test.cpp)
 erottaa normaalin sulun ja kaksi peruutusmuotoa. Se läpäisi kahdella
 optimointitasolla. Kaikki kolme Windows-koeohjelmaa kääntyivät.
+
+## Osakohtaiset estot
+
+Seuraavat havainnot perustuvat aiempien ajojen tarkistettuihin kuitteihin.
+Vertailu ei käynnistänyt sovellusta tai avannut yhteyksiä.
+
+| Osa | Mitä alkuperäisestä paketista tiedetään | Näytön raja |
+| --- | --- | --- |
+| Backend ja MCP | Erillisessä stdio-ajossa kummankin prosessin tunnisteella arvioitiin kuuden kohteen luku- ja kirjoitusoikeudet. Kaikki 24 käyttöoikeusluettelon tarkistusta täsmäsivät. | Ne eivät ole tiedostojen avauksia. Neljä paikallista IPv4- ja IPv6-estoa mitattiin koetililtä. Työntekijöiden omat yritykset puuttuvat. |
+| CPU ja CUDA | Mallin lataus edellytti työntekijässä kahta nimenomaista käyttöoikeuden epäämistä. Yksityisen koetiedoston luku ja omistajamerkin kirjoitus estyivät ennen latausta. | Päätelmä perustuu tarkistettuun ohjelmaversioon ja onnistuneeseen lataukseen. Erillistä tapahtumakohtaista lokia tai työntekijän omaa verkkoyritystä ei ole. |
+
+Kahdessa aiemmassa mittausajossa backend ja MCP tekivät omat
+tiedosto- ja yhteyskokeensa. Niiden pakettiin verrattuna alkuperäisessä
+paketissa täsmäsi 47 näiden roolien 57 tiedostosta. Yhteiset natiivilähteet
+täsmäsivät rooleittain 12/12 ja 27/27. Kummankin JavaScript-aloitus,
+välittäjä ja kolme koontia kuvaavaa tiedostoa erosivat. Koko sovelluksen
+vertailussa täsmäsi 230/242 tiedostoa. Vastaavuus rajaa uusintakokeita.
+Se ei siirrä yhteyskokeita alkuperäisen paketin tuloksiksi.
+
+Aiemman CUDA-kokeen kaikki 17 vertailtua tiedostoa täsmäsivät. Aiemman
+CPU-tiedostokokeen ohjelmat erosivat. Nykyisten CPU- ja CUDA-versioiden
+työntekijän lähde oli sama, välittäjien lähteissä oli eroa.
+
+## Kertakuitin vertailu
+
+[Luettelolaskennassa](../../tests/e2e/isolation/weather-payload-catalog.mjs)
+kutsuja valitsee vanhan tai uuden koontimuodon. Uusi muoto edellyttää
+erikseen tarkistettuja työkaluversioita ja tarkisteita. Luvanvaihdon ja
+peruutuksen luettelot tuottivat saman tunnisteen, 995 tiedostoa ja
+294 hakemistoa. Vanhan toimituskokeen tunniste erosi. Laskenta käyttää
+tarkistettuja luettelotavuja. Se ei tarkista levyn sisältöä, laske
+lähdehyväksyntää uudelleen tai myönnä käynnistysoikeutta.
+
+[C++17-sopimustesti](../../tests/e2e/isolation/native/weather-field-approval-test.cpp)
+käyttää valinnalla `--compare-delivery` kolmea viiden tarkisteen sarjaa.
+Anna ensin tarkistetut arvot, sitten havaitut arvot ja viimeiseksi vanhan
+paketin arvot. Sarjan järjestys on työpöydän käynnistin, säävälittäjä,
+säätyöntekijä, koetilin ohjelma ja luettelo. Kukin tarkiste on omalla
+rivillään 64 pientä heksamerkkiä ja rivinvaihto (LF).
+
+Kaikki 31 yhdistelmää, joissa vähintään yksi arvo oli vanha, hylättiin.
+Muistissa tehty koe tuotti 128 odotettua hylkäystä ja yhden onnistuneen
+vapautuksen. Katkennut kirjoitus esti uusinnan. Kaksi optimointitasoa
+antoivat saman tuloksen. S2:n Electron-tiedostoista täsmäsi 73/74,
+mutta juuri `startup.cjs` erosi. Windowsin kertakuitin kulutus ja
+nykyisen sovelluksen käynnistyminen siitä jäävät osoitettaviksi.
 
 ## Toimitus ja isännän palautuminen
 

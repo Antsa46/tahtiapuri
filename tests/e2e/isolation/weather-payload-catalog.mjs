@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 const GiB = 2 ** 30;
+const attemptId = 'tahtiapuri-desktop-launcher-app-attempt-forecast-v1';
 const mode = Buffer.from('isolated-cpu\n');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const sdkScopes = new Set(['@huggingface', '@kwsites', '@node-llama-cpp', '@simple-git', '@tinyhttp']);
@@ -57,9 +58,54 @@ function checkPath(path) {
   return parts;
 }
 
+function historicalBuild(app, pins) {
+  record(app, 'id schema baseManifestSha256 model compileExitCode launcher sourceManifestSha256 packagePinsSha256');
+  record(app.launcher, 'build file bytes sha256');
+  requireValid(typeof app.id === 'string' && /^[a-z0-9-]{1,96}$/.test(app.id) && app.id !== attemptId &&
+    app.packagePinsSha256 === pins.sha256 && app.launcher.file === 'desktop-launcher.exe' &&
+    typeof app.launcher.build === 'string' && /^launcher-[a-f0-9]{32}$/.test(app.launcher.build));
+  digest(app.baseManifestSha256);
+  digest(app.sourceManifestSha256);
+}
+
+function attemptBuild(app, pins, sdk, trusted) {
+  record(trusted, 'compilerVersion sdkVersion compilerSha256 linkerSha256');
+  requireValid(typeof trusted.compilerVersion === 'string' && /^[0-9]+\.[0-9]+\.[0-9]+$/.test(trusted.compilerVersion) &&
+    typeof trusted.sdkVersion === 'string' && /^10\.[0-9]+\.[0-9]+\.[0-9]+$/.test(trusted.sdkVersion));
+  digest(trusted.compilerSha256);
+  digest(trusted.linkerSha256);
+  requireValid(trusted.compilerSha256 !== trusted.linkerSha256);
+  record(app, 'schema id scope sourceApprovalSha256 compiler linker sdk compileExitCode launcher package ' +
+    'data appPayloadSha256 model ordinaryCuda');
+  record(app.compiler, 'sha256 version');
+  record(app.linker, 'sha256');
+  record(app.launcher, 'path sha256 bytes');
+  record(app.package, 'path manifest sha256');
+  record(app.ordinaryCuda, 'path manifestSha256');
+  requireValid(app.id === attemptId && app.scope === 'compile-only' &&
+    app.compiler.version === trusted.compilerVersion && app.sdk === trusted.sdkVersion &&
+    app.compiler.sha256 === trusted.compilerSha256 && app.linker.sha256 === trusted.linkerSha256 &&
+    app.launcher.path === 'desktop-launcher.exe' && app.data === 'data' &&
+    app.package.path === 'package' && app.package.manifest === 'package-pins.json' &&
+    app.package.sha256 === pins.sha256 && app.ordinaryCuda.path === 'ordinary-sdk' &&
+    app.ordinaryCuda.manifestSha256 === sdk.sha256);
+  digest(app.sourceApprovalSha256);
+  digest(app.appPayloadSha256);
+}
+
+// The caller chooses the schema. Neither catalog authorizes a launch.
+export function payloadCatalog(inputs) {
+  return catalog(inputs, historicalBuild);
+}
+
+// Tool versions and digests must come from an independent review of the build tools.
+export function attemptPayloadCatalog(inputs, trusted) {
+  return catalog(inputs, attemptBuild, trusted);
+}
+
 // Inputs are the exact reviewed manifest bytes and their independently pinned digests.
 // No file paths are resolved, no files opened and no privileges acquired here.
-export function payloadCatalog(inputs) {
+function catalog(inputs, checkBuild, trusted) {
   record(inputs, 'build pins sdk');
   const build = verified(inputs.build);
   const pins = verified(inputs.pins);
@@ -67,18 +113,15 @@ export function payloadCatalog(inputs) {
   const app = manifest(build);
   const packages = manifest(pins);
   const runtime = manifest(sdk);
-  record(app, 'id schema baseManifestSha256 model compileExitCode launcher sourceManifestSha256 packagePinsSha256');
-  record(app.launcher, 'build file bytes sha256');
+  checkBuild(app, pins, sdk, trusted);
   record(app.model, 'path bytes sha256');
   record(packages, 'schema files');
   record(runtime, 'schema profile cpuManifestSha256 supplementManifestSha256 files');
-  requireValid(typeof app.id === 'string' && /^[a-z0-9-]{1,96}$/.test(app.id) && app.compileExitCode === 0 &&
-    app.packagePinsSha256 === pins.sha256 && app.launcher.file === 'desktop-launcher.exe' &&
-    typeof app.launcher.build === 'string' && /^launcher-[a-f0-9]{32}$/.test(app.launcher.build) &&
+  requireValid(app.compileExitCode === 0 &&
     typeof app.model.path === 'string' && /^model\/[^/]+\.gguf$/.test(app.model.path) &&
     runtime.profile === 'ordinary-cpu-cuda-win-x64');
-  for (const value of [app.baseManifestSha256, app.sourceManifestSha256,
-    runtime.cpuManifestSha256, runtime.supplementManifestSha256]) digest(value);
+  digest(runtime.cpuManifestSha256);
+  digest(runtime.supplementManifestSha256);
 
   const rows = new Map();
   const names = new Set();
@@ -108,7 +151,7 @@ export function payloadCatalog(inputs) {
   add('build-manifest.json', build);
   add('package-pins.json', pins);
   add('sdk-manifest.json', sdk);
-  add(app.launcher.file, app.launcher);
+  add('desktop-launcher.exe', app.launcher);
   add('model-execution.v1', { bytes: mode.length, sha256: hash(mode) });
   addFile(app.model.path, app.model);
   for (const [prefix, list] of [['package/', packages.files], ['ordinary-sdk/', runtime.files]]) {

@@ -84,7 +84,10 @@ Vain testiajuri pyysi alkuperäisen malliprofiilin vapautusta. Älä poista
 mallityötilaa pelkän päiväkirjan perusteella.
 [Sääluvan vaihto](t09-evidence.md#sääluvan-vaihto-saman-paketin-kokeessa)
 ja [alkuperäisen pyynnön peruutus](t09-evidence.md#alkuperäisen-sääpyynnön-peruutus)
-todennettiin eri ajoissa odottavilla prosesseilla. Tarkista osakohtaiset
-estot ja palautumiskokeiden riippuvuus paketin muuttuneista osista.
+todennettiin eri ajoissa odottavilla prosesseilla.
+[Estojen vertailu](t09-evidence.md#osakohtaiset-estot) rajasi puutteen
+alkuperäisten työntekijöiden omiin yhteyskokeisiin. Aiemman mittausversion
+toisto ei täytä tätä ehtoa. [Kertakuitti](t09-evidence.md#kertakuitin-vertailu)
+on tarkistettu muistissa. Windows-toimitus vaatii saman lopullisen paketin.
 Pidä isännän palautumisedellytykset erillään vieraan hävityksestä.
 Verkkokoe pysyy suljettuna.
