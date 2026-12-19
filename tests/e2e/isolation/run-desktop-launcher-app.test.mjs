@@ -1,0 +1,362 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import timers from "node:timers/promises";
+import { assertCleanBackend, observeInterruptedData, validateForcedStop, checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel, validateNative, savedInferenceKind, savedTestChoice, validateMcpTerminal, validateModelReply } from "./run-desktop-launcher-app.mjs";
+
+const cancelledJobId = "00000000-0000-4000-8000-000000000001";
+const jobId = "00000000-0000-4000-8000-000000000002";
+
+test("the cancelled probe and its replacement share the status polling limit", async t => {
+  let now = 0, cancelled = false, submitted = 0;
+  const reads = [];
+  t.mock.method(performance, "now", () => now);
+  const waits = [];
+  t.mock.method(timers, "setTimeout", async ms => {
+    waits.push(ms);
+    now += ms === 500 ? 499 : ms; // Wake the first timer a millisecond early.
+    assert.ok(waits.length <= 8);
+  });
+  const reply = (id, state, extra = {}) => ({ ok: true, job: { id, state, ...extra } });
+  const stopped = reply(cancelledJobId, "cancelled", { error: "CANCELLED", text: "" });
+  const peer = {
+    submitProbe() { return reply(++submitted === 1 ? cancelledJobId : jobId, "queued"); },
+    getProbe(id) {
+      reads.push(now);
+      if (id === cancelledJobId) return cancelled ? stopped : reply(id, "running");
+      return reply(id, "completed", { error: null, text: "Jupiter", info: { backend: "cpu", gpuLayers: 0,
+        contextSize: 4096, engineVersion: "llama.cpp-v0.9.0-cpu", modelId: "qwen3-4b-q4-k-m",
+        loadMs: 1, generationMs: 1 } });
+    },
+    cancelProbe(id) {
+      assert.equal(id, cancelledJobId);
+      assert.equal(now, 500);
+      cancelled = true;
+      return stopped;
+    },
+    verifyEngineVersion(version) { reads.push(now); return version; },
+  };
+  assert.equal((await cancelAndRepeatProbe(peer)).jobId, jobId);
+  assert.deepEqual(reads, [500, 1000, 1500, 2000]);
+  assert.deepEqual(waits, [500, 1, 500, 1, 500, 1, 500, 1]);
+});
+
+function retryReceipt(backend) {
+  const cuda = backend === "cuda";
+  const terminal = { launched: true, passed: true, jobEmpty: true, profileDeleted: true, watchdogReason: 0,
+    failure: "", nativeErrorCode: 0, brokerExitCode: 0 };
+  return {
+    type: `packaged-desktop-${backend}-result`, protocol: cuda ? 3 : 2, cancelledJobId, jobId, text: "Jupiter",
+    info: { backend, gpuLayers: cuda ? 2 : 0, contextSize: 4096, engineVersion: `llama.cpp-v0.9.0-${backend}`,
+      modelId: "qwen3-4b-q4-k-m", loadMs: 42, generationMs: 2 },
+    terminals: [
+      { ...terminal, ...(cuda ? { jobId: cancelledJobId } : {}), publicError: "CANCELLED", decodeAborted: true },
+      { ...terminal, ...(cuda ? { jobId } : {}), publicError: null, decodeAborted: false },
+    ],
+  };
+}
+
+async function validate(t, backend, receipt) {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), "tahtiapuri-retry-")));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(join(directory, `packaged-${backend}-result.json`), JSON.stringify(receipt) + "\n");
+  return validateModelReply(directory, true, backend === "cuda");
+}
+
+for (const backend of ["cuda", "cpu"]) {
+  test(`accepts the ${backend} retry receipt with its original schema`, async t => {
+    const result = await validate(t, backend, retryReceipt(backend));
+    assert.equal(result.nativeDecodeAborted, true);
+    assert.equal(result.secondReplyCompleted, true);
+  });
+}
+test("rejects two valid native receipts attributed to the opposite GPU jobs", async t => {
+  const receipt = retryReceipt("cuda");
+  receipt.terminals[0].jobId = jobId;
+  receipt.terminals[1].jobId = cancelledJobId;
+  await assert.rejects(validate(t, "cuda", receipt), /cpu-retry-native-receipts/);
+});
+test("rejects a public cancellation without native decode cancellation", async t => {
+  const receipt = retryReceipt("cuda");
+  receipt.terminals[0].decodeAborted = false;
+  await assert.rejects(validate(t, "cuda", receipt), /cpu-retry-native-receipts/);
+});
+
+test("binds the MCP peer's job to the GPU terminal on completion and cancellation", () => {
+  for (const [outcome, aborted] of [["completed", false], ["cancelled", true]]) {
+    const terminal = { ...retryReceipt("cpu").terminals[aborted ? 0 : 1] };
+    const weather = { exit: 77, closed: true, stdoutBytes: 0, stderrBytes: 0 };
+    const gpu = { type: "packaged-cuda-mcp-terminal", protocol: 3, jobId, expected: outcome, terminal, weather };
+    assert.equal(validateMcpTerminal(gpu, "cuda", outcome, jobId), aborted);
+    assert.throws(() => validateMcpTerminal(gpu, "cuda", outcome, cancelledJobId), /mcp-model-terminal-evidence/);
+    assert.throws(() => validateMcpTerminal(gpu, "cuda", outcome, undefined), /mcp-model-terminal-job/);
+    const cpu = { type: "packaged-cpu-mcp-terminal", protocol: 2, expected: outcome, terminal, weather };
+    assert.equal(validateMcpTerminal(cpu, "cpu", outcome, jobId), aborted);
+    assert.throws(() => validateMcpTerminal(cpu, "cuda", outcome, jobId), /mcp-model-terminal-evidence/);
+  }
+});
+
+test("can verify the isolated CUDA choice with the ordinary SDK installed", () => {
+  assert.equal(savedTestChoice("cpu", true, "--isolated-cuda"), "isolated-cuda");
+  assert.equal(savedTestChoice("cpu", true), "ordinary-cpu");
+  assert.equal(savedTestChoice(undefined, true), "isolated-cuda");
+  assert.throws(() => savedTestChoice("cpu", false, "--isolated-cuda"), /saved-cuda-without-runtime/);
+});
+
+test("ordinary CUDA field requires the enrolled combined SDK", () => {
+  assert.equal(savedTestChoice("combined", false, "--ordinary-cuda"), "ordinary-cuda");
+  assert.equal(savedTestChoice("combined", true, "--isolated-cuda"), "isolated-cuda");
+  assert.throws(() => savedTestChoice("cpu", true, "--ordinary-cuda"), /without-ordinary-sdk/);
+  assert.throws(() => savedTestChoice(undefined, true, "--ordinary-cuda"), /without-ordinary-sdk/);
+});
+
+test("only the explicit isolated two-request UI case uses the retry receipt", () => {
+  assert.equal(savedInferenceKind(true, ["--infer-retry"], "--isolated-cuda"), "retry");
+  assert.equal(savedInferenceKind(true, ["--infer"], "--isolated-cuda"), "single");
+  assert.equal(savedInferenceKind(true, ["--infer"], undefined), "single");
+  for (const request of [undefined, "--ordinary-cuda"]) {
+    assert.equal(savedInferenceKind(true, ["--infer-retry"], request), undefined);
+  }
+  assert.equal(savedInferenceKind(false, ["--infer-retry"], "--isolated-cuda"), undefined);
+  assert.equal(savedInferenceKind(true, ["--infer-retry", "--infer"], "--isolated-cuda"), undefined);
+});
+
+test("owner EOF requires original terminated Job evidence and a distinct launcher outcome", () => {
+  const sha = "a".repeat(64), limit = 2 * 1024 ** 3;
+  const receipt = {
+    type: "desktop-launcher-receipt", protocol: 1, complete: true, normal: false, failure: 5,
+    creation: 3, nodeSignaled: true, nodeExitCode: 42, activeProcesses: 0, stdoutEof: true,
+    stderrEof: true, ownerReaderStopped: true, writerStopped: true, watchdogStopped: true,
+    terminationRequested: true, terminationSucceeded: true, stderrHex: "", nativeStageHex: "", nativeCode: 0,
+    stdoutHex: "", totalProcesses: 15, peakCommitBytes: 1024, imageLinks: 1, imageSha256: sha, jobCommitLimit: limit,
+  };
+  assert.deepEqual(validateNative(receipt, sha, 16, limit, true), { ownerEof: true, originalJobEmpty: true });
+  assert.throws(() => validateNative(receipt, sha, 16, limit));
+  for (const change of [{ failure: 4 }, { failure: 6 }, { normal: true }, { nodeExitCode: 0 },
+    { activeProcesses: 1 }, { stderrEof: false }, { terminationSucceeded: false }, { imageSha256: "b".repeat(64) }]) {
+    assert.throws(() => validateNative({ ...receipt, ...change }, sha, 16, limit, true));
+  }
+  const end = { code: 1, signal: null };
+  const stopped = { type: "packaged-electron-owner", protocol: 1, ready: true, spawned: true, admitted: true,
+    stdoutEof: true, stderrEof: true, disconnected: true, stdoutBytes: 0, stderrBytes: 0,
+    exit: end, close: end, forced: false, stage: "supervisor-stop" };
+  const hex = record => Buffer.from(JSON.stringify(record) + "\n").toString("hex");
+  const graceful = { ...receipt, nodeExitCode: 1, terminationRequested: false, terminationSucceeded: false, stdoutHex: hex(stopped) };
+  assert.deepEqual(validateNative(graceful, sha, 16, limit, true), { ownerEof: true, originalJobEmpty: true, cooperative: true });
+  for (const change of [{ stage: null }, { close: null }, { forced: true }, { disconnected: false }]) {
+    assert.throws(() => validateNative({ ...graceful, stdoutHex: hex({ ...stopped, ...change }) }, sha, 16, limit, true));
+  }
+});
+
+test("interrupted CPU stage distinguishes matching, absent and foreign profile receipts", async t => {
+  const work = await realpath(await mkdtemp(join(tmpdir(), "tahti-interrupted-model-")));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  assert.deepEqual(await inspectInterruptedModel(work), { retainedModelStages: 0, cpuProfileReceipt: "absent", stageIdentity: null });
+  const stage = "a".repeat(32);
+  const root = join(work, stage);
+  await mkdir(root);
+  const absent = await inspectInterruptedModel(work);
+  assert.equal(absent.retainedModelStages, 1);
+  assert.equal(absent.cpuProfileReceipt, "absent");
+  assert.match(absent.stageIdentity, /^[a-f0-9]{64}$/);
+  const receipt = join(root, "profile.receipt");
+  await writeFile(receipt, "tahtiapuri.model." + stage);
+  assert.deepEqual(await inspectInterruptedModel(work), { ...absent, cpuProfileReceipt: "recorded" });
+  await writeFile(receipt, "tahtiapuri.model." + "b".repeat(32));
+  await assert.rejects(inspectInterruptedModel(work), /retained-profile-mismatch/);
+  await mkdir(join(work, "c".repeat(32)));
+  await assert.rejects(inspectInterruptedModel(work), /unexpected-retained-model-stage/);
+});
+
+const guestAccount = { username: "TafX000000000000", homedir: "C:\\Users\\TafX000000000000" };
+const guestArgs = (scenario, mode, ...flags) => [
+  "--offline-guest", jobId, scenario, ...["a", "b", "c", "d", "e"].map(x => x.repeat(64)),
+  "desktop-app-" + "0".repeat(32), "f".repeat(64), mode, ...flags, "--isolated-cuda",
+];
+const guestOptions = args => offlineGuestOptions(args, guestAccount.homedir, guestAccount);
+
+test("offline guest opt-in binds the temporary account and isolated cases", () => {
+  const cases = [
+    ["same-isolated-retry", "--saved-first", "--infer-retry"],
+    ["same-isolated-retry", "--saved-reopen", "--infer-retry"],
+    ["owner-reopen", "--saved-first", "--infer", "--disconnect-owner"],
+    ["owner-reopen", "--saved-reopen", "--infer", "--after-disconnect"],
+    ["mcp-session", "--saved-first", "--mcp-session"],
+    ["missing-model", "--saved-first", "--infer"],
+  ];
+  for (const [scenario, mode, ...flags] of cases) {
+    const args = guestArgs(scenario, mode, ...flags);
+    const first = guestOptions(args);
+    assert.equal(first.scenario, scenario);
+    assert.equal(first.attempt, jobId);
+    assert.equal(guestOptions(args.slice(8)), undefined);
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+      assert.throws(() => guestOptions(args.with(index, "invalid")), /offline-guest/);
+    }
+    assert.throws(() => guestOptions(args.with(-1, "--ordinary-cuda")), /offline-guest-case/);
+    assert.throws(() => guestOptions([...args, "--isolated-cuda"]), /offline-guest-case/);
+    assert.throws(() => guestOptions(args.with(1, "1" + jobId.slice(1))), /offline-guest-account/);
+    assert.throws(() => offlineGuestOptions(args, "C:\\Users\\other", guestAccount), /offline-guest-account/);
+  }
+  for (const invalid of [
+    ["mcp-session", "--saved-reopen", "--mcp-session"],
+    ["owner-reopen", "--saved-reopen", "--infer", "--disconnect-owner"],
+    ["owner-reopen", "--saved-first", "--infer", "--after-disconnect"],
+    ["same-isolated-retry", "--saved-first", "--mcp-session"],
+    ["same-isolated-retry", "--saved-first", "--infer"],
+    ["missing-model", "--saved-reopen", "--infer"],
+    ["missing-model", "--saved-first", "--infer-retry"],
+    ["missing-model", "--saved-first", "--infer", "--stop-owner"],
+  ]) assert.throws(() => guestOptions(guestArgs(...invalid)), /offline-guest-case/);
+});
+
+test("offline guest pins independently bind the combined build, Main, SDK and weather", () => {
+  const guest = guestOptions(guestArgs("mcp-session", "--saved-first", "--mcp-session"));
+  const value = { id: "tahtiapuri-desktop-launcher-app-attempt-forecast-v1",
+    launcher: { sha256: guest.launcher }, package: { sha256: guest.packagePins },
+    ordinaryCuda: { manifestSha256: guest.sdk } };
+  const entry = { path: "electron-main.mjs", bytes: 42, sha256: guest.entry };
+  const args = [guest, value, entry, { bytes: Buffer.alloc(42), sha256: guest.entry },
+    { sha256: guest.weather }, guest.sdk, true];
+  checkGuestPackage(...args);
+  const old = "0".repeat(64);
+  for (const name of ["entry", "launcher", "packagePins", "weather", "sdk"]) {
+    assert.throws(() => checkGuestPackage(...args.with(0, { ...guest, [name]: old })), /offline-guest-package/);
+  }
+  for (const [index, replacement] of [
+    [1, { ...value, id: "tahtiapuri-desktop-launcher-app-saved-forecast-v1" }],
+    [1, { ...value, ordinaryCuda: undefined }], [2, { ...entry, bytes: 43 }],
+    [2, { ...entry, sha256: old }], [3, { ...args[3], sha256: old }], [5, old], [6, false],
+  ]) assert.throws(() => checkGuestPackage(...args.with(index, replacement)), /offline-guest-package/);
+});
+
+const backendHash = value => createHash("sha256").update(value).digest("hex");
+
+async function backendFixture(t) {
+  const data = await realpath(await mkdtemp(join(tmpdir(), "tahtiapuri-backend-close-")));
+  t.after(() => rm(data, { recursive: true, force: true }));
+  const control = join(data, "backend-state", "control");
+  const sessions = join(data, "native-backend", "sessions");
+  await mkdir(control, { recursive: true });
+  await mkdir(sessions, { recursive: true });
+  await mkdir(join(data, "native-model"));
+  const owner = ["S-1-5-21-1", "a".repeat(24), "b".repeat(24)];
+  const approved = { data, build: data, backendPackageDigest: "c".repeat(64) };
+  const marker = join(control, "owner.marker");
+  const encoded = ["TAHTIAPURI_BACKEND_STATE_V1", ...owner, ""].join("\n");
+  await writeFile(marker, encoded);
+  const writeJournal = async fields => {
+    const prefix = ["TAHTIAPURI_BACKEND_JOURNAL_V2", approved.backendPackageDigest, ...owner,
+      "OWNER_SYSTEM_PROTECTED_MEDIUM_V1", "CREATION_JOB_LIST_GLOBAL_V1", ...fields, ""].join("\n");
+    const text = prefix + backendHash(prefix) + "\n";
+    await writeFile(join(control, "recovery.journal"), text);
+    return backendHash(text);
+  };
+  return { approved, owner, sessions, marker, encoded, writeJournal };
+}
+
+test("CLEAN requires the original owner, empty fields and no sessions even after owner EOF", async t => {
+  const { approved, owner, sessions, marker, encoded, writeJournal } = await backendFixture(t);
+  const clean = ["CLEAN", "-", "-", "-", "-", "NONE", "-", "NONE", "-", "-"];
+  const digest = await writeJournal(clean);
+  await assertCleanBackend(approved);
+  const state = await observeInterruptedData(approved);
+  assert.deepEqual(Object.keys(state).filter(key => key.startsWith("backend")), ["backendPhase"]);
+  assert.deepEqual(await observeInterruptedData({ ...approved, ownerStop: true }), { ...state,
+    backendJournalSha256: digest, backendOwnerSha256: backendHash(encoded), backendSessionSha256: null });
+  await writeFile(marker, encoded.replace(owner[2], "d".repeat(24)));
+  await assert.rejects(assertCleanBackend(approved), /backend-owner-binding/);
+  await assert.rejects(observeInterruptedData(approved), /backend-owner-binding/);
+  await writeFile(marker, encoded);
+  for (let i = 1; i < clean.length; i++) {
+    await writeJournal(clean.with(i, "unexpected"));
+    await assert.rejects(observeInterruptedData(approved), /backend-not-clean/);
+  }
+  await writeJournal(clean);
+  await mkdir(join(sessions, "remaining"));
+  await assert.rejects(assertCleanBackend(approved), /backend-sessions-remain/);
+  await assert.rejects(observeInterruptedData(approved), /backend-sessions-remain/);
+});
+
+test("interrupted backend binds active V2 fields and reports only forced-stop digests", async t => {
+  const { approved, owner, sessions, encoded, marker, writeJournal } = await backendFixture(t);
+  const forced = { ...approved, ownerStop: true };
+  const tag = backendHash(owner[0]).slice(0, 16), run = "d".repeat(32), id = "e".repeat(24);
+  const active = ["RUNNING", run, "Global\\Tahtiapuri.Backend." + tag + "." + run,
+    "tahtiapuri.backend." + tag.slice(0, 8) + "." + run, id, "OWNED", "S-1-15-2-1-2-3-4-5-6-7",
+    "RECORDED", "123", "0000000000000001"];
+  await writeJournal(active);
+  await assert.rejects(observeInterruptedData(forced), /backend-session-binding/);
+  await mkdir(join(sessions, "run-" + run));
+  for (const phase of ["RUNNING", "CLOSING"]) {
+    const digest = await writeJournal(active.with(0, phase));
+    await assert.rejects(assertCleanBackend(forced), /backend-not-clean/);
+    const state = await observeInterruptedData(approved);
+    assert.equal(state.backendPhase, phase);
+    assert.deepEqual(Object.keys(state).filter(key => key.startsWith("backend")), ["backendPhase"]);
+    assert.deepEqual(await observeInterruptedData(forced), { ...state, backendJournalSha256: digest,
+      backendOwnerSha256: backendHash(encoded), backendSessionSha256: backendHash(run + "\n" + id) });
+  }
+  for (const [i, change] of [[0, "CLEAN"], [0, "PREPARED"], [1, "-"], [2, active[2] + "0"],
+    [3, active[3] + "0"], [4, "-"], [5, "DELETED"], [6, "S-1-15-2-1-2-3-4-5-6-4294967296"],
+    [7, "NONE"], [8, "01"], [8, "4294967296"], [9, "0".repeat(16)], [9, "F".repeat(16)]]) {
+    await writeJournal(active.with(i, change));
+    await assert.rejects(observeInterruptedData(forced), /backend-(active-record|not-clean)/);
+  }
+  await writeJournal(active);
+  await writeFile(marker, encoded.replace(owner[1], "f".repeat(24)));
+  await assert.rejects(observeInterruptedData(forced), /backend-owner-binding/);
+  await writeFile(marker, encoded);
+  await mkdir(join(sessions, "foreign"));
+  await assert.rejects(observeInterruptedData(forced), /backend-session-binding/);
+});
+
+test("forced-stop requires its own first isolated guest inference", () => {
+  const args = guestArgs("forced-stop", "--saved-first", "--infer", "--stop-owner");
+  assert.equal(guestOptions(args).scenario, "forced-stop");
+  assert.equal(guestOptions(args.slice(8)), undefined);
+  assert.equal(savedInferenceKind(true, ["--infer", "--stop-owner"], "--isolated-cuda"), undefined);
+  for (const [index, flag] of [[2, "owner-reopen"], [10, "--saved-reopen"], [11, "--infer-retry"],
+    [12, "--disconnect-owner"], [12, "--mcp-session"], [13, "--ordinary-cuda"]]) {
+    assert.throws(() => guestOptions(args.with(index, flag)), /offline-guest-case/);
+  }
+  assert.throws(() => guestOptions(args.toSpliced(12, 1)), /offline-guest-case/);
+});
+
+test("forced-stop requires the original terminal proof and one successful stop after start", () => {
+  const sha = "a".repeat(64), limit = 2 * 1024 ** 3;
+  const receipt = {
+    type: "desktop-launcher-receipt", protocol: 1, complete: true, normal: false, failure: 6,
+    creation: 3, nodeSignaled: true, nodeExitCode: 42, activeProcesses: 0, stdoutEof: true,
+    stderrEof: true, ownerReaderStopped: true, writerStopped: true, watchdogStopped: true,
+    terminationRequested: true, terminationSucceeded: true, stderrHex: "", nativeStageHex: "", nativeCode: 0,
+    stdoutHex: "", totalProcesses: 15, peakCommitBytes: 1024, imageLinks: 1, imageSha256: sha, jobCommitLimit: limit,
+  };
+  const frames = [1, 2, 3].map((operation, i) => ({ operation, sequence: i + 1, sentMs: i + 1, callbackMs: i + 1, succeeded: true }));
+  const proof = { originalCpuStage: "b".repeat(64), readyMs: 1, ownerStopRequestedMs: 3, nativeReceiptMs: 4,
+    frames, close: { ms: 5 }, forced: false, killReturned: null, cleanupUnknown: false, firstFailure: null };
+  assert.deepEqual(validateForcedStop(receipt, sha, proof), { ownerStop: true, originalJobEmpty: true });
+  assert.throws(() => validateNative(receipt, sha, 16, limit, true));
+  assert.throws(() => validateNative(receipt, sha, 16, limit));
+  for (const key of Object.keys(receipt)) {
+    const incomplete = { ...receipt };
+    delete incomplete[key];
+    assert.throws(() => validateForcedStop(incomplete, sha, proof), /forced-stop-native-proof/);
+  }
+  for (const change of [{ failure: 5 }, { failure: 9 }, { activeProcesses: 1 }, { nodeExitCode: 1 },
+    { terminationRequested: false }, { terminationSucceeded: false }, { imageSha256: "b".repeat(64) },
+    { stderrEof: false }, { nativeCode: 5 }, { stdoutHex: "42" }, { totalProcesses: 16 }]) {
+    assert.throws(() => validateForcedStop({ ...receipt, ...change }, sha, proof), /forced-stop-native-proof/);
+  }
+  for (const change of [{ forced: true }, { firstFailure: { stage: "forced-stop-ui-failed" } },
+    { close: { ms: 3 } }, { frames: frames.with(1, { ...frames[1], callbackMs: 1 }) },
+    { frames: frames.with(2, { ...frames[2], callbackMs: 6 }) },
+    { killReturned: false }, { cleanupUnknown: true }, { originalCpuStage: null }, { ownerEofRequestedMs: 1 },
+    { ownerInputFinishedMs: 2 }, { nativeReceiptMs: 2 }, { frames: frames.slice(0, 2) },
+    { frames: frames.with(1, { ...frames[1], operation: 3 }) }, { frames: frames.with(2, { ...frames[2], succeeded: false }) }]) {
+    assert.throws(() => validateForcedStop(receipt, sha, { ...proof, ...change }), /forced-stop-order/);
+  }
+});

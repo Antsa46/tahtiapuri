@@ -1,6 +1,6 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on edennyt [puuttuvan Windows-reitin kokeeseen](#puuttuva-windows-reitti).**
+**S4 (#33) on kesken. [Pakotettu sulku](#saman-paketin-sulkukokeet) jätti tilaa levylle.**
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -145,12 +145,9 @@ Kaikki 65 komponenttitestiä läpäisivät. Vertailu hylkäsi erikseen
 yhdeksän eri koonneista sekoitettua syötettä. Riippumaton katselmus
 vahvisti rajauksen. Vertailuluettelo ei oikeuta käynnistykseen.
 
-**Seuraava näyttö** edellyttää yhtä tunnistettua koontia, samaa
-Electron-aloitusta ja jokaiselle kokeelle omaa hyväksyntää. Tarkista
-muuttuneen sääpolun ja käynnistimen vaikutukset estoihin, peruutukseen,
-selainprofiilin siivoukseen ja uudelleenavaukseen. Osoita mallin
-jatkopyyntö ja molemmat sulkutavat. Pidä MCP kiinni erillisen kokeen
-ulkopuolella. Isännän palautumisedellytykset ja verkkopäätös ovat avoinna.
+Vertailun jälkeen [saman paketin kokeet](#saman-paketin-sulkukokeet)
+käyttivät yhtä tunnistettua koontia, samaa Electron-aloitusta ja erillisiä
+yrityskohtaisia hyväksyntöjä. MCP avattiin vain omaan kokeeseensa.
 
 ## Hakukohtainen liitäntä
 
@@ -196,7 +193,7 @@ eikä myönnetty Windowsin verkkolupia.
 Koe ei osoita Windowsin todellista reitinvalintaa, työntekijäprosessien
 välistä toimitusta, lupien vaihtoa tai isännän palautumista. Aiemman
 säätyöntekijän oletuskoonnin syntaksi tarkistettiin erikseen. Yhteinen
-Electron-koonti on edelleen osoittamatta. #33:n kaikki kolme ehtoa ovat auki.
+Electron-koonti ei kuulunut tähän viestikokeeseen.
 
 ## Puuttuva Windows-reitti
 
@@ -218,4 +215,35 @@ verkkoyhteyttä eikä kuuntelijaa. Lukijalle annettu alkuperäinen liitäntä ol
 synteettinen. Oikea ohjain ei voi luovuttaa puuttuvaa reittiä seuraavaan
 vaiheeseen. Kokeet ovat siksi erillisiä. Lukija ei ollut sovelluksen
 AppContainer-säätyöntekijä. Toimiva reitti, todellinen luvanvaihto,
-Electron-paketin koetulokset ja isäntäkoneen palautuminen jäävät avoimiksi.
+työntekijän oma havainto ja isäntäkoneen palautuminen arvioidaan erikseen.
+
+## Saman paketin sulkukokeet
+
+Viisi erillistä verkotonta Windows Sandbox -ajoa käytti samaa paikallista
+koontia. Tarkistuksessa oli 242 sovellustiedostoa, 747 SDK-tiedostoa ja
+yksi 4B-malli. Koonti sisältää julkaisemattomia osia. Kokeen ajuria
+täydennettiin virhe- ja sulkutapauksia varten. Myöhemmin lisättyjä
+omistajuustarkistuksia ei lasketa aiempien ajojen näytöksi.
+
+| Koe | Havainto |
+| --- | --- |
+| Normaali sulku ja uudelleenavaus | Eristetty CPU ja kahden GPU-kerroksen CUDA. Kummassakin kesken oleva mallipyyntö peruutettiin ja seuraava vastaus saatiin. Käyttöliittymäkoe ei yksilöinyt pyyntöjä erillisillä työtunnisteilla. Yhden CUDA-ajon virhevirtaan tuli sisältöä, jonka syytä ei vahvistettu. |
+| Ohjausputken sulku | Käynnistin antoi sovellukselle siivousajan. Backendin päiväkirja oli `CLEAN`, mallityötila tyhjä ja uudelleenavauksen vastaus onnistui. |
+| Erillinen MCP-stdio | Kehityskytkin avattiin synteettiselle kokeelle. Peruutetulla työllä ja jatkotyöllä oli eri tunnisteet. Kytkin suljettiin sovelluksen ollessa auki. Tulos- ja virhevirta päättyivät ja välittäjä poistui onnistuneesti. |
+| Puuttuva malli | Vieraan oma mallikopio puuttui ensin. Sovellus ilmoitti käynnistysvirheestä. Tarkistetun kopion palauttamisen jälkeen jatkopyyntö onnistui. |
+| Välitön Stop | **Hylätty.** Prosessiryhmä tyhjeni ja putket sulkeutuivat. Mallityötilaan jäi yksi vaihe ja backendin päiväkirja jäi tilaan `RUNNING`. Koetilin ja profiilikansion poistoa ei saatu kokonaan vahvistettua. |
+
+Ensimmäisten neljän kokeen siivous vahvistettiin. Kaikissa viidessä
+vieraan omat paikalliset kuuntelijat, ohjaus ja vieras sulkeutuivat.
+Vieraan hävitys ei osoita viimeisen ajon sovellussiivousta. Tarkista
+alkuperäisen omistajan näyttö, backendin oma palautus ja mallityötilan
+koskemattomuus erikseen. Säilytä epäselvä tila ja estä sen käyttö.
+
+MCP-kokeen tiedosto- ja prosessitarkistukset kattoivat backendin ja
+MCP:n. Paikalliset yhteysestot havaittiin koetilillä. Ne eivät todista
+jokaisen työntekijän omaa verkkorajaa. Erikseen viidessä sovellustason
+komponenttitapauksessa vain ajoissa tullut kontrollivastaus hyväksyttiin.
+Paikallinen peruutus, viestikanavan peruutus, kanavan katkeaminen ja
+määräajan täyttyminen estivät vastauksen hyväksymisen. Ikkuna ja viestikanava
+simuloitiin. Windowsin verkkoluvan vaihto ja peruutus alkuperäiseen
+sääpyyntöön asti sekä isännän toimitus ja palautuminen jäävät avoimiksi.

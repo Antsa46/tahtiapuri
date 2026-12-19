@@ -76,8 +76,11 @@ eri osakokeissa. Älä korvaa puuttuvaa käynnistyshyväksyntää vaihtamalla
 vertailuluettelon tyyppiä. [Suojattu viestipari](t09-evidence.md#suojatut-aloitusviestit)
 on tarkistettu samassa testiprosessissa synteettisillä liitännöillä.
 [Puuttuva Windows-reitti](t09-evidence.md#puuttuva-windows-reitti) pysäytti
-erilliset koepolut. Varmista seuraavaksi yhteisen paketin aloitustiedosto
-ja koonti. Kytke sääroolien omat havainnot alkuperäiseen pyyntöön ja
+erilliset koepolut. [Saman paketin sulkukokeissa](t09-evidence.md#saman-paketin-sulkukokeet)
+välitön sulku pysäytti prosessit mutta jätti keskeneräistä tilaa. Tarkista
+alkuperäisen omistajan havainto, backendin palautus ja mallin turvallinen
+pysähtyminen erikseen. Älä poista työtilaa pelkän päiväkirjan perusteella.
+Kytke sääroolien omat havainnot alkuperäiseen pyyntöön ja
 osoita myös luvanvaihto ja peruutus. Älä siirrä lukijakokeen tulosta
 sovelluksen työntekijöille.
 Pidä isännän palautumisedellytykset erillään vieraan hävityksestä.
