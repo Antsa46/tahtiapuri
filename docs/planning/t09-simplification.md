@@ -89,5 +89,10 @@ todennettiin eri ajoissa odottavilla prosesseilla.
 alkuperäisten työntekijöiden omiin yhteyskokeisiin. Aiemman mittausversion
 toisto ei täytä tätä ehtoa. [Kertakuitti](t09-evidence.md#kertakuitin-vertailu)
 on tarkistettu muistissa. Windows-toimitus vaatii saman lopullisen paketin.
-Pidä isännän palautumisedellytykset erillään vieraan hävityksestä.
+[Koepakettien vertailu](t09-evidence.md#koepakettien-vertailu) erotti
+S3:n keskeytykset S4:n pyynnöistä. Ennen uusintoja valitse, millä
+koepaketilla alkuperäisten roolien estot osoitetaan. Tarkista siinä
+toimitus, keskeytys aktiivisen luvan aikana ja
+[profiilin siivous](t09-evidence.md#siivouksen-jälkitarkistus).
+Pidä isännän palautuminen erillään vieraan hävityksestä.
 Verkkokoe pysyy suljettuna.

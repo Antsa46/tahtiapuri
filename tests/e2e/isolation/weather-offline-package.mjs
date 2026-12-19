@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { payloadCatalog } from './weather-payload-catalog.mjs';
+import { attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 
 const owner = 'origin-guest.exe', host = 'weather-field-host.exe', peer = 'account-field.exe';
 const worker = 'desktop-fmi-worker.exe', broker = 'weather-role-broker.exe', desktop = 'desktop-launcher.exe';
@@ -40,12 +40,12 @@ function containsOnce(bytes, value) {
 // manifest buffers and independent pins. This only compares disconnected builds.
 // The guest stages origin-guest.exe as weather-consent.exe after checking its bytes.
 export function offlineWeatherPackage(data, trusted) {
-  return comparePackage(data, trusted, false);
+  return comparePackage(data, trusted, 'control');
 }
 
 // Keep the new timing witness out of the historical stop controls.
 export function offlineActiveOwnerPackage(data, trusted) {
-  return comparePackage(data, trusted, true);
+  return comparePackage(data, trusted, 'interruption');
 }
 
 // Never pass guest-provided "comparison results" to the receipt reader.
@@ -64,8 +64,59 @@ export function offlineOwnerPackages(control, interruption) {
   });
 }
 
-function comparePackage(data, trusted, active) {
+// Compare the two request fixtures only. These pins are not owner-loss receipts,
+// a consumed delivery or permission to launch either package.
+export function offlineRequestPackages(ordered, cancellation, trustedTools) {
+  for (const input of [ordered, cancellation]) fields(input, ['data', 'trusted']);
+  const a = comparePackage(ordered.data, ordered.trusted, 'ordered', trustedTools);
+  const b = comparePackage(cancellation.data, cancellation.trusted, 'cancel', trustedTools);
+  check(new Set([a.plan.attempt, a.plan.sandboxId, b.plan.attempt, b.plan.sandboxId]).size === 4);
+  check(a.payload.sha256 === b.payload.sha256 && ordered.trusted.reader === cancellation.trusted.reader &&
+    a.held.completionInput === b.held.completionInput && a.held.peerReceipt !== b.held.peerReceipt &&
+    a.held.recoveryHeader !== b.held.recoveryHeader);
+  for (const index of [4, 5]) check(a.plan.arguments[index] === b.plan.arguments[index]);
+  // Only the three trial-specific helpers change. The two build manifests for
+  // the common worker and broker must match as well as the images themselves.
+  for (const name of members) {
+    const shared = ![owner, host, peer].includes(name);
+    check((a.pins.get(name) === b.pins.get(name)) === shared);
+  }
+  for (const index of [3, 4]) check(a.plan.basis[index].sha256 === b.plan.basis[index].sha256);
+  return Object.freeze({ scope: 'offline-comparison', ordered: ordered.trusted.plan,
+    cancellation: cancellation.trusted.plan, payload: a.payload.sha256, reader: ordered.trusted.reader });
+}
+
+function requestBranch(plan, mode) {
+  const ordered = mode === 'ordered';
+  const key = ordered ? 'heldForecast' : 'cancelReply';
+  fields(plan, ['scope', 'network', key, 'control', 'basis', 'attempt', 'sandboxId', 'manifest',
+    'supervisor', 'arguments', 'files', 'guest', 'host', 'sourceSet', 'preparation']);
+  check(plan.scope === 'disconnected-sandbox-only' && plan.network === false && plan.supervisor === 'monitor-v1' &&
+    Array.isArray(plan.arguments) && plan.arguments.length === 6);
+  for (const id of [plan.attempt, plan.sandboxId]) {
+    check(typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id));
+  }
+  const branch = plan[key];
+  const common = ['define', 'stage', 'traffic', 'rolesHeld', 'peerReceipt', 'recoveryHeader', 'completionInput'];
+  for (const pin of [branch.peerReceipt, branch.recoveryHeader, branch.completionInput, ...plan.arguments.slice(4)]) {
+    check(typeof pin === 'string' && /^[a-f0-9]{64}$/.test(pin));
+  }
+  if (ordered) {
+    fields(branch, [...common, 'dnsDefine', 'witnessLoss', 'dnsAnswer', 'permit', 'lifecycle']);
+    check(branch.define === 'TAHTIAPURI_OFFLINE_HELD_FORECAST' && branch.dnsDefine === 'TAHTIAPURI_OFFLINE_HELD_DNS' &&
+      branch.stage === 'ordered-forecast-revocation');
+  } else {
+    fields(branch, [...common, 'dnsPermit', 'forecastPermit']);
+    check(branch.define === 'TAHTIAPURI_OFFLINE_CANCEL_REPLY' && branch.stage === 'before-signal' &&
+      branch.dnsPermit === false && branch.forecastPermit === false);
+  }
+  return branch;
+}
+
+function comparePackage(data, trusted, mode, trustedTools) {
   try {
+    const active = mode === 'interruption';
+    const request = mode === 'ordered' || mode === 'cancel';
     const retained = active && Object.hasOwn(trusted, 'retainedReader');
     const keys = ['plan', 'payload', 'reader'];
     if (active) keys.push('observation');
@@ -73,24 +124,26 @@ function comparePackage(data, trusted, active) {
     fields(trusted, keys);
     fields(data, ['plan', 'payload', 'reader', 'files', 'builds', 'proof']);
     const plan = read(data.plan, trusted.plan, true);
-    const held = plan.heldForecast;
+    const held = request ? requestBranch(plan, mode) : plan.heldForecast;
     check(Object.hasOwn(held, 'retainedReader') === retained);
     if (retained) {
       check(typeof trusted.retainedReader === 'string' && /^[a-f0-9]{64}$/.test(trusted.retainedReader) &&
         held.retainedReader === trusted.retainedReader && held.retainedReader !== trusted.observation &&
         held.retainedReader !== held.recoveryHeader);
     }
-    check(plan.control === 'account-closure' && held.traffic === false && held.rolesHeld === true &&
-      held.dnsAnswer === 'synthetic' && held.permit === 'guest WFP, loopback interface only' &&
-      held.lifecycle === 'shared-account-completion' && held.witnessLoss === !active);
+    check(plan.control === 'account-closure' && held.traffic === false && held.rolesHeld === true);
+    if (mode !== 'cancel') {
+      check(held.dnsAnswer === 'synthetic' && held.permit === 'guest WFP, loopback interface only' &&
+        held.lifecycle === 'shared-account-completion' && held.witnessLoss === (mode === 'control'));
+    }
     if (active) {
       check(held.stage === 'last-owner-before-forecast-ack' &&
         typeof trusted.observation === 'string' && /^[a-f0-9]{64}$/.test(trusted.observation) &&
         held.observationHeader === trusted.observation && held.recoveryHeader !== trusted.observation);
-    } else {
+    } else if (!request) {
       check(['guardian-loss-before-forecast-release', 'last-owner-after-permit-release'].includes(held.stage));
     }
-    const payload = payloadCatalog(data.payload);
+    const payload = request ? attemptPayloadCatalog(data.payload, trustedTools) : payloadCatalog(data.payload);
     check(payload.sha256 === trusted.payload && data.payload.build.sha256 === plan.manifest);
     const { launcher } = JSON.parse(data.payload.build.bytes.toString('utf8'));
     const app = JSON.parse(data.payload.pins.bytes.toString('utf8'));
@@ -158,6 +211,7 @@ function comparePackage(data, trusted, active) {
     containsOnce(bytes.get(owner), payload.sha256);
     containsOnce(bytes.get(host), pins.get(owner));
     containsOnce(bytes.get(host), reader);
+    if (request) return { plan, held, pins, payload };
     const transcript = createHash('sha256').update('tahtiapuri-offline-package-v1\n');
     for (const value of [trusted.plan, payload.sha256, trusted.reader]) transcript.update(value + '\n');
     for (const name of members) transcript.update([name, bytes.get(name).length, pins.get(name)].join('\t') + '\n');

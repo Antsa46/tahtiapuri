@@ -3,7 +3,8 @@
 **S4 (#33) on kesken.** [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta. Tarkista erikseen
 [luvanvaihto ja peruutus](#sääluvan-vaihto-saman-paketin-kokeessa),
-[osakohtaiset estot](#osakohtaiset-estot) ja [kertakuitti](#kertakuitin-vertailu).
+[osakohtaiset estot](#osakohtaiset-estot), [kertakuitti](#kertakuitin-vertailu)
+ja [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -384,6 +385,44 @@ antoivat saman tuloksen. S2:n Electron-tiedostoista täsmäsi 73/74,
 mutta juuri `startup.cjs` erosi. Windowsin kertakuitin kulutus ja
 nykyisen sovelluksen käynnistyminen siitä jäävät osoitettaviksi.
 
+## Koepakettien vertailu
+
+[Pakettivertailu](../../tests/e2e/isolation/weather-offline-package.mjs)
+pitää omistajan menetyksen kokeet erillään pyynnön luvanvaihdosta ja
+peruutuksesta. Tarkista molemmat yritykset ulkopuolelta kiinnitetyillä
+suunnitelmilla. Vertaa sovellusta, lukijaa, säätyöntekijää, välittäjää
+ja koekohtaisia apuohjelmia ennen tulosten tulkintaa.
+
+| Aiempi ja myöhempi koesarja | Mitä vertailu osoitti |
+| --- | --- |
+| S3:n kaksi keskeytysajoa | Molemmissa oli sama vanha sovellusluettelo. |
+| S4:n luvanvaihto ja peruutus | Sovellusluettelo oli sama kummassakin ajossa. Kolme koekohtaista apuohjelmaa ja yritystunnisteet erosivat. Kaikki 21 erikseen kokeiltua väärää yhdistelmää hylättiin. |
+| S3:n keskeytys aktiivisella luvalla ja S4:n luvanvaihto | Sovellusluettelo vaihtui. Kolmessa apuohjelmassa muuttuivat samat kuusi yhteistä lähdetiedostoa ja mukaan tuli yksi uusi reittiä käsittelevä lähdetiedosto. Lisäksi kutsujan käännöksestä poistui aktiivisen omistajan menetyksen koe. |
+
+Lähdetiedostojen määrä ei sisällä koonnissa luotuja tiedostoja tai
+kaikkia muita koontieroja. Tiedostojen vastaavuus ei yksin osoita ajon
+tulosta. Neljän yrityksen yhteensä 12 apuohjelmakoontia tarkistettiin
+paikallisista tiedostoista. [Komponenttitestit](../../tests/e2e/isolation/weather-offline-package.test.mjs)
+voi toistaa komennolla `node --test tests/e2e/isolation/weather-offline-package.test.mjs`.
+
+## Siivouksen jälkitarkistus
+
+Tarkistus kattoi saman sovelluspaketin 11 sovellusyritystä ja kaksi
+sääkoetta. Aiemman S3-paketin kahta vierasta ei laskettu näihin.
+
+| Tarkistus | Vahvistettu | Tulkinta |
+| --- | --- | --- |
+| Vieras ja ohjaus sulkeutuivat | 13/13 | Isäntä varmisti vieraan poistumisen. Sovelluskokeiden omat paikalliset kuuntelijat sulkeutuivat. |
+| Vieraan sisäinen siivous | 8/13 | Neljä sovellusajoa, kaksi palautumista selvittänyttä diagnoosia ja kaksi sääkoetta. Luku ei ole sovelluksen onnistumisprosentti. |
+| Profiilin jälkitarkistus esti tilin poiston | 5/13 | Kaikki viisi yritystä jäivät hylätyiksi. |
+
+Kaikissa 11 sovellusyrityksessä oli sama profiilin poiston tarkistus.
+Viidessä hylätyssä yrityksessä poistokutsu onnistui, rekisteriavain oli
+poistunut ja profiili oli irrotettu rekisteristä. Profiilikansio näkyi
+vielä tarkistuksen lopussa. Ajuri pysähtyi ennen tilin poistokutsua.
+Kansion säilymisen syy jäi avoimeksi. Älä poista kansiota jälkikäteen
+pelkän polun perusteella. Kertavieraan poisto rajasi seurauksen vieraaseen.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
@@ -392,3 +431,6 @@ kertakäyttö ja keskeytys samaan pakettiin ennen päätöstä. Isännällä
 on vielä osoitettava hyväksynnän alkuperä, kertaluonteinen toimitus ja
 omistajuuden tarkistus alkuperäisten kahvojen menetyksen jälkeen.
 Vieraan hävittäminen ei ratkaise näitä ehtoja. S5 pysyy suljettuna.
+Seuraavan koonnin valinta edeltää kalliita uusintoja. Rajaa uusinnat
+muuttuneisiin osiin ja niiden vaikutuksiin. Pidä tunnistettu vertailukoonti
+ja epäonnistumisten aineisto tallessa.

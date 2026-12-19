@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
-import { offlineActiveOwnerPackage, offlineOwnerPackages, offlineWeatherPackage } from './weather-offline-package.mjs';
+import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
+import { offlineActiveOwnerPackage, offlineOwnerPackages, offlineRequestPackages,
+  offlineWeatherPackage } from './weather-offline-package.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const ref = value => ({ sha256: hash(value) });
@@ -10,6 +11,94 @@ const reject = ({ data, trusted }) => assert.throws(() => offlineWeatherPackage(
   /^Error: Invalid offline weather package\.$/);
 const owner = 'origin-guest.exe', host = 'weather-field-host.exe', peer = 'account-field.exe';
 const worker = 'desktop-fmi-worker.exe', broker = 'weather-role-broker.exe', desktop = 'desktop-launcher.exe';
+
+function requestFixture(request, edit = () => {}, options = {}) {
+  return fixture(({ plan }) => { if (plan) edit(plan); }, { request, ...options });
+}
+
+test('ordered and before-signal packages compare only as two distinct offline request attempts', () => {
+  const ordered = requestFixture('ordered'), cancel = requestFixture('cancel');
+  const comparison = offlineRequestPackages(ordered, cancel, fixtureTools);
+  assert.deepEqual(comparison, { scope: 'offline-comparison', ordered: ordered.trusted.plan,
+    cancellation: cancel.trusted.plan, reader: ordered.trusted.reader, payload: ordered.trusted.payload });
+  assert.ok(Object.isFrozen(comparison));
+  for (const [a, b] of [[cancel, ordered], [ordered, ordered], [cancel, cancel], [fixture(), cancel], [ordered, fixture()]]) {
+    assert.throws(() => offlineRequestPackages(a, b, fixtureTools), /Invalid offline/);
+  }
+  for (const input of [ordered, cancel]) {
+    reject(input);
+    assert.throws(() => offlineActiveOwnerPackage(input.data, input.trusted), /Invalid offline/);
+  }
+  assert.throws(() => offlineOwnerPackages(ordered, cancel), /Invalid offline/);
+  assert.throws(() => offlineRequestPackages(ordered, cancel), /Invalid offline/);
+  assert.throws(() => offlineRequestPackages(ordered, cancel,
+    { ...fixtureTools, compilerSha256: hash('other compiler') }), /Invalid offline/);
+});
+
+test('request comparison rejects changed controls and reused identities even under new plan pins', () => {
+  const ordered = requestFixture('ordered'), cancel = requestFixture('cancel');
+  const first = JSON.parse(ordered.data.plan);
+  for (const edit of [
+    p => { p.heldForecast.witnessLoss = true; }, p => { p.heldForecast.stage = 'last-owner-after-permit-release'; },
+    p => { p.heldForecast.dnsDefine = p.heldForecast.define; }, p => { p.heldForecast.dnsAnswer = 'live'; },
+    p => { p.heldForecast.permit = 'any'; }, p => { p.heldForecast.traffic = true; },
+    p => { p.heldForecast.observationHeader = hash('witness'); }, p => { p.cancelReply = {}; },
+  ]) assert.throws(() => offlineRequestPackages(requestFixture('ordered', edit), cancel, fixtureTools), /Invalid offline/);
+  for (const edit of [
+    p => { p.scope = 'other'; }, p => { p.network = true; }, p => { p.control = 'other'; },
+    p => { p.cancelReply.stage = 'after-signal'; }, p => { p.cancelReply.define = first.heldForecast.define; },
+    p => { p.cancelReply.rolesHeld = false; }, p => { p.cancelReply.dnsPermit = true; },
+    p => { p.cancelReply.forecastPermit = true; }, p => { p.heldForecast = first.heldForecast; },
+    p => { p.cancelReply.completionInput = hash('other'); }, p => { p.arguments[4] = hash('other'); },
+    p => { p.attempt = first.attempt; }, p => { p.sandboxId = first.sandboxId; },
+    p => { p.attempt = first.sandboxId; }, p => { p.sandboxId = p.attempt; }, p => { p.attempt = 'invalid'; },
+  ]) assert.throws(() => offlineRequestPackages(ordered, requestFixture('cancel', edit), fixtureTools), /Invalid offline/);
+});
+
+test('request comparison rejects independently rebuilt substitutes and cross-wired trial artifacts', () => {
+  const ordered = requestFixture('ordered');
+  for (const options of [{ readerText: 'other' }, { model: 'other' }, { brokerText: 'other' }, { copyText: 'other' }]) {
+    const changed = requestFixture('cancel', undefined, options);
+    assert.throws(() => offlineRequestPackages(ordered, changed, fixtureTools), /Invalid offline/);
+  }
+  for (const key of ['plan', 'proof', 'files', 'builds']) {
+    const cancel = requestFixture('cancel');
+    cancel.data[key] = ordered.data[key];
+    assert.throws(() => offlineRequestPackages(ordered, cancel, fixtureTools), /Invalid offline/);
+  }
+});
+
+test('equal claims cannot replace the recomputed catalog or independently pinned manifest bytes', () => {
+  for (const change of [
+    input => { input.trusted.payload = hash('same unrelated catalog'); },
+    input => { input.trusted.reader = hash('same unrelated reader'); },
+    input => { input.data.payload.sdk.bytes[0] = 0; },
+    input => {
+      const bytes = Buffer.concat([input.data.payload.pins.bytes, Buffer.from('\n')]);
+      input.data.payload.pins = { bytes, ...ref(bytes) };
+    },
+  ]) {
+    const ordered = requestFixture('ordered'), cancel = requestFixture('cancel');
+    change(ordered);
+    change(cancel);
+    assert.throws(() => offlineRequestPackages(ordered, cancel, fixtureTools), /Invalid offline/);
+  }
+});
+
+test('relabeling and repinning request packages cannot turn them into owner-loss evidence', () => {
+  const control = requestFixture('ordered', plan => Object.assign(plan.heldForecast,
+    { witnessLoss: true, stage: 'last-owner-after-permit-release' }));
+  const observation = hash('synthetic observation');
+  const interruption = fixture(({ plan, rows }) => {
+    if (rows) rows[owner].sourceFiles.push({ sha256: observation });
+    if (plan) Object.assign(plan.heldForecast,
+      { stage: 'last-owner-before-forecast-ack', observationHeader: observation });
+  }, { request: 'ordered', attempt: 'other' });
+  interruption.trusted.observation = observation;
+  reject(control);
+  assert.throws(() => offlineActiveOwnerPackage(interruption.data, interruption.trusted), /Invalid offline/);
+  assert.throws(() => offlineOwnerPackages(control, interruption), /Invalid offline/);
+});
 
 test('binds the three offline helpers and application to a reproducible comparison only', () => {
   const { data, trusted } = fixture();
