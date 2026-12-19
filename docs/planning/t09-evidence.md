@@ -5,7 +5,7 @@ uusi yhteinen koepaketti. Aiemman koonnin tulokset on erotettu sen näytöstä.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
 Tarkista erikseen [uuden paketin sääkokeet](#koonnin-199-sääpyynnöt),
-[osakohtaiset estot](#osakohtaiset-estot), [kertakuitti](#kertakuitin-vertailu)
+[osakohtaiset estot](#osakohtaiset-estot), [kertakuitti ja Electron](#synteettinen-kertakuitti-ja-electron)
 ja [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
@@ -670,6 +670,43 @@ läpäisivät samalla C++17-käännöksellä. Identiteetit, reitti ja kaksi
 lopullista ohjelmaa olivat testivakioita. Koe ei kuluttanut Windowsin
 kuittia eikä käynnistänyt sovellusta.
 
+### Synteettinen kertakuitti ja Electron
+
+Sarja 203 yhdisti synteettisen kertakuitin ja koonnin 199 paketoidun
+Electronin käynnistyksen samassa verkottomassa Windows-vieraassa.
+Vertailun 200 sovellusluettelo, malli, säätyöntekijä ja välittäjä
+täsmäsivät. Kolme yrityskohtaista ohjelmaa koottiin uudelleen.
+
+1. Vieraan ohjain hylkäsi väärän reitin ennen tiedoston luontia. Oikea
+   koekuitti sitoi yrityksen, kaksi hakemistoa, reitin ja ohjelmien
+   tarkisteet. Käynnistäjä vaati oman haasteensa vastauksen, putken
+   päättymisen ja saman tiedoston määräajassa.
+2. Käynnistäjä merkitsi kuitin käytetyksi ennen koetilin luontia.
+   Se säilytti yksinoikeuden samaan tiedostoon käytön loppuun.
+   Sovelluksen koealoittaja pyysi ennustetta näkyvästä ikkunasta.
+   Sääroolit odottivat ja vastaus oli synteettinen.
+3. Vieras vahvisti järjestetyn sulun ja luki käytetyn kuitin uudelleen
+   ennen poistoa. Pyyntömerkki, kuitti, koetili ja profiili poistuivat.
+   Ulommat valvojat vahvistivat prosessien ja ohjauksen sulun, vieraan
+   poistumisen sekä koelukon vapautumisen. Riippumaton katselmus täsmäytti
+   yhdeksän tulostiedoston tarkisteet. Vieraan sisäistä Electron-kuittia
+   ei kerätty erikseen.
+
+Sarjan 202 ensimmäinen yritys pysähtyi kuitin luonnissa ennen sovellusta.
+Virheen tarkka syy jäi avoimeksi. Ohjaus ja vieras sulkeutuivat ja lukko
+vapautui. Ulomman valvojan vaatimus puhtaasta virtojen lopusta ei täyttynyt.
+Muistivertailu osoitti kahden käyttöoikeusmallin järjestyseron. Sarjassa
+203 odotus muodostettiin samalla tavalla kuin hakemistot ja havaittu
+käyttöoikeusluettelo verrattiin täsmälleen. Molemmat oikeat mallit
+hyväksyttiin ja kymmenen muutosta hylättiin muistissa.
+
+Muistitestissä käytetyn kuitin uusinta estyi. Aiempi Windows-koe 188b
+hylkäsi uusinnan samoilla tiedosto- ja kulutustarkistuksilla eri
+käynnistyspolussa. Se pysähtyi ennen sovellusta. Sarjassa 203 ei yritetty
+toista käynnistystä. Koeohjain loi kuitin vasta koontien jälkeen.
+Siksi alkuperäisen päätöksen siirto koontien yli ja isännän palautuminen
+ovat edelleen avoinna. Ulkoyhteyttä ei käytetty.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
@@ -682,10 +719,24 @@ Uuden koonnin luettelo kattaa 995 tiedostoa ja 294 hakemistoa. Tunniste
 poikkeaa aiemmasta. Vanhan ja uuden paketin ristiin yhdistetyt koontitiedot
 ja tiedostoluettelot hylättiin molempiin suuntiin.
 
-Kertakuitin kulutus ja hyväksytyn sovelluksen käynnistys ovat edelleen
-eri poluilla. [Omistajan koe](../experiments/weather-offline-recovery.md#omistajan-pysäytys-ennen-käynnistyslupaa)
+[Omistajan koe](../experiments/weather-offline-recovery.md#omistajan-pysäytys-ennen-käynnistyslupaa)
 pysähtyy kuitin kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
 Koesarjassa 200 kumpikaan ajo ei kuluttanut toimituksen kertakuittia.
 Sarja 201 osoitti omistajan menetyksen vaikutukset samalla luettelolla.
-Säilytä vertailukoonti ja epäonnistumisten aineisto. Seuraava avoin
-kohta on kertakuitin ja käynnistyvän sovelluksen välinen yhteys.
+[Sarja 203](#synteettinen-kertakuitti-ja-electron) yhdisti synteettisen
+kertakuitin ja sovelluksen. Säilytä epäonnistumisten aineisto. Arvioi
+erikseen alkuperäisen hyväksynnän lähde, sen säilyminen koontien yli
+sekä oikeus palauttaa tila alkuperäisten kahvojen menetyksen jälkeen.
+
+### Palautuminen ilman alkuperäisiä kahvoja
+
+| Kohde | Mitä vieraskokeista tiedetään | Mitä uusi prosessi ei voi päätellä |
+| --- | --- | --- |
+| Prosessit | Sarjassa 201 alkuperäinen valvoja havaitsi ryhmän tyhjenevän. Sarjassa 203 myös ohjaus päättyi. | Uudelleen käytettävä prosessitunniste ei yksilöi vanhaa prosessia. |
+| Verkkoluvat ja estot | Sarjassa 201 luvan poistuminen ja estojen säilyminen varmistettiin erikseen. | Eston samankaltainen nimi tai sisältö ei todista sen omistajaa eikä oikeuta poistoon. |
+| Tili ja profiili | Sarjassa 201 tili oli pois käytöstä ja profiili lataamaton. Sarjassa 203 alkuperäinen valvonta tarkisti tilin tunnisteen ja profiilin poistumisen. | Käyttäjänimi tai profiilin polku ei todista, että poistettava kohde on sama. |
+| Pyyntö ja tiedostot | Sarjassa 201 päiväkirja ja pyyntömerkki säilyivät. Sarjassa 203 kuitin tunnistetta ja sisältöä verrattiin saman ajon aikana. | Tiedoston nimi, käytetty merkki tai myöhemmin tyhjä kansio ei yksin osoita omistajuutta eikä uutta hyväksyntää. |
+
+Jos alkuperäinen vertailutieto on menetetty, säilytä epäselvät kohteet
+ja estä uusi toimitus. Kertavieraan poistaminen on havaittu siivouskeino
+vain vieraskokeessa. S5 edellyttää erikseen todennettua palautumista.

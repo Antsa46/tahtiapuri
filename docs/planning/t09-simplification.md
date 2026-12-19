@@ -83,11 +83,10 @@ sovellustiedostoihin. Säilytä tämä luettelo toimituksen vertailukohtana.
    tarkistettiin luvan päätyttyä ja ennen sen kuittausta. Käytä
    tätä näyttöä vieraan osalta. Selvitä erikseen, miten malliprosessin
    oma verkkoesto voidaan osoittaa. Koetilin havainto ei kata sitä.
-3. [Kertakuitti ja toimitus](t09-evidence.md#toimitus-ja-isännän-palautuminen)
-   edellyttävät saman sovelluksen käynnistyksen todentamista.
-   Pelkkä testi-ikkuna tai pysäytys ennen käynnistystä ei riitä.
-   Arvioi isännän palautumisedellytykset erikseen. Vieraan hävittämisestä
-   ei voi päätellä isännän jälkien poistumista.
+3. [Synteettinen kertakuitti ja Electron](t09-evidence.md#synteettinen-kertakuitti-ja-electron)
+   yhdistyivät koonnilla 199. Arvioi vielä [alkuperäisen hyväksynnän
+   toimitus ja isännän palautuminen](t09-evidence.md#toimitus-ja-isännän-palautuminen).
+   Vieraan hävittämisestä ei voi päätellä isännän jälkien poistumista.
 
 [Suojatut aloitusviestit](t09-evidence.md#suojatut-aloitusviestit) ja
 [puuttuva reitti](t09-evidence.md#puuttuva-windows-reitti) säilyvät
