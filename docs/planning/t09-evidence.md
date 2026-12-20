@@ -5,8 +5,9 @@ uusi yhteinen koepaketti. Aiemman koonnin tulokset on erotettu sen näytöstä.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
 Tarkista erikseen [uuden paketin sääkokeet](#koonnin-199-sääpyynnöt),
-[osakohtaiset estot](#osakohtaiset-estot), [kertakuitti ja Electron](#synteettinen-kertakuitti-ja-electron)
-ja [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus).
+[osakohtaiset estot](#osakohtaiset-estot), [kertakuitti ja Electron](#synteettinen-kertakuitti-ja-electron),
+[siivouksen jälkitarkistus](#siivouksen-jälkitarkistus) ja
+[mallin verkkokokeen rajat](#mallin-verkkokokeen-rajat).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -707,6 +708,57 @@ toista käynnistystä. Koeohjain loi kuitin vasta koontien jälkeen.
 Siksi alkuperäisen päätöksen siirto koontien yli ja isännän palautuminen
 ovat edelleen avoinna. Ulkoyhteyttä ei käytetty.
 
+### Mallikokeen hylkäys ja vieraskopion siivous
+
+Sarja 204 pysähtyi ensimmäiseen CPU-pyyntöön. Käyttöliittymä ilmoitti,
+ettei mallimoottori käynnistynyt. Käynnistimen normaali lopputulos koski
+prosessien sulkua. Se ei yksilöinyt virheen vaihetta eikä osoittanut
+mallityöntekijän omaa yhteysestoa. Koetilin neljä paikallista estoa
+olivat erillinen havainto. CUDA-vaiheeseen ei edetty.
+
+Ajuri edellytti hyväksyttyä sovellustulosta ennen koekopion siivousta.
+Kopio näkyi yhä vieraan sisällä, kun profiilin poistamista tarkistettiin.
+Tilin poistosta ei saatu vahvistusta. Kuuntelijat, prosessiryhmät ja
+ohjausyhteys sulkeutuivat. Ulompi valvoja vahvisti vieraan poistumisen.
+
+Sarja 205 käytti uudelleen koontia 199. Eristetty CPU perui pyynnön ja
+vastasi seuraavaan kysymykseen. Testiajuri hylkäsi tuloksen tarkoituksella
+ennen CUDA-vaihetta. Se tarkisti alkuperäisen prosessikahvan, lopputilan,
+kuittaukset ja tulosteet ennen kuin tavallinen koetili sai siivota oman
+kopionsa. Aiemmat omistajuus-, polku- ja sisältötarkistukset säilyivät.
+Valvoja havaitsi kopion poissaolon ennen profiilin poistoa ja sen jälkeen.
+Myös profiili ja koetili poistuivat. Molemmat paikalliskuuntelijat,
+niiden omistaja, ohjausyhteys ja vieras sulkeutuivat. Koelukko vapautui.
+
+Riippumaton katselmus vahvisti siivousverrokin. Sovellusajo säilyi
+hylättynä. Näyttö koskee hallitusti sulkeutunutta yritystä. Jos prosessin
+tai tiedostojen omistajuus jää epäselväksi, kopion poisto pysähtyy.
+Vanhaan tulokseen ei lisätä puuttuvia prosessihavaintoja jälkikäteen.
+
+### Mallin verkkokokeen rajat
+
+Sarjoissa 204 ja 206 käytettiin erillisiä mittauskoonteja. Kummassakin
+muuttui seitsemän sovellusluettelon tiedostoa koontiin 199 nähden.
+Sarjan 206 eristetty CPU perui pyynnön ja vastasi seuraavaan. Tämän
+mittausversion lataus edellytti, että Winsockin alustus palautti koodin
+10107. Havainto on välillinen. Yhteysyrityksiä oli nolla. Myös aiempi
+[LPAC-käynnistyskoe](../experiments/lpac-startup-probe.md) tuotti saman
+alustusvirheen. Yhteistä juurisyytä ei ole osoitettu.
+
+Ajuri tarkisti [ensimmäisen ajon sulun](../../tests/e2e/isolation/model-pilot-reopen.mjs)
+ennen uudelleenavausta. CUDA-valinnalla ensimmäinen mallipyyntö päättyi
+käynnistysvirheeseen. Käyttöliittymästä ei selviä, missä vaiheessa
+työntekijä pysähtyi. Kummankaan mallityöntekijän omaa IPv4- tai IPv6-estoa
+ei vahvistettu. [Verkkokokeen tulkinta](../experiments/windows-isolation-probe.md)
+säilyy ennallaan. Sarja 206 hylättiin. Koonti 199 säilyy vertailukohtana.
+
+Aidossa virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
+ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
+onnistuivat molemmille käynnistyksille. Prosessiryhmät tyhjenivät. Kopio,
+profiili ja koetili poistuivat. Kuuntelijat, niiden omistaja, ohjausyhteys
+ja vieras sulkeutuivat. Koelukko vapautui. Riippumaton katselmus vahvisti
+siivouksen ja sovellustuloksen erottelun.
+
 ## Toimitus ja isännän palautuminen
 
 Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
@@ -719,8 +771,8 @@ Uuden koonnin luettelo kattaa 995 tiedostoa ja 294 hakemistoa. Tunniste
 poikkeaa aiemmasta. Vanhan ja uuden paketin ristiin yhdistetyt koontitiedot
 ja tiedostoluettelot hylättiin molempiin suuntiin.
 
-[Omistajan koe](../experiments/weather-offline-recovery.md#omistajan-pysäytys-ennen-käynnistyslupaa)
-pysähtyy kuitin kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
+[Omistajan koe 188b](#synteettinen-kertakuitti-ja-electron) pysähtyi kuitin
+kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
 Koesarjassa 200 kumpikaan ajo ei kuluttanut toimituksen kertakuittia.
 Sarja 201 osoitti omistajan menetyksen vaikutukset samalla luettelolla.
 [Sarja 203](#synteettinen-kertakuitti-ja-electron) yhdisti synteettisen

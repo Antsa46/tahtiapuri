@@ -81,8 +81,11 @@ sovellustiedostoihin. Säilytä tämä luettelo toimituksen vertailukohtana.
    alkuperäistä hylkäystä. Älä poista työtilaa päiväkirjan perusteella.
 2. [Viimeisen omistajan menetys](t09-evidence.md#viimeisen-omistajan-menetys-koonnilla-199)
    tarkistettiin luvan päätyttyä ja ennen sen kuittausta. Käytä
-   tätä näyttöä vieraan osalta. Selvitä erikseen, miten malliprosessin
-   oma verkkoesto voidaan osoittaa. Koetilin havainto ei kata sitä.
+   tätä näyttöä vieraan osalta. [Mallin mittauskokeessa](t09-evidence.md#mallin-verkkokokeen-rajat)
+   CPU ei edennyt yhteysyritykseen ja CUDA-virheen vaihe jäi avoimeksi.
+   Älä toista samaa ajoa tai lisää mallin oikeuksia tuloksen saamiseksi.
+   Selvitä ensin, minkä erillisen havainnon työntekijästä voi saada.
+   Koetilin esto tai onnistunut siivous ei osoita mallin verkkokieltoa.
 3. [Synteettinen kertakuitti ja Electron](t09-evidence.md#synteettinen-kertakuitti-ja-electron)
    yhdistyivät koonnilla 199. Arvioi vielä [alkuperäisen hyväksynnän
    toimitus ja isännän palautuminen](t09-evidence.md#toimitus-ja-isännän-palautuminen).

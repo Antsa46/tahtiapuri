@@ -1,0 +1,220 @@
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'assert-model-pilot-closed.ps1')
+
+# No process, profile or file operations. Values mirror the driver and
+# nested launcher, whose exit codes differ in the owner-loss control.
+function New-Trial([string]$Mode, [switch]$Single, [switch]$Failed) {
+    $trial = @{
+        Cases=@(); Started=@(); Mode=$Mode
+        Manifest='a'*64; Launcher='b'*64; Catalog='c'*64; Source='d'*64
+    }
+    foreach ($label in 'first','reopen') {
+        $lost = $Mode -ceq 'owner-reopen' -and $label -ceq 'first'
+        $exit = [int]($Failed -and $label -ceq 'reopen')
+        $code = [int]($lost -or $exit)
+        $failure = if ($lost) { 5 } elseif ($exit) { 9 } else { 0 }
+        $scope = if ($lost) { 'owner-eof' } elseif ($Mode -ceq 'owner-reopen') { 'after-owner-eof' } else { $label }
+        $choice = if ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
+        $runner = @{
+            schema=1; scope='packaged-saved-'+$scope; savedChoice=$choice
+            buildManifestSha256=$trial.Manifest; launcherSha256=$trial.Launcher
+            packagePinsSha256=$trial.Catalog; sourceManifestSha256=$trial.Source
+            passed=(!$exit); jobCleanup='empty-observed'; forced=$false; cleanupUnknown=$false
+            stdoutEof=$true; stderrEof=$true; nativeFailure=@{stage=$null;code=0}
+            exit=@{signal=$null;code=$code}; close=@{signal=$null;code=$code}
+            nativeReceipt=@{
+                type='desktop-launcher-receipt'; protocol=1; imageSha256=$trial.Launcher; creation=3
+                nativeStageHex=''; nativeCode=0; activeProcesses=0
+                terminationRequested=$false; terminationSucceeded=$false
+                complete=$true; nodeSignaled=$true; ownerReaderStopped=$true; writerStopped=$true
+                watchdogStopped=$true; stdoutEof=$true; stderrEof=$true
+                normal=(!$code); failure=$failure; nodeExitCode=$code
+            }
+        }
+        $id = 101 + $trial.Started.Length
+        $trial.Started += [ordered]@{label=$label;pid=$id;closed=$true;exit=$exit}
+        $trial.Cases += [ordered]@{label=$label;runnerPid=$id;exit=$exit;runner=($runner | ConvertTo-Json -Depth 6 | ConvertFrom-Json)}
+        if ($Single) { break }
+    }
+    return $trial
+}
+
+$accepted = 0
+foreach ($mode in 'ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen') {
+    foreach ($single in $true,$false) {
+        $trial = New-Trial $mode -Single:$single
+        Assert-ModelPilotClosed @trial
+        $accepted++
+    }
+}
+$trial = New-Trial 'same-isolated-retry' -Failed
+Assert-ModelPilotClosed @trial
+if ($trial.Cases[1].runner.passed -or $trial.Cases[1].exit -ne 1) { throw 'Changed failed result' }
+$accepted++
+
+$refused = 0
+foreach ($mutate in @(
+    { $trial.Cases = @() }, { $trial.Started = @() }, { $trial.Mode = 'other' },
+    { $trial.Cases = @($trial.Cases[0]) }, { $trial.Started[1].closed = 'true' },
+    { $trial.Started[0].closed = $false }, { $trial.Started[1].pid = 0 },
+    { $trial.Cases[1].runnerPid = 101 }, { $trial.Cases[1].label = 'first' },
+    { $trial.Cases[0].runner.forced = $true }, { $trial.Cases[0].exit = 1 },
+    { $trial.Source = 'x'*64 }, { $run.sourceManifestSha256 = 'f'*64 },
+    { $run.launcherSha256 = 'd'*64 }, { $run.buildManifestSha256 = 'b'*64 },
+    { $run.packagePinsSha256 = 'd'*64 }, { $run.scope = 'packaged-saved-first' },
+    { $run.savedChoice = 'ordinary-cpu' }, { $run.passed = $true },
+    { $run.jobCleanup = 'unknown' }, { $run.cleanupUnknown = $true },
+    { $run.stdoutEof = $false }, { $run.close.signal = 'signal' },
+    { $run.exit.code = 0 }, { $run.nativeFailure.stage = 'failed' },
+    { $run.nativeFailure.code = '0' }, { $native.complete = $false },
+    { $native.imageSha256 = 'c'*64 }, { $native.creation = 1 },
+    { $native.nodeSignaled = $false }, { $native.nodeExitCode = 0 },
+    { $native.activeProcesses = 1 }, { $native.activeProcesses = $false },
+    { $native.activeProcesses = '0' }, { $native.terminationRequested = $true },
+    { $native.terminationSucceeded = $true }, { $native.stderrEof = $false },
+    { $native.writerStopped = $false }, { $native.ownerReaderStopped = $false },
+    { $native.watchdogStopped = $null }, { $native.normal = $true },
+    { $native.failure = 5 }, { $native.nativeStageHex = '00' },
+    { $run.close.PSObject.Properties.Remove('signal') }
+)) {
+    $trial = New-Trial 'same-isolated-retry' -Failed
+    $run = $trial.Cases[1].runner
+    $native = $run.nativeReceipt
+    & $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*' -and
+            $_.FullyQualifiedErrorId -notlike 'PropertyNotFoundStrict*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent closure: ' + $mutate)
+}
+
+# Independent expected metadata and synthetic JSON receipts. The UI failure
+# belongs to the case, even when both the application and its driver exited 0.
+function New-OfflineTrial([switch]$Single) {
+    $trial = New-Trial 'same-isolated-retry' -Single:$Single
+    $trial.Remove('Source')
+    $trial.SourceApproval = '1'*64
+    $trial.AppPayload = '2'*64
+    $trial.Attempt = '11111111-2222-4333-8444-555555555555'
+    $trial.GuestLeaf = 'desktop-app-'+('3'*32)
+    $trial.Entry = '4'*64
+    $trial.Sdk = '5'*64
+    $trial.WeatherPin = @{bytes=100;sha256='6'*64}
+    $trial.ModelPin = @{path='model/test.gguf';bytes=3000000000L;sha256='7'*64}
+    for ($i=0; $i -lt $trial.Cases.Length; $i++) {
+        $trial.Started[$i].forced = $false
+        $case = $trial.Cases[$i]
+        $case.remaining = $null
+        $case.uiError = $null
+        $runner = $case.runner
+        $runner.PSObject.Properties.Remove('sourceManifestSha256')
+        $runner.exit | Add-Member -NotePropertyName ms -NotePropertyValue 60
+        $runner.close | Add-Member -NotePropertyName ms -NotePropertyValue 61
+        $runner.nativeReceipt | Add-Member -NotePropertyMembers @{
+            imageLinks=1; stderrHex=''; jobCommitLimit=2147483648L
+            totalProcesses=12; peakCommitBytes=123456
+        }
+        $runner | Add-Member -NotePropertyMembers @{
+            offlineGuest=@{
+                attempt=$trial.Attempt; leaf=$trial.GuestLeaf; scenario=$trial.Mode
+                launcher=$trial.Launcher; packagePins=$trial.Catalog; manifest=$trial.Manifest
+                entry=$trial.Entry; weather=$trial.WeatherPin.sha256; sdk=$trial.Sdk
+            }
+            sourceApprovalSha256=$trial.SourceApproval; appPayloadSha256=$trial.AppPayload
+            weatherPin=$trial.WeatherPin; modelPin=$trial.ModelPin
+            savedInference=$true; savedInferenceRetry=$true; operatorConfirmed=$true
+            firstFailure=$null; killReturned=$null; firstStderrMs=$null; stderrHex=''
+            spawnedMs=1; firstStdoutMs=2; readyMs=3; nativeReceiptMs=50
+            frames=@(
+                @{sequence=1;operation=1;sentMs=4;callbackMs=5;succeeded=$true}
+                @{sequence=2;operation=2;sentMs=30;callbackMs=31;succeeded=$true}
+            )
+            data=@{backendPhase='CLEAN';backendSessionsEmpty=$true;mcpRootAbsent=$true
+                   browserProfileRemoved=$true;modelWorkEmpty=$true}
+            application=@{
+                type='packaged-electron-owner';protocol=1;spawned=$true;admitted=$true;ready=$true
+                disconnected=$true;stdoutEof=$true;stderrEof=$true;forced=$false;stage=$null
+                exit=@{signal=$null;code=0};close=@{signal=$null;code=0};stdoutBytes=2;stderrBytes=0
+            }
+        }
+        $case.runner = $runner | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    }
+    return $trial
+}
+
+$trial = New-OfflineTrial
+Assert-ModelPilotClosed @trial
+$accepted++
+$trial = New-OfflineTrial -Single
+$trial.Cases[0].uiError = 'synthetic-ui-error'
+$report = @{passed=$false;cases=$trial.Cases}
+$before = $report | ConvertTo-Json -Depth 10 -Compress
+if (@(Assert-ModelPilotClosed @trial).Count -ne 0 -or
+    ($report | ConvertTo-Json -Depth 10 -Compress) -cne $before) { throw 'Changed failed UI result' }
+$accepted++
+
+foreach ($mutate in @(
+    { $trial.Remove('SourceApproval') }, { $trial.Remove('AppPayload') },
+    { $trial.Remove('Attempt') }, { $trial.Remove('GuestLeaf') },
+    { $trial.Remove('WeatherPin') }, { $trial.Remove('ModelPin') },
+    { $trial.Source = 'a'*64 }, { $trial.Mode = 'ordinary-cuda' },
+    { $trial.GuestLeaf = $guest.leaf = 'desktop-app-invalid' },
+    { $trial.Attempt = $guest.attempt = '11111111-2222-3333-8444-555555555555' },
+    { $run | Add-Member -NotePropertyName sourceManifestSha256 -NotePropertyValue ('a'*64) },
+    { $run.PSObject.Properties.Remove('appPayloadSha256') },
+    { $run.PSObject.Properties.Remove('sourceApprovalSha256') },
+    { $run.sourceApprovalSha256 = '2'*64 }, { $run.appPayloadSha256 = '1'*64 },
+    { $guest.attempt = '22222222-2222-4333-8444-555555555555' },
+    { $guest.leaf = 'desktop-app-'+('9'*32) }, { $guest.scenario = 'owner-reopen' },
+    { $guest.manifest = '1'*64 }, { $guest.launcher = '1'*64 }, { $guest.packagePins = '1'*64 },
+    { $guest.entry = '1'*64 }, { $guest.weather = '1'*64 }, { $guest.sdk = '1'*64 },
+    { $guest | Add-Member -NotePropertyName other -NotePropertyValue $true },
+    { $guest.PSObject.Properties.Remove('leaf') },
+    { $run.weatherPin.bytes = 101 }, { $run.weatherPin.sha256 = '8'*64 },
+    { $run.modelPin.bytes = '3000000000' }, { $run.modelPin.path = 'model/other.gguf' },
+    { $run.modelPin.sha256 = '8'*64 }, { $run.savedInferenceRetry = $false },
+    { $run | Add-Member -NotePropertyName savedMcpSession -NotePropertyValue $true },
+    { $run | Add-Member -NotePropertyName ownerStopRequestedMs -NotePropertyValue 50 },
+    { $trial.Cases[0].remaining = @('file') }, { $trial.Cases[0].runnerPid = 999 },
+    { $trial.Started[0].forced = $true }, { $trial.Started[0].closed = $false },
+    { $run.firstFailure = 'error' }, { $run.killReturned = $false }, { $run.forced = $true },
+    { $run.frames = @() }, { $run.frames[1].operation = 3 }, { $run.frames[0].succeeded = $false },
+    { $run.frames[1].sequence = 1 }, { $run.frames[1].callbackMs = $null }, { $run.frames[1].sentMs = 51 },
+    { $run.close.ms = 59 }, { $run.nativeReceiptMs = 62 }, { $run.close.ms = 310000 },
+    { $run.data.modelWorkEmpty = $false }, { $run.data.backendSessionsEmpty = $false },
+    { $run.application.forced = $true }, { $run.application.close.code = 1 },
+    { $run.application.exit.signal = 'signal' }, { $run.application.disconnected = $false },
+    { $run.application.stdoutEof = $false }, { $run.application.stderrEof = $false },
+    { $run.jobCleanup = 'unknown' }, { $run.close.signal = 'signal' }, { $run.stderrEof = $false },
+    { $native.terminationRequested = $true }, { $native.terminationSucceeded = $true },
+    { $native.totalProcesses = 22 }, { $native.activeProcesses = 1 }, { $native.complete = $false },
+    { $native.ownerReaderStopped = $false }, { $native.imageLinks = 2 }, { $native.failure = 9 }
+)) {
+    $trial = New-OfflineTrial -Single
+    $trial.Cases[0].uiError = 'synthetic-ui-error'
+    $run = $trial.Cases[0].runner
+    $guest = $run.offlineGuest
+    $native = $run.nativeReceipt
+    & $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*' -and
+            $_.FullyQualifiedErrorId -notlike 'PropertyNotFoundStrict*' -and
+            $_.FullyQualifiedErrorId -notlike 'AmbiguousParameterSet*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent offline closure: ' + $mutate)
+}
+$trial = New-Trial 'same-isolated-retry' -Single
+$trial.Cases[0].runner | Add-Member -NotePropertyName sourceApprovalSha256 -NotePropertyValue ('a'*64)
+try { Assert-ModelPilotClosed @trial; throw 'Mixed legacy receipt accepted' }
+catch {
+    if ($_.Exception.Message -ne 'pilot-copy-mixed') { throw }
+    $refused++
+}
+[ordered]@{accepted=$accepted;refused=$refused} | ConvertTo-Json -Compress
