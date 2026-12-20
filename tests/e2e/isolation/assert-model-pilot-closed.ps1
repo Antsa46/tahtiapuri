@@ -18,7 +18,8 @@ function Assert-ModelPilotClosed {
         [Parameter(ParameterSetName='OfflineRetry')][string]$Sdk,
         [Parameter(ParameterSetName='OfflineRetry')][object]$WeatherPin,
         [Parameter(ParameterSetName='OfflineRetry')][object]$ModelPin,
-        [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeCpuReopen
+        [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeCpuReopen,
+        [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeCudaReopen
     )
     Set-StrictMode -Version Latest
     function Assert-ExactField($Value, $Expected) {
@@ -36,18 +37,21 @@ function Assert-ModelPilotClosed {
     $offline = $PSCmdlet.ParameterSetName -ceq 'OfflineRetry'
     $startClose = $offline -and $Mode -ceq 'isolated-start-close'
     $cpuReopen = $offline -and $Mode -ceq 'isolated-cpu-reopen'
-    $cpuRetry = $cpuReopen -or ($offline -and $Mode -ceq 'isolated-cpu-retry')
-    $isolatedCpu = $startClose -or $cpuRetry
-    if ($PSBoundParameters.ContainsKey('BeforeCpuReopen') -and !$cpuReopen) { throw 'pilot-copy-scope' }
+    $cudaReopen = $offline -and $Mode -ceq 'isolated-cpu-cuda-reopen'
+    $reopen = $cpuReopen -or $cudaReopen
+    $cpuRetry = $reopen -or ($offline -and $Mode -ceq 'isolated-cpu-retry')
+    $cpuFirst = $startClose -or $cpuRetry
+    if (($PSBoundParameters.ContainsKey('BeforeCpuReopen') -and !$cpuReopen) -or
+        ($PSBoundParameters.ContainsKey('BeforeCudaReopen') -and !$cudaReopen)) { throw 'pilot-copy-scope' }
     # The intermediate check covers only first. Final closure requires both receipts.
-    $cpuCount = if ($cpuReopen -and !$BeforeCpuReopen) { 2 } else { 1 }
+    $expectedCount = if ($reopen -and !$BeforeCpuReopen -and !$BeforeCudaReopen) { 2 } else { 1 }
     $pins = @($Manifest, $Launcher, $Catalog)
     if ($offline) {
         # Check completeness here instead of prompting for missing parameters.
         foreach ($name in 'SourceApproval','AppPayload','Attempt','GuestLeaf','Entry','Sdk','WeatherPin','ModelPin') {
             if (!$PSBoundParameters.ContainsKey($name)) { throw 'pilot-copy-binding' }
         }
-        if ((!$isolatedCpu -and $Mode -cne 'same-isolated-retry') -or
+        if ((!$cpuFirst -and $Mode -cne 'same-isolated-retry') -or
             $Attempt -cnotmatch '\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z' -or
             $GuestLeaf -cnotmatch '\Adesktop-app-[a-f0-9]{32}\z' -or
             $ModelPin.path -isnot [string] -or $ModelPin.path -cnotmatch '\Amodel/[a-zA-Z0-9_-]+\.gguf\z') {
@@ -62,11 +66,12 @@ function Assert-ModelPilotClosed {
     foreach ($pin in $pins) {
         if ($pin -isnot [string] -or $pin -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-digest' }
     }
-    if ((!$isolatedCpu -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
+    if ((!$cpuFirst -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
         $null -eq $Started -or $null -eq $Cases -or $Cases.Length -notin @(1,2) -or
-        ($isolatedCpu -and $Cases.Length -ne $cpuCount) -or
+        ($cpuFirst -and $Cases.Length -ne $expectedCount) -or
         $Cases.Length -ne $Started.Length) { throw 'pilot-copy-attempts' }
-    $choice = if ($isolatedCpu) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
+    # Both receipts report the saved preference, including the first CPU run.
+    $choice = if ($cpuFirst -and !$cudaReopen) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
     for ($i = 0; $i -lt $Started.Length; $i++) {
         $start = $Started[$i]
         $case = $Cases[$i]
@@ -116,8 +121,8 @@ function Assert-ModelPilotClosed {
                 Assert-ExactField $run.modelPin.$name $ModelPin.$name
             }
             Assert-ExactField $run.operatorConfirmed $true
-            if ($isolatedCpu) {
-                # Only the selected CPU scenario. A false or null feature flag still
+            if ($cpuFirst) {
+                # Only the selected scenario. A false or null feature flag still
                 # belongs to a different receipt shape.
                 $allowed = @(
                     'schema','scope','offlineGuest','modelPin','savedChoice','operatorConfirmed','startedAt',
@@ -166,7 +171,7 @@ function Assert-ModelPilotClosed {
             Assert-ExactField $run.data.backendPhase 'CLEAN'
             $clean = @('backendSessionsEmpty','mcpRootAbsent','browserProfileRemoved')
             if ($startClose) { $clean += 'modelStageAbsent' } else { $clean += 'modelWorkEmpty' }
-            if ($isolatedCpu) {
+            if ($cpuFirst) {
                 $clean += 'observingEmpty'
                 $data = $run.data
                 $fields = if ($data -is [Collections.IDictionary]) { $data.Keys } else { $data.PSObject.Properties.Name }

@@ -149,6 +149,7 @@ export function savedInferenceKind(saved, extra, requestCuda) {
 // The guest owner verifies isolation and the standard account before invoking
 // this runner. Never select the guest path from a package or its manifest.
 const guestId = "tahtiapuri-desktop-launcher-app-attempt-forecast-v1";
+const cpuCudaScenario = "isolated-cpu-cuda-reopen";
 export function offlineGuestOptions(args, root, account) {
   if (args[0] !== "--offline-guest") return undefined;
   const [, attempt, scenario, launcher, packagePins, entry, weather, sdk, leaf, manifest, mode, ...extra] = args;
@@ -170,7 +171,7 @@ export function offlineGuestOptions(args, root, account) {
     requireValue((first || reopen) && extra.length === 1 && extra[0] === "--infer-retry", "offline-guest-case");
     return guest;
   }
-  const expected = scenario === "same-isolated-retry" ? ["--infer-retry"]
+  const expected = scenario === "same-isolated-retry" || scenario === cpuCudaScenario ? ["--infer-retry"]
     : scenario === "owner-reopen" ? ["--infer", first ? "--disconnect-owner" : "--after-disconnect"]
     : scenario === "forced-stop" && first ? ["--infer", "--stop-owner"]
     : scenario === "missing-model" && first ? ["--infer"]
@@ -279,9 +280,13 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     manifestSha256: "da331bb9629a6aa0502e87dc8d8356d58535114e75714f20a4e0d6d4887870f1" }), "ordinary-cuda-sdk-receipt");
   const sdk = ordinaryCuda ? "combined" : ordinaryCpu ? "cpu" : undefined;
   const startClose = guest?.scenario === "isolated-start-close";
-  const cpuReopen = guest?.scenario === "isolated-cpu-reopen";
+  // Both pairs start from the CPU delivery. savedChoice is the preference
+  // expected after the first window closes and throughout the second run.
+  const cpuToCuda = guest?.scenario === cpuCudaScenario;
+  const cpuReopen = guest?.scenario === "isolated-cpu-reopen" || cpuToCuda;
   const cpuRetry = guest?.scenario === "isolated-cpu-retry" || cpuReopen;
-  const savedChoice = startClose || cpuRetry ? "isolated-cpu" : saved ? savedTestChoice(sdk, combinedRuntime, requestCuda) : undefined;
+  const savedChoice = startClose || (cpuRetry && !cpuToCuda) ? "isolated-cpu"
+    : saved ? savedTestChoice(sdk, combinedRuntime, requestCuda) : undefined;
   let firstInterruption, firstCpuDigest;
   if (mode === "--saved-reopen") {
     if (cpuReopen) await directory(join(build, "app-run-first"), "first-run-directory");
@@ -339,7 +344,7 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
   requireValue(cpuModel || !Object.hasOwn(value, "model"), "unexpected-model-provision");
   return { build, launcher, data, weatherPin, cpuModel, retry, cuda, saved, ordinarySdk: Boolean(sdk), savedChoice, inferSaved, savedRetry, reopen: mode === "--saved-reopen", backendPackageDigest: descriptor.package.digest,
     startClose, cpuRetry, exerciseMcp: mode === "--mcp" || !!mcpModel || savedMcp, savedMcp, mcpModel, sourceApprovalSha256: value.sourceApprovalSha256, appPayloadSha256: value.appPayloadSha256,
-    firstInterruption, cpuReopen, firstCpuDigest, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
+    firstInterruption, cpuReopen, cpuToCuda, firstCpuDigest, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
 }
 
 function validateApp(hex, supervisorStop = false) {
@@ -623,7 +628,9 @@ export async function validateData(approved, mcpJobId) {
       const inference = approved.cpuRetry
         ? !approved.startClose && approved.inferSaved === true && approved.savedRetry === true
         : !approved.inferSaved && !approved.savedRetry;
-      requireValue(approved.savedChoice === "isolated-cpu" && (!approved.reopen || approved.cpuReopen) &&
+      const choice = approved.cpuToCuda ? "isolated-cuda" : "isolated-cpu";
+      requireValue(approved.savedChoice === choice && (!approved.cpuToCuda || approved.cpuReopen) &&
+        (!approved.reopen || approved.cpuReopen) &&
         (!approved.cpuReopen || approved.cpuRetry) && inference &&
         !approved.exerciseMcp && !approved.savedMcp && !approved.mcpModel, "unexpected-start-close-mode");
       await directory(join(approved.build, "desktop-state"), "desktop-state-directory");
@@ -729,9 +736,11 @@ export function validateNative(result, approvedImageHash, processLimit, sdkCommi
 // The guest owner checks the UI and original runner process before dispatch.
 // Reconcile the first launcher's own proof against this launch and live state.
 export function validateCpuFirstRun(first, next, state) {
+  const scenario = next.offlineGuest?.scenario;
+  const choice = scenario === cpuCudaScenario ? "isolated-cuda" : "isolated-cpu";
   requireValue(first.schema === 1 && first.scope === "packaged-saved-first" &&
-    next.scope === "packaged-saved-reopen" && next.offlineGuest?.scenario === "isolated-cpu-reopen" &&
-    first.savedChoice === "isolated-cpu" && first.savedInference === true && first.savedInferenceRetry === true &&
+    next.scope === "packaged-saved-reopen" && (scenario === "isolated-cpu-reopen" || scenario === cpuCudaScenario) &&
+    first.savedChoice === choice && next.savedChoice === choice && first.savedInference === true && first.savedInferenceRetry === true &&
     first.operatorConfirmed === true && first.passed === true, "cpu-first-scope");
   for (const key of ["offlineGuest", "buildManifestSha256", "launcherSha256", "packagePinsSha256",
     "sourceApprovalSha256", "appPayloadSha256", "modelPin", "weatherPin"]) {

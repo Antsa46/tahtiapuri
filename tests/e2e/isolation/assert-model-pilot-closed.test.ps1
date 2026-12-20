@@ -94,11 +94,13 @@ foreach ($mutate in @(
 
 # Independent expected metadata and synthetic JSON receipts. The UI failure
 # belongs to the case, even when both the application and its driver exited 0.
-function New-OfflineTrial([switch]$Single, [switch]$StartClose, [switch]$CpuRetry, [switch]$CpuReopen) {
+function New-OfflineTrial([switch]$Single, [switch]$StartClose, [switch]$CpuRetry,
+                          [switch]$CpuReopen, [switch]$CudaReopen) {
     $trial = New-Trial 'same-isolated-retry' -Single:$Single
     if ($StartClose) { $trial.Mode = 'isolated-start-close' }
     if ($CpuRetry) { $trial.Mode = 'isolated-cpu-retry' }
     if ($CpuReopen) { $trial.Mode = 'isolated-cpu-reopen' }
+    if ($CudaReopen) { $trial.Mode = 'isolated-cpu-cuda-reopen' }
     $trial.Remove('Source')
     $trial.SourceApproval = '1'*64
     $trial.AppPayload = '2'*64
@@ -152,8 +154,8 @@ function New-OfflineTrial([switch]$Single, [switch]$StartClose, [switch]$CpuRetr
             $runner.data.modelStageAbsent = $true
             $runner.data.observingEmpty = $true
             $runner.nativeReceipt.totalProcesses = 15
-        } elseif ($CpuRetry -or $CpuReopen) {
-            $runner.savedChoice = 'isolated-cpu'
+        } elseif ($CpuRetry -or $CpuReopen -or $CudaReopen) {
+            $runner.savedChoice = if ($CudaReopen) { 'isolated-cuda' } else { 'isolated-cpu' }
             $runner.data.observingEmpty = $true
             $runner.nativeReceipt.totalProcesses = 21
         }
@@ -402,5 +404,45 @@ foreach ($mutate in @(
         continue
     }
     throw ('Accepted inconsistent CPU reopen receipt: ' + $mutate)
+}
+$trial = New-OfflineTrial -CudaReopen -Single
+Assert-ModelPilotClosed @trial -BeforeCudaReopen
+$accepted++
+try { Assert-ModelPilotClosed @trial; throw 'Single CUDA preference receipt accepted as final' }
+catch {
+    if ($_.Exception.Message -cne 'pilot-copy-attempts') { throw }
+    $refused++
+}
+$trial = New-OfflineTrial -CudaReopen
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial.BeforeCudaReopen = $true },
+    { $trial = New-Trial 'isolated-cpu-cuda-reopen' },
+    { $trial = New-OfflineTrial -Single -CpuReopen; $trial.BeforeCudaReopen = $true },
+    { $trial = New-OfflineTrial -Single -CudaReopen; $trial.BeforeCpuReopen = $true },
+    { $trial = New-OfflineTrial -Single -CudaReopen; $trial.BeforeCudaReopen = $false },
+    { $trial = New-OfflineTrial -Single -CudaReopen
+      $trial.BeforeCudaReopen = $trial.BeforeCpuReopen = $true },
+    { $trial.BeforeCudaReopen = $true
+      $trial.Cases = @($trial.Cases[1]); $trial.Started = @($trial.Started[1]) },
+    { $trial.Cases[0].runner.savedChoice = 'isolated-cpu' }, { $run.savedChoice = 'isolated-cpu' },
+    { $trial.Cases[0].runner.offlineGuest.scenario = 'isolated-cpu-reopen' },
+    { $run.offlineGuest.scenario = 'same-isolated-retry' }, { $run.offlineGuest.entry = '1'*64 },
+    { $run.savedInferenceRetry = $false }, { $run.data.observingEmpty = $false },
+    { $run.data.mcpRootAbsent = $false }, { $run.data.modelWorkEmpty = $false },
+    { $run | Add-Member -NotePropertyName weatherRequestMs -NotePropertyValue 0 },
+    { $run.nativeReceipt.totalProcesses = 22 }, { $run.nativeReceipt.terminationRequested = $true }
+)) {
+    $trial = New-OfflineTrial -CudaReopen
+    $run = $trial.Cases[1].runner
+    . $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent CPU to CUDA reopen receipt: ' + $mutate)
 }
 [ordered]@{accepted=$accepted;refused=$refused} | ConvertTo-Json -Compress

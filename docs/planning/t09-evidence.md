@@ -2,8 +2,9 @@
 
 **S4 (#33) on kesken.** [Uusi yhteispaketti](#yhteispaketin-tarkistus)
 on koottu ja luettu takaisin. [Suojattu toimitus ja ikkunan omistajuus](#toimitus-ja-ikkunan-omistajuus)
-tarkistettiin erikseen. [Elinkaari ja CPU-peruutus](#elinkaari-ja-cpu-peruutus) sekä
+tarkistettiin erikseen. [Elinkaari ja CPU-peruutus](#elinkaari-ja-cpu-peruutus),
 [uudelleenavaus ja virheestä palautuminen](#cpu-uudelleenavaus-ja-virheestä-palautuminen)
+sekä [vaihto CUDA-ajoon](#vaihto-eristetystä-cpusta-cuda-ajoon)
 läpäisivät verkottomat kokeet. Pakotetun sulun siivous on avoin.
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
@@ -148,9 +149,37 @@ yrityksen jälkeen isännällä varmistettiin vieraan, ohjauksen, ajolukon ja
 koetilin poissaolo. Node-testisarjoissa läpäistiin 37 testiä. PowerShellin
 sulkutarkistus hyväksyi 15 sallittua ja hylkäsi 199 virheellistä tapausta.
 
-Pakotettu sulku, CUDA ja osakohtaiset rajat tarvitsevat vielä näyttöä.
-MCP:n oletustila ei osoita avatun yhteyden sulkeutumista. Sääluvan
-vaihto ja peruutus arvioidaan erikseen.
+## Vaihto eristetystä CPU:sta CUDA-ajoon
+
+Uusi verkoton vieras käytti samaa tarkistettua toimitusta ja oikeaa
+4B-mallia. Ensimmäisessä avauksessa asetuksista valittiin seuraavalle
+käynnistykselle eristetty CUDA. Ensimmäisen sulun tarkistus vaati
+tallennetun valinnan ja alkuperäisten prosessien päättymisen ennen uutta
+avausta. Molemmat sulkukuitit vahvistivat tallennetun CUDA-valinnan.
+
+| Avaus | Vastaavan mallin ilmoittama ajotapa | GPU-kerrokset | Konteksti |
+| --- | --- | --- | --- |
+| Ensimmäinen | CPU | 0 | 4096 |
+| Uudelleenavaus | CUDA | 2 | 4096 |
+
+Molemmilla kerroilla käyttöliittymä näytti työn olevan käynnissä.
+Peruutuksen jälkeen uusi kysymys poisti peruutusilmoituksen ja sai
+odotetun vastauksen. Taulukon ajotapa ja kerrosmäärä luettiin valmiin
+vastauksen tiedoista. Osa kokeen mallimoottorin lähteistä on vielä
+julkaisematta. Koe ei mittaa peruutuksen sisäistä laskentavaihetta, nopeusetua eikä
+prosessikohtaista näytönohjaimen muistin vapautumista.
+
+Kummassakin avauksessa käynnistin havaitsi yhteensä 20 prosessia,
+sulussa nolla. Molemmat sulut olivat normaaleja. Backendin tila oli
+`CLEAN`, mallityötila tyhjä ja MCP kiinni. Koetili, profiili, kopio,
+kuuntelijat ja sääntö poistuivat. Isännällä tarkistettiin vieraan,
+ajolukon, ohjauksen ja koetilin poissaolo. Node-testisarjoissa läpäistiin
+40 testiä. PowerShellin sulkutarkistus hyväksyi 17 sallittua ja hylkäsi
+219 virheellistä tapausta.
+
+CUDA-virheestä palautuminen, pakotettu sulku ja osakohtaiset rajat
+tarvitsevat vielä näyttöä. MCP:n oletustila ei osoita avatun yhteyden
+sulkeutumista. Sääluvan vaihto ja peruutus arvioidaan erikseen.
 
 ## Koontiero illan katsauksen jälkeen
 

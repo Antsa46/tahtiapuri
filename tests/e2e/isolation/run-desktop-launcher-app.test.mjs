@@ -228,6 +228,19 @@ test("only the dedicated CPU reopen pair accepts two pinned CPU retries", () => 
   }
 });
 
+test("the CPU to CUDA guest pair requires both retry and isolated CUDA flags in order", () => {
+  for (const mode of ["--saved-first", "--saved-reopen"]) {
+    const args = guestArgs("isolated-cpu-cuda-reopen", mode, "--infer-retry");
+    assert.equal(guestOptions(args).scenario, "isolated-cpu-cuda-reopen");
+    for (const invalid of [args.slice(0, -1), args.toSpliced(11, 1), args.with(10, "--cuda-retry"),
+      args.with(11, "--infer"), args.with(11, "--mcp-session"), args.with(-1, "--ordinary-cuda"),
+      args.with(11, "--isolated-cuda").with(-1, "--infer-retry"), [...args, "--isolated-cuda"],
+      args.with(2, "isolated-cpu-reopen"), args.with(2, "isolated-cpu-retry")])
+      assert.throws(() => guestOptions(invalid), /offline-guest-case/);
+    assert.throws(() => guestOptions(args.with(9, "bad")), /offline-guest-pins/);
+  }
+});
+
 test("CPU reopen checks the first launcher's normal close, unaltered pins and live state", () => {
   const offlineGuest = guestOptions(guestArgs("isolated-cpu-reopen", "--saved-first", "--infer-retry").slice(0, -1));
   const end = { code: 0, signal: null };
@@ -261,6 +274,16 @@ test("CPU reopen checks the first launcher's normal close, unaltered pins and li
     nativeFailure: { stage: null, code: 0 }, stderrHex: "",
     stdoutHex: line({ type: "desktop-launcher-ready", protocol: 1 }) + line(nativeReceipt) };
   validateCpuFirstRun(first, next, state);
+  const cuda = { offlineGuest: guestOptions(guestArgs("isolated-cpu-cuda-reopen", "--saved-reopen", "--infer-retry")),
+    savedChoice: "isolated-cuda" };
+  const firstCuda = { ...first, ...cuda }, nextCuda = { ...next, ...cuda };
+  validateCpuFirstRun(firstCuda, nextCuda, state);
+  for (const [before, after] of [
+    [first, nextCuda], [firstCuda, next], [{ ...firstCuda, savedChoice: "isolated-cpu" }, nextCuda],
+    [firstCuda, { ...nextCuda, savedChoice: "isolated-cpu" }],
+    [{ ...firstCuda, offlineGuest: { ...cuda.offlineGuest, scenario: "same-isolated-retry" } }, nextCuda],
+    [{ ...firstCuda, jobCleanup: "unknown" }, nextCuda],
+  ]) assert.throws(() => validateCpuFirstRun(before, after, state));
   for (const change of [{ scope: next.scope }, { passed: false }, { savedInferenceRetry: false },
     { savedChoice: "isolated-cuda" }, { savedMcpSession: false }, { forced: true }, { stdoutEof: false },
     { jobCleanup: "unknown" }, { cleanupUnknown: true }, { close: { ...first.close, code: 1 } },
@@ -369,14 +392,15 @@ async function backendFixture(t) {
   return { approved, owner, sessions, marker, encoded, writeJournal };
 }
 
-async function checkCpuShutdown(t, cpuRetry, reopen = false) {
+async function checkCpuShutdown(t, cpuRetry, reopen = false, cpuToCuda = false) {
   const { approved, writeJournal } = await backendFixture(t);
   const { data } = approved;
   await writeJournal(["CLEAN", "-", "-", "-", "-", "NONE", "-", "NONE", "-", "-"]);
   if (!cpuRetry) await rm(join(data, "native-model"), { recursive: true });
   await mkdir(join(data, "desktop-state"));
   const mode = join(data, "desktop-state/model-execution.v1");
-  await writeFile(mode, "isolated-cpu\n");
+  const savedChoice = cpuToCuda ? "isolated-cuda" : "isolated-cpu";
+  await writeFile(mode, savedChoice + "\n");
   const state = '{"revision":0,"places":[],"activePlaceId":null}';
   const empty = '{"schemaVersion":1,"state":' + state + ',"sha256":"' + backendHash(state) + '"}\n';
   const paths = ["observing", "backend-state/data/observing"].map(path => join(data, path));
@@ -384,8 +408,8 @@ async function checkCpuShutdown(t, cpuRetry, reopen = false) {
     await mkdir(path, { recursive: true });
     await writeFile(join(path, "places.json"), empty);
   }
-  const request = { ...approved, saved: true, startClose: !cpuRetry, cpuRetry, reopen, cpuReopen: reopen,
-    inferSaved: cpuRetry, savedRetry: cpuRetry, savedChoice: "isolated-cpu" };
+  const request = { ...approved, saved: true, startClose: !cpuRetry, cpuRetry, reopen, cpuToCuda,
+    cpuReopen: reopen || cpuToCuda, inferSaved: cpuRetry, savedRetry: cpuRetry, savedChoice };
   assert.deepEqual(await validateData(request), { backendPhase: "CLEAN", backendSessionsEmpty: true,
     mcpRootAbsent: true, browserProfileRemoved: true, observingEmpty: true,
     ...(cpuRetry ? { modelWorkEmpty: true } : { modelStageAbsent: true }) });
@@ -418,9 +442,10 @@ async function checkCpuShutdown(t, cpuRetry, reopen = false) {
     await assert.rejects(validateData(request), reason);
     await rm(join(data, path), { recursive: true });
   }
-  await writeFile(mode, "isolated-cuda\n");
+  const wrongChoice = cpuToCuda ? "isolated-cpu" : "isolated-cuda";
+  await writeFile(mode, wrongChoice + "\n");
   await assert.rejects(validateData(request), /saved-choice/);
-  await assert.rejects(validateData({ ...request, savedChoice: "isolated-cuda" }), /unexpected-start-close-mode/);
+  await assert.rejects(validateData({ ...request, savedChoice: wrongChoice }), /unexpected-start-close-mode/);
 }
 
 test("CPU start and close requires both untouched migration envelopes and no active session or model",
@@ -429,6 +454,10 @@ test("CPU retry requires untouched migration envelopes and an empty model work d
   t => checkCpuShutdown(t, true));
 test("CPU reopen checks both UI failure markers and requires the same clean state",
   t => checkCpuShutdown(t, true, true));
+test("CPU to CUDA requires the new preference already at first close and no places",
+  t => checkCpuShutdown(t, true, false, true));
+test("CUDA reopen requires the same isolated preference, clean state and both UI markers absent",
+  t => checkCpuShutdown(t, true, true, true));
 
 test("CLEAN requires the original owner, empty fields and no sessions even after owner EOF", async t => {
   const { approved, owner, sessions, marker, encoded, writeJournal } = await backendFixture(t);
