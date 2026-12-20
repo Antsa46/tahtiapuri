@@ -1,10 +1,11 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on kesken.** [Koonti 199](#yhteisen-koepaketin-työntekijät) on
-uusi yhteinen koepaketti. Aiemman koonnin tulokset on erotettu sen näytöstä.
+**S4 (#33) on kesken.** [Koonti 199](#yhteisen-koepaketin-työntekijät)
+säilyy vertailuna. [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa,
+mitä tarkistetaan uudelleen ennen seuraavaa yhteiskoetta.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
-Tarkista erikseen [uuden paketin sääkokeet](#koonnin-199-sääpyynnöt),
+Tarkista erikseen [koonnin 199 sääkokeet](#koonnin-199-sääpyynnöt),
 [osakohtaiset estot](#osakohtaiset-estot), [kertakuitti ja Electron](#synteettinen-kertakuitti-ja-electron),
 [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus) ja
 [mallin verkkokokeen rajat](#mallin-verkkokokeen-rajat).
@@ -12,6 +13,42 @@ Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
 Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
+
+## Koontiero illan katsauksen jälkeen
+
+Vertailu koskee #36:n ja #11:n verkottomien muutosten jälkeistä lähdettä
+`a934f08` sekä erikseen S4:n keskeneräistä työpuuta. Julkaistu lähde ei
+sisällä koko koepaketin koostajaa. Uutta yhteistä pakettia ei käynnistetty.
+
+- Kummankin säilytetyn koonnin (199 ja 206) käynnistin ja kaikki 242
+  sovellustiedostoa vastasivat oman koontinsa tarkisteita. Seitsemän
+  tiedostoa erosi koontien välillä. SDK:n ja mallipainojen sisältöä ei
+  luettu uudelleen. Koonnin 199 lähdevedoksessa työpuuta vastasi 173
+  tiedostoa 184:stä. Käynnistimen 24 syötteestä muuttuivat backendin ja
+  työpöytäsovelluksen koostajat.
+- [Backendin luettelo](../../scripts/native/collect-backend-runtime.mjs)
+  ja [sovelluksen lukija](../../apps/desktop/src/main/native-backend-resources.ts)
+  vastasivat toisiaan. Backend tarvitsee neljä uutta moduulia, kaikkiaan
+  44 tiedostoa ja manifestin. Koonnissa 199 oli manifestin kanssa 41.
+  Main tarvitsee lisäksi omat kopiot kahdesta domain-moduulista.
+  Esimerkkisään sovitin jää paketista pois.
+- Jos muu koostumus säilyy, sovellussyötteiden määrä kasvaa 166:sta 172:een
+  ja pakettitiedostojen määrä 242:sta 248:aan. Electronin jälkeen laskettavia
+  hakemistoja olisi 73. Työpuun rakentajan raja on 72. Tämä on luettelosta
+  laskettu este. Tarkista täsmällinen jäsenistö ja sen rajat ennen koontia.
+- Kaikki kuuden paikallisen testisarjan 63 testiä läpäisivät tarkistukset.
+  Nykyiset koostajat hylkäsivät molempien vanhojen koontien luettelot.
+  Erillisessä kokeessa jätettiin vuorotellen pois yksi kuudesta uudesta
+  polusta. Koostaja hylkäsi jokaisen vajaan luettelon. Se hylkäsi myös
+  Mainin ja backendin keskenään erilaiset mallivastausten tarkistimet.
+  Tulokset koskevat tiedostoluetteloita ja kuittien tulkintaa.
+
+| Aiempi näyttö | Uuden yhteisen paketin tarkistus |
+| --- | --- |
+| #36:n työpöydässä eristetty CPU vastasi ja valmistelun peruutus onnistui. | [Mallivälittäjän](../../apps/model-runtime/native/broker.cpp) suojausjärjestys muuttui. Sido CPU ja CUDA omiin toimituksiinsa. Tarkista tiedostorajat, virhe, peruutus kesken laskennan, jatkopyyntö, uudelleenavaus sekä hallittu ja pakotettu sulku jälkitiloineen. |
+| Koonti 199 osoitti backendin ja MCP:n rajattuja estoja ja erillisen MCP-istunnon sulun. | Viestisopimus ja MCP:n koontisyöte muuttuivat. Tarkista samasta toimituksesta käynnistys MCP suljettuna, osakohtaiset estot ja erillisen istunnon sekä käynnistimen sulku. |
+| Säätyöntekijän ohjelma ja sen 34 koontisyötettä vastasivat vertailua. | Tarkista uudesta Electron-ketjusta verkoton luvanvaihto ja alkuperäisen pyynnön peruutus. Säilytä aiemmat erilliset osakokeet rajauksineen. |
+| [Koonnin 206 hylkäys](#mallin-verkkokokeen-rajat) ja [pakkosulun epäonnistuminen](#omistajan-sulku-ja-pakkosulun-palautuminen) säilyvät. | Mallityöntekijän omasta yhteysestosta puuttuu näyttö. Erota koetili, työntekijä ja todellinen estotapahtuma. [Toimituksen alkuperä ja isännän palautuminen](#toimitus-ja-isännän-palautuminen) arvioidaan erikseen ennen #34:ää. |
 
 ## Lähtötilanne
 
