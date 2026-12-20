@@ -94,8 +94,9 @@ foreach ($mutate in @(
 
 # Independent expected metadata and synthetic JSON receipts. The UI failure
 # belongs to the case, even when both the application and its driver exited 0.
-function New-OfflineTrial([switch]$Single) {
+function New-OfflineTrial([switch]$Single, [switch]$StartClose) {
     $trial = New-Trial 'same-isolated-retry' -Single:$Single
+    if ($StartClose) { $trial.Mode = 'isolated-start-close' }
     $trial.Remove('Source')
     $trial.SourceApproval = '1'*64
     $trial.AppPayload = '2'*64
@@ -140,6 +141,15 @@ function New-OfflineTrial([switch]$Single) {
                 disconnected=$true;stdoutEof=$true;stderrEof=$true;forced=$false;stage=$null
                 exit=@{signal=$null;code=0};close=@{signal=$null;code=0};stdoutBytes=2;stderrBytes=0
             }
+        }
+        if ($StartClose) {
+            $runner.savedChoice = 'isolated-cpu'
+            $runner.PSObject.Properties.Remove('savedInference')
+            $runner.PSObject.Properties.Remove('savedInferenceRetry')
+            $runner.data.Remove('modelWorkEmpty')
+            $runner.data.modelStageAbsent = $true
+            $runner.data.observingEmpty = $true
+            $runner.nativeReceipt.totalProcesses = 15
         }
         $case.runner = $runner | ConvertTo-Json -Depth 8 | ConvertFrom-Json
     }
@@ -216,5 +226,57 @@ try { Assert-ModelPilotClosed @trial; throw 'Mixed legacy receipt accepted' }
 catch {
     if ($_.Exception.Message -ne 'pilot-copy-mixed') { throw }
     $refused++
+}
+$trial = New-OfflineTrial -Single -StartClose
+Assert-ModelPilotClosed @trial
+$accepted++
+
+# Both receipts are internally consistent. This mode permits only the first.
+$trial = New-OfflineTrial -StartClose
+try { Assert-ModelPilotClosed @trial; throw 'Reopen accepted' }
+catch {
+    if ($_.Exception.Message -ne 'pilot-copy-attempts') { throw }
+    $refused++
+}
+$trial = New-Trial 'isolated-start-close' -Single
+try { Assert-ModelPilotClosed @trial; throw 'Legacy start-close accepted' }
+catch {
+    if ($_.Exception.Message -ne 'pilot-copy-attempts') { throw }
+    $refused++
+}
+foreach ($mutate in @(
+    { $trial.Cases[0].label = $trial.Started[0].label = 'reopen' },
+    { $run.scope = 'packaged-saved-reopen' }, { $run.savedChoice = 'isolated-cuda' },
+    { $run.offlineGuest.scenario = 'same-isolated-retry' }, { $run.operatorConfirmed = $false },
+    { $run.sourceApprovalSha256 = '2'*64 }, { $run.modelPin.sha256 = '8'*64 },
+    { $run | Add-Member -NotePropertyName savedInference -NotePropertyValue $false },
+    { $run | Add-Member -NotePropertyName savedInferenceRetry -NotePropertyValue $true },
+    { $run | Add-Member -NotePropertyName savedMcpSession -NotePropertyValue $false },
+    { $run | Add-Member -NotePropertyName mcpPeer -NotePropertyValue $null },
+    { $run | Add-Member -NotePropertyName weatherRequestMs -NotePropertyValue 0 },
+    { $run | Add-Member -NotePropertyName modelResult -NotePropertyValue $true },
+    { $run.data | Add-Member -NotePropertyName observingSha256 -NotePropertyValue ('8'*64) },
+    { $run.data | Add-Member -NotePropertyName modelWorkEmpty -NotePropertyValue $true },
+    { $run.data | Add-Member -NotePropertyName modelResult -NotePropertyValue $true },
+    { $run.data.PSObject.Properties.Remove('modelStageAbsent') },
+    { $run.data.modelStageAbsent = $false }, { $run.data.observingEmpty = 'true' },
+    { $run.data.observingEmpty = $false },
+    { $run.data.backendPhase = 'ACTIVE' }, { $run.data.backendSessionsEmpty = $false },
+    { $run.data.mcpRootAbsent = $false }, { $run.data.browserProfileRemoved = $false },
+    { $trial.Started[0].forced = $true }, { $run.forced = $true },
+    { $run.frames[1].operation = 3 }, { $run.application.forced = $true },
+    { $run.nativeReceipt.totalProcesses = 16 }, { $run.nativeReceipt.terminationRequested = $true }
+)) {
+    $trial = New-OfflineTrial -Single -StartClose
+    $run = $trial.Cases[0].runner
+    & $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*' -and
+            $_.FullyQualifiedErrorId -notlike 'PropertyNotFoundStrict*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent start-close receipt: ' + $mutate)
 }
 [ordered]@{accepted=$accepted;refused=$refused} | ConvertTo-Json -Compress

@@ -1,7 +1,8 @@
 # T09 – verkottomien kokeiden näyttö
 
 **S4 (#33) on kesken.** [Uusi yhteispaketti](#yhteispaketin-tarkistus)
-on koottu ja luettu takaisin. Sen ajokokeet ovat avoinna.
+on koottu ja luettu takaisin. [Toimitus täsmäsi molemmissa kokeissa](#toimitus-ja-ikkunan-omistajuus).
+Käynnistyksen ja normaalin sulun hyväksyntä jäi auki.
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
@@ -45,16 +46,47 @@ Koonti käytti alkuperäisiä sovellusosia ilman aiempien kokeiden mittausmuutok
   Kaksi laskentaa tuotti saman tarkisteen 1 001 tiedostolle ja 297
   hakemistolle. Vanhan ja uuden koonnin sekoitetut luettelot hylättiin.
 
-Riippumaton katselmus koski koontia ja tiedostojen vastaavuutta.
-Sovellusta ei käynnistetty. Seuraava näyttö on saman toimituksen verkoton
-käynnistys ja hallittu sulku MCP suljettuna. Suojattu toimitus,
-ajonaikainen eristys ja palautuminen edellyttävät omat todisteensa.
+Koontikatselmus koski tiedostojen vastaavuutta. Käynnistys tarkistettiin
+erikseen alla kuvatuissa kokeissa.
+
+## Toimitus ja ikkunan omistajuus
+
+Kahdessa verkottomassa kertavieraassa käytettiin yllä kuvattua koontia.
+[Ajurin](../../tests/e2e/isolation/run-desktop-launcher-app.mjs) pohja oli
+`89e1465` ja testitila `isolated-start-close`. Vierasajurien koostaminen
+ja Windowsin ikkunahavainnot ovat paikallisia. Molemmissa ajoissa suojatun
+lähteen ja koetilin hakemistojen oikeustarkistukset läpäistiin. Ennen
+käynnistystä luettu vieraskopio vastasi toimitusluetteloa hakemistoineen
+ja CPU-valintoineen. Sovelluspaketti säilyi muuttumattomana.
+
+| Yritys | Viimeinen vahvistettu havainto | Tulos |
+| --- | --- | --- |
+| Ensimmäinen | Natiivi käynnistin ilmoitti valmiudesta. Ikkunahaku ei vaatinut otsikon täsmäämistä. | `window-owner` yhdisti prosessin päättymisen ja tunnistevertailun virheen. Tarkka syy jäi avoimeksi. |
+| Tarkennettu valinta | Testi edellytti yhtä oikean sovelluksen näkyvää pääikkunaa. [Omistajuusvertailu](../../tests/e2e/isolation/assert-pilot-window.ps1) hylkäsi UI Automationin prosessitunnisteen vertailussa ikkunan omistajaan. | `window-uia-pid`. Arvoa, ajonaikaista tyyppiä ja vertailukertaa ei tallennettu. Väärää ikkunaa tai prosessin vaihtumista ei voitu osoittaa. |
+
+Molemmat kokeet hylättiin riippumattomassa tarkistuksessa. Ajuri pyysi
+pysäytystä, natiivi käynnistin pakotti sulun ja prosessiryhmät tyhjenivät.
+[Sulkutarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
+esti vieraskopion poiston puuttuvan normaalin sulkukuitin vuoksi.
+Kopion nimi ja profiilihakemisto näkyivät vielä vieraan sisällä.
+Koetilin poisto jäi tekemättä. Vieraan paikalliset kuuntelijat, niiden
+omistaja ja tilapäinen sääntö poistuivat. Isäntä sulki vieraan ja
+ohjauksen. Jälkitarkistuksessa kummankaan ajon prosesseja, testitiliä
+tai ajolukkoa ei havaittu isännällä.
+
+**Koehaara pysäytetty.** Malli-, MCP- ja sääpyyntöjä ei tehty.
+Sovelluksen valmius, suljettu MCP-tila, hallittu sulku ja vieraan sisäinen
+siivous odottavat vahvistusta. Rajaa seuraavaksi omistajuusvertailun syy
+ilman uutta yhteisajoa. Erota havaintokerta, tunnisteiden tyypit ja
+vastaavuus paikallisesti. Arvioi keskeytyksen siivous erillään normaalista
+sulusta. Säilytä molemmat hylkäykset ja
+[pysähtymisehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
 
 ## Koontiero illan katsauksen jälkeen
 
 Vertailu koskee #36:n ja #11:n verkottomien muutosten jälkeistä lähdettä
 `a934f08` sekä erikseen S4:n keskeneräistä työpuuta. Julkaistu lähde ei
-sisällä koko koepaketin koostajaa. Uutta yhteistä pakettia ei käynnistetty.
+sisällä koko koepaketin koostajaa. Tässä vertailussa ei käynnistetty sovellusta.
 
 - Kummankin säilytetyn koonnin (199 ja 206) käynnistin ja kaikki 242
   sovellustiedostoa vastasivat oman koontinsa tarkisteita. Seitsemän

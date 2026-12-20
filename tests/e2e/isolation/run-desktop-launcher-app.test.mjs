@@ -7,6 +7,7 @@ import test from "node:test";
 import timers from "node:timers/promises";
 import {
   assertCleanBackend, observeInterruptedData, validateForcedStop, validateForcedStopResidual,
+  verifyFirstPreference, validateData,
   checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel,
   validateNative, savedInferenceKind, savedTestChoice, validateMcpTerminal, validateModelReply,
 } from "./run-desktop-launcher-app.mjs";
@@ -182,6 +183,35 @@ const guestArgs = (scenario, mode, ...flags) => [
 ];
 const guestOptions = args => offlineGuestOptions(args, guestAccount.homedir, guestAccount);
 
+test("isolated start and close accepts only a first guest launch without options", () => {
+  const args = guestArgs("isolated-start-close", "--saved-first").slice(0, -1);
+  assert.equal(guestOptions(args).scenario, "isolated-start-close");
+  for (const mode of ["--saved-reopen", "--auto-close", "--operator-present", "--cpu", "--mcp"])
+    assert.throws(() => guestOptions(args.with(10, mode)), /offline-guest-case/);
+  for (const flag of ["--infer", "--infer-retry", "--isolated-cuda", "--ordinary-cuda", "--mcp-session",
+    "--stop-owner", "--disconnect-owner", "--after-disconnect", "--isolated-cpu", ""])
+    assert.throws(() => guestOptions([...args, flag]), /offline-guest-case/);
+  assert.throws(() => guestOptions(args.with(3, "invalid")), /offline-guest-pins/);
+  assert.throws(() => guestOptions(args.with(1, "1" + jobId.slice(1))), /offline-guest-account/);
+});
+
+test("the first CPU lifecycle launch requires the exact legacy preference and no prior setting", async t => {
+  const build = await realpath(await mkdtemp(join(tmpdir(), "tahtiapuri-cpu-preference-")));
+  t.after(() => rm(build, { recursive: true, force: true }));
+  await mkdir(join(build, "desktop-state"));
+  const file = join(build, "model-execution.v1");
+  await verifyFirstPreference(build, false);
+  await assert.rejects(verifyFirstPreference(build, true), { code: "ENOENT" });
+  for (const value of ["ordinary-cpu\n", "isolated-cuda\n", "isolated-cpu", "isolated-cpu\r\n"]) {
+    await writeFile(file, value);
+    await assert.rejects(verifyFirstPreference(build, true), /legacy-test-choice/);
+  }
+  await writeFile(file, "isolated-cpu\n");
+  await verifyFirstPreference(build, true);
+  await writeFile(join(build, "desktop-state/model-execution.v1"), "isolated-cpu\n");
+  await assert.rejects(verifyFirstPreference(build, true), /unexpected-first-setting/);
+});
+
 test("offline guest opt-in binds the temporary account and isolated cases", () => {
   const cases = [
     ["same-isolated-retry", "--saved-first", "--infer-retry"],
@@ -261,6 +291,47 @@ async function backendFixture(t) {
   };
   return { approved, owner, sessions, marker, encoded, writeJournal };
 }
+
+test("CPU start and close requires both untouched migration envelopes and no active session or model", async t => {
+  const { approved, writeJournal } = await backendFixture(t);
+  const { data } = approved;
+  await writeJournal(["CLEAN", "-", "-", "-", "-", "NONE", "-", "NONE", "-", "-"]);
+  await rm(join(data, "native-model"), { recursive: true });
+  await mkdir(join(data, "desktop-state"));
+  const mode = join(data, "desktop-state/model-execution.v1");
+  await writeFile(mode, "isolated-cpu\n");
+  const state = '{"revision":0,"places":[],"activePlaceId":null}';
+  const empty = '{"schemaVersion":1,"state":' + state + ',"sha256":"' + backendHash(state) + '"}\n';
+  const paths = ["observing", "backend-state/data/observing"].map(path => join(data, path));
+  for (const path of paths) {
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, "places.json"), empty);
+  }
+  const request = { ...approved, saved: true, startClose: true, savedChoice: "isolated-cpu" };
+  assert.deepEqual(await validateData(request), { backendPhase: "CLEAN", backendSessionsEmpty: true,
+    mcpRootAbsent: true, browserProfileRemoved: true, observingEmpty: true, modelStageAbsent: true });
+  for (const path of paths) {
+    const file = join(path, "places.json");
+    await rm(file);
+    await assert.rejects(validateData(request), /unexpected-observing-members/);
+    await writeFile(file, empty.replace('"revision":0', '"revision":1'));
+    await assert.rejects(validateData(request), /unexpected-observing-state/);
+    await writeFile(file, empty);
+  }
+  for (const [path, reason] of [
+    ["native-backend/sessions/left", /backend-sessions-remain/], ["native-model", /unexpected-model-state/],
+    ["mcp", /unexpected-mcp-state/], ["desktop-state/browser-session", /browser-profile-after-close/],
+    ["desktop-state/desktop-session.lock", /session-lock-after-close/], ["packaged-mcp-close", /unexpected-start-close-output/],
+    ["app-run-first/ui-failed", /start-close-ui-failed/],
+  ]) {
+    await mkdir(join(data, path), { recursive: true });
+    await assert.rejects(validateData(request), reason);
+    await rm(join(data, path), { recursive: true });
+  }
+  await writeFile(mode, "isolated-cuda\n");
+  await assert.rejects(validateData(request), /saved-choice/);
+  await assert.rejects(validateData({ ...request, savedChoice: "isolated-cuda" }), /unexpected-start-close-mode/);
+});
 
 test("CLEAN requires the original owner, empty fields and no sessions even after owner EOF", async t => {
   const { approved, owner, sessions, marker, encoded, writeJournal } = await backendFixture(t);
