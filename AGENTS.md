@@ -218,6 +218,12 @@ edelliseen käyttäjälle annettuun raporttiin myös välitarkistusten yli.
 
 ## Ylläpito ja valmistuminen
 
+- Kun osatavoite valmistuu, tarkista saman issuen avoimet ehdot ja jatka
+  seuraavaan todennettavaan tulokseen. Kun issue on hyväksytty, siirry
+  [roadmapin](docs/planning/roadmap.md) seuraavaan valmiiseen tehtävään
+  ilman erillistä jatkolupaa. Tarkista riippuvuudet ja kirjaa siirtymä.
+  Jos haara pysähtyy, varmista siivous ja jatka sallittua riippumatonta
+  työtä. Kysy vain puuttuva päätös. Käyttäjän taukopyyntö pysäyttää työn.
 - Tee pieni, tarkoituksellinen muutos ja tarkista vaikutus myös virhepolkuun.
 - Aloituskierroksella käsittele kohdat järjestyksessä ja kysy yksi olennainen
   päätös kerrallaan. Hyödynnä aiempia vastauksia ja anna perusteltu suositus.

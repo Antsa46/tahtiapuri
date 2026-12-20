@@ -8,7 +8,7 @@ sekä [vaihto CUDA-ajoon](#vaihto-eristetystä-cpusta-cuda-ajoon)
 läpäisivät verkottomat kokeet aiemmalla paketilla.
 [Pakkosulun palautus](#pakkosulun-palautus-yhteispaketissa) muuttaa
 käynnistintä, kahta Mainin tiedostoa ja CUDA-työntekijän käynnistystä.
-Pidä versioiden näyttö erillään.
+Katso samasta paketista [mallin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen).
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
@@ -21,6 +21,43 @@ Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
 Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
+
+## Mallin käyttäjäpolku palautusmuutoksen jälkeen
+
+Tarkistus koskee [pakkosulun](#pakkosulun-palautus-yhteispaketissa)
+viimeistä paikallista koontia. Julkaisun `9649e7c` lisäksi se tarvitsee
+paikallisia lähteitä. Koontitunniste ja ajotavan mukaiset toimitusluettelot
+tarkistettiin uudelleen. Kokeissa käytettiin eristettyä 4B-mallia. MCP
+pysyi kiinni eikä sääpyyntöä tehty.
+
+- **CPU.** Ensimmäisellä avauskerralla koeajuri perui työn käyttöliittymästä
+  ilmoituksen ”Malli vastaa…” jälkeen. Seuraava kysymys sai vastauksen ”Jupiter”.
+  Normaalin sulun jälkeen ohjelma avautui samalla CPU-valinnalla.
+  Kun mallin testikopio oli varattu, käyttöliittymä ilmoitti käynnistysvirheen.
+  Varauksen vapauttamisen jälkeen vastaus onnistui samassa ikkunassa.
+  Molemmilla avauskerroilla prosessiryhmä tyhjeni (20 ja 17 prosessia).
+- **CUDA.** Toisessa verkottomassa vieraassa ensikäynnistyksen CPU-peruutus
+  ja uusi vastaus onnistuivat. Tallennetulla CUDA-valinnalla avattu
+  sovellus ilmoitti käynnistysvirheen mallikopion ollessa varattuna.
+  Varauksen vapauttamisen jälkeen se vastasi samassa ikkunassa ”Jupiter”
+  kahdella GPU-kerroksella.
+  Ryhmät tyhjenivät (20 ja 17 prosessia). CUDA-peruutus ja seuraava vastaus
+  tarkistettiin erikseen [keskeytetyn palautuksen](#pakkosulun-palautus-yhteispaketissa)
+  saman koonnin kuiteista.
+
+Kaikki neljä käynnistystä päättyivät tavalliseen sulkuun. Backend oli
+tilassa `CLEAN`, istunnot ja mallityötila olivat tyhjiä. Molemmissa
+vieraissa koetili, profiili, kopio, kuuntelija ja tilapäinen sääntö
+poistuivat. Isäntä vahvisti kummankin vieraan ja ohjauksen päättymisen.
+Kokeet eivät osoita osakohtaisia verkkoestoja tai isännän palautumista.
+
+**Peruutuksen todistusraja.** Työntekijä ilmoittaa laskentavaiheesta
+juuri ennen ensimmäistä laskentakutsua. Käyttöliittymä kuittaa käyttäjän
+peruutuksen jo ennen työntekijän loppukuittia. Uuden vastauksen onnistuminen
+osoittaa, että käyttöä voi jatkaa. Tavallinen paketti ei tallenna arvoa
+`decodeAborted`. Erillinen mittausversio
+voi vahvistaa laskentakutsun keskeytymisen omassa kokoonpanossaan.
+Saman käyttöliittymäkokeen toistaminen ei tuota tätä lisätietoa.
 
 ## Pakkosulun palautus yhteispaketissa
 
@@ -129,8 +166,8 @@ Sulkukoe ei yksin osoita laskennan vaihetta komennon vastaanottohetkellä.
 Kokeissa ei avattu MCP:tä eikä tehty sääpyyntöä. Nämä tulokset eivät
 osoita osakohtaisia verkkoestoja tai isännän palautumista sähkökatkosta.
 Ennen Stop-kuitin syntyä kadonnut käynnistin jättää epäselvän tilan
-selvitettäväksi. Pidä virheestä palautuminen, laskennan aikainen peruutus
-ja tavallinen sulku omana näyttönään kullakin muuttuneella ajotavalla.
+selvitettäväksi. [Käyttäjäpolun tulokset](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
+erottavat virheen, peruutuksen ja tavallisen sulun.
 
 ## Yhteispaketin tarkistus
 
