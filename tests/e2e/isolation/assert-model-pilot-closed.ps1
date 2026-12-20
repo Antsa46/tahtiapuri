@@ -19,7 +19,8 @@ function Assert-ModelPilotClosed {
         [Parameter(ParameterSetName='OfflineRetry')][object]$WeatherPin,
         [Parameter(ParameterSetName='OfflineRetry')][object]$ModelPin,
         [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeCpuReopen,
-        [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeCudaReopen
+        [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeCudaReopen,
+        [Parameter(ParameterSetName='OfflineRetry')][switch]$BeforeStopReopen
     )
     Set-StrictMode -Version Latest
     function Assert-ExactField($Value, $Expected) {
@@ -35,23 +36,31 @@ function Assert-ModelPilotClosed {
     }
 
     $offline = $PSCmdlet.ParameterSetName -ceq 'OfflineRetry'
+    $cudaStop = $offline -and $Mode -ceq 'forced-stop-cuda'
+    $ownerStop = $offline -and $Mode -ceq 'forced-stop' -or $cudaStop
+    # The saved preference is CUDA in both Stop cases. Only the caller's
+    # scenario selects the active worker and its required evidence names.
+    $stageField = if ($cudaStop) { 'originalCudaStage' } else { 'originalCpuStage' }
+    $profileField = if ($cudaStop) { 'cudaProfileReceipt' } else { 'cpuProfileReceipt' }
     $startClose = $offline -and $Mode -ceq 'isolated-start-close'
     $cpuReopen = $offline -and $Mode -ceq 'isolated-cpu-reopen'
     $cudaReopen = $offline -and $Mode -ceq 'isolated-cpu-cuda-reopen'
-    $reopen = $cpuReopen -or $cudaReopen
+    $stopReopen = $offline -and $Mode -ceq 'forced-stop-reopen'
+    $reopen = $cpuReopen -or $cudaReopen -or $stopReopen
     $cpuRetry = $reopen -or ($offline -and $Mode -ceq 'isolated-cpu-retry')
     $cpuFirst = $startClose -or $cpuRetry
     if (($PSBoundParameters.ContainsKey('BeforeCpuReopen') -and !$cpuReopen) -or
-        ($PSBoundParameters.ContainsKey('BeforeCudaReopen') -and !$cudaReopen)) { throw 'pilot-copy-scope' }
+        ($PSBoundParameters.ContainsKey('BeforeCudaReopen') -and !$cudaReopen) -or
+        ($PSBoundParameters.ContainsKey('BeforeStopReopen') -and !$stopReopen)) { throw 'pilot-copy-scope' }
     # The intermediate check covers only first. Final closure requires both receipts.
-    $expectedCount = if ($reopen -and !$BeforeCpuReopen -and !$BeforeCudaReopen) { 2 } else { 1 }
+    $expectedCount = if ($reopen -and !$BeforeCpuReopen -and !$BeforeCudaReopen -and !$BeforeStopReopen) { 2 } else { 1 }
     $pins = @($Manifest, $Launcher, $Catalog)
     if ($offline) {
         # Check completeness here instead of prompting for missing parameters.
         foreach ($name in 'SourceApproval','AppPayload','Attempt','GuestLeaf','Entry','Sdk','WeatherPin','ModelPin') {
             if (!$PSBoundParameters.ContainsKey($name)) { throw 'pilot-copy-binding' }
         }
-        if ((!$cpuFirst -and $Mode -cne 'same-isolated-retry') -or
+        if ((!$cpuFirst -and !$ownerStop -and $Mode -cne 'same-isolated-retry') -or
             $Attempt -cnotmatch '\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z' -or
             $GuestLeaf -cnotmatch '\Adesktop-app-[a-f0-9]{32}\z' -or
             $ModelPin.path -isnot [string] -or $ModelPin.path -cnotmatch '\Amodel/[a-zA-Z0-9_-]+\.gguf\z') {
@@ -66,13 +75,16 @@ function Assert-ModelPilotClosed {
     foreach ($pin in $pins) {
         if ($pin -isnot [string] -or $pin -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-digest' }
     }
-    if ((!$cpuFirst -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
+    if ((!$cpuFirst -and !$ownerStop -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
         $null -eq $Started -or $null -eq $Cases -or $Cases.Length -notin @(1,2) -or
-        ($cpuFirst -and $Cases.Length -ne $expectedCount) -or
+        (($cpuFirst -or $ownerStop) -and $Cases.Length -ne $expectedCount) -or
         $Cases.Length -ne $Started.Length) { throw 'pilot-copy-attempts' }
     # Both receipts report the saved preference, including the first CPU run.
-    $choice = if ($cpuFirst -and !$cudaReopen) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
+    $choice = if ($cpuFirst -and !$cudaReopen -and !$stopReopen) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
     for ($i = 0; $i -lt $Started.Length; $i++) {
+        # A pending Stop is evidence for only the first slot of this pair.
+        $retryPending = $stopReopen -and $i -eq 0
+        if ($stopReopen) { $ownerStop = $retryPending }
         $start = $Started[$i]
         $case = $Cases[$i]
         $label = @('first','reopen')[$i]
@@ -87,7 +99,8 @@ function Assert-ModelPilotClosed {
         $run = $case.runner
         $scope = if ($Mode -ceq 'owner-reopen') {
             @('packaged-saved-owner-eof','packaged-saved-after-owner-eof')[$i]
-        } else { 'packaged-saved-' + $label }
+        } elseif ($cudaStop) { 'packaged-saved-forced-stop-cuda' }
+        elseif ($ownerStop) { 'packaged-saved-forced-stop' } else { 'packaged-saved-' + $label }
         Assert-ExactField $run.schema 1
         Assert-ExactField $run.scope $scope
         Assert-ExactField $run.savedChoice $choice
@@ -96,8 +109,9 @@ function Assert-ModelPilotClosed {
         Assert-ExactField $run.packagePinsSha256 $Catalog
         $names = if ($run -is [Collections.IDictionary]) { $run.Keys } else { $run.PSObject.Properties.Name }
         if ($offline) {
+            if (!$ownerStop -and $names -contains 'ownerStopRequestedMs') { throw 'pilot-copy-scope' }
             foreach ($unexpected in 'sourceManifestSha256','ownerEofRequestedMs','ownerInputFinishedMs',
-                     'ownerStopRequestedMs','savedMcpSession','mcpPeer','weatherIntentMs','weatherReceiptMs','weatherConfirmedMs') {
+                     'savedMcpSession','mcpPeer','weatherIntentMs','weatherReceiptMs','weatherConfirmedMs') {
                 if ($names -contains $unexpected) { throw 'pilot-copy-scope' }
             }
             Assert-ExactField $start.forced $false
@@ -121,7 +135,7 @@ function Assert-ModelPilotClosed {
                 Assert-ExactField $run.modelPin.$name $ModelPin.$name
             }
             Assert-ExactField $run.operatorConfirmed $true
-            if ($cpuFirst) {
+            if ($cpuFirst -or $ownerStop) {
                 # Only the selected scenario. A false or null feature flag still
                 # belongs to a different receipt shape.
                 $allowed = @(
@@ -132,21 +146,24 @@ function Assert-ModelPilotClosed {
                     'forced','killReturned','cleanupUnknown','jobCleanup','passed','application','data',
                     'stdoutHex','stderrHex','nativeReceipt','nativeFailure'
                 )
-                if ($cpuRetry) { $allowed += @('savedInference','savedInferenceRetry') }
+                if ($cpuRetry -and !$ownerStop) { $allowed += @('savedInference','savedInferenceRetry') }
+                if ($ownerStop) {
+                    $allowed += @('savedInference','ownerStopRequestedMs',$stageField,'residualState')
+                    if (@($names).Count -ne $allowed.Count) { throw 'pilot-copy-scope' }
+                }
                 foreach ($name in $names) {
                     if ($name -cnotin $allowed) { throw 'pilot-copy-scope' }
                 }
             }
             if (!$startClose) {
                 Assert-ExactField $run.savedInference $true
-                Assert-ExactField $run.savedInferenceRetry $true
+                if (!$ownerStop) { Assert-ExactField $run.savedInferenceRetry $true }
             }
             Assert-ExactField $run.firstFailure $null
             Assert-ExactField $run.killReturned $null
             Assert-ExactField $run.firstStderrMs $null
             Assert-ExactField $run.stderrHex ''
-            # Only the initial release and acknowledged heartbeats are allowed.
-            # The stop operation is not an ordinary close, even after a UI error.
+            # Only the explicit stop case ends with one acknowledged Stop.
             Assert-Count $run.close.ms 0 309999
             Assert-Count $run.exit.ms 0 $run.close.ms
             $last = 0
@@ -155,11 +172,16 @@ function Assert-ModelPilotClosed {
                 $last = $run.$name
             }
             if ($run.frames -isnot [array]) { throw 'pilot-copy-frames' }
-            Assert-Count $run.frames.Length 1 64
+            Assert-Count $run.frames.Length (1 + [int]$ownerStop) 64
             $last = $run.readyMs
             $operation = 1
             for ($n = 0; $n -lt $run.frames.Length; $n++) {
                 $frame = $run.frames[$n]
+                if ($ownerStop -and $n -eq ($run.frames.Length - 1)) {
+                    $operation = 3
+                    Assert-Count $run.ownerStopRequestedMs $last $run.nativeReceiptMs
+                    $last = $run.ownerStopRequestedMs
+                }
                 Assert-ExactField $frame.sequence ($n + 1)
                 Assert-ExactField $frame.operation $operation
                 Assert-ExactField $frame.succeeded $true
@@ -168,15 +190,50 @@ function Assert-ModelPilotClosed {
                 $last = $frame.sentMs
                 $operation = 2
             }
-            Assert-ExactField $run.data.backendPhase 'CLEAN'
             $clean = @('backendSessionsEmpty','mcpRootAbsent','browserProfileRemoved')
-            if ($startClose) { $clean += 'modelStageAbsent' } else { $clean += 'modelWorkEmpty' }
-            if ($cpuFirst) {
-                $clean += 'observingEmpty'
+            $extraFields = @('backendPhase')
+            if ($cpuFirst -or $ownerStop) {
                 $data = $run.data
-                $fields = if ($data -is [Collections.IDictionary]) { $data.Keys } else { $data.PSObject.Properties.Name }
-                if (@($fields).Count -ne ($clean.Count + 1)) { throw 'pilot-copy-data' }
-                foreach ($name in ($clean + 'backendPhase')) {
+                $fields = if ($data -is [Collections.IDictionary]) { $data.psbase.Keys } else { $data.PSObject.Properties.Name }
+            }
+            if (!$retryPending) { Assert-ExactField $run.data.backendPhase 'CLEAN' }
+            if ($ownerStop) {
+                $clean += 'sessionLockRemoved'
+                if ($fields -cnotcontains $profileField) { throw 'pilot-copy-data' }
+                $extraFields += @('retainedModelStages',$profileField,'stageIdentity',
+                    'backendSessionSha256','backendJournalSha256','backendOwnerSha256')
+                $hashes = @($run.$stageField, $run.data.backendJournalSha256, $run.data.backendOwnerSha256)
+                if ($retryPending) {
+                    $clean = @('mcpRootAbsent','sessionLockRemoved','observingEmpty')
+                    $extraFields += @('backendSessionsEmpty','browserProfileRemoved','backendProfile','backendProcess',
+                                     'markerSha256','markerIdentity','stageSha256','stopSha256','browserIdentity')
+                    Assert-ExactField $run.residualState 'retry-pending'
+                    Assert-ExactField $case.remaining $null
+                    Assert-ExactField $run.data.backendSessionsEmpty $false
+                    Assert-ExactField $run.data.browserProfileRemoved $false
+                    Assert-ExactField $run.data.backendPhase 'PROFILE_DELETED'
+                    Assert-ExactField $run.data.backendProfile 'DELETED'
+                    Assert-ExactField $run.data.backendProcess 'RECORDED'
+                    Assert-ExactField $run.data.retainedModelStages 1
+                    Assert-ExactField $run.data.cpuProfileReceipt 'recorded'
+                    Assert-ExactField $run.data.stageIdentity $run.originalCpuStage
+                    $hashes += @($run.data.backendSessionSha256, $run.data.markerSha256, $run.data.markerIdentity,
+                                 $run.data.stageSha256, $run.data.stopSha256, $run.data.browserIdentity)
+                } else {
+                    Assert-ExactField $run.residualState 'no-retained-stage'
+                    Assert-ExactField $run.data.retainedModelStages 0
+                    Assert-ExactField $run.data.$profileField 'absent'
+                    Assert-ExactField $run.data.stageIdentity $null
+                    Assert-ExactField $run.data.backendSessionSha256 $null
+                }
+                foreach ($hash in $hashes) {
+                    if ($hash -isnot [string] -or $hash -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-data' }
+                }
+            } elseif ($startClose) { $clean += 'modelStageAbsent' } else { $clean += 'modelWorkEmpty' }
+            if ($cpuFirst -or $ownerStop) {
+                if ($cudaStop -or ($cpuFirst -and !$ownerStop)) { $clean += 'observingEmpty' }
+                if (@($fields).Count -ne ($clean.Count + $extraFields.Count)) { throw 'pilot-copy-data' }
+                foreach ($name in ($clean + $extraFields)) {
                     if ($fields -cnotcontains $name) { throw 'pilot-copy-data' }
                 }
             }
@@ -186,24 +243,30 @@ function Assert-ModelPilotClosed {
             if ($null -ne $case.remaining -and
                 ($case.remaining -isnot [array] -or $case.remaining.Length -ne 0)) { throw 'pilot-copy-residual' }
             $app = $run.application
-            Assert-ExactField $app.type 'packaged-electron-owner'
-            Assert-ExactField $app.protocol 1
-            foreach ($name in 'spawned','admitted','ready','disconnected','stdoutEof','stderrEof') {
-                Assert-ExactField $app.$name $true
+            if ($ownerStop) {
+                Assert-ExactField $app.ownerStop $true
+                Assert-ExactField $app.originalJobEmpty $true
+                Assert-ExactField $run.nativeReceipt.stdoutHex ''
+            } else {
+                Assert-ExactField $app.type 'packaged-electron-owner'
+                Assert-ExactField $app.protocol 1
+                foreach ($name in 'spawned','admitted','ready','disconnected','stdoutEof','stderrEof') {
+                    Assert-ExactField $app.$name $true
+                }
+                Assert-ExactField $app.forced $false
+                Assert-ExactField $app.stage $null
+                foreach ($event in ($app.exit, $app.close)) {
+                    Assert-ExactField $event.signal $null
+                    Assert-ExactField $event.code 0
+                }
+                Assert-Count $app.stdoutBytes 0 65536
+                Assert-Count $app.stderrBytes 0 65536
             }
-            Assert-ExactField $app.forced $false
-            Assert-ExactField $app.stage $null
-            foreach ($event in ($app.exit, $app.close)) {
-                Assert-ExactField $event.signal $null
-                Assert-ExactField $event.code 0
-            }
-            Assert-Count $app.stdoutBytes 0 65536
-            Assert-Count $app.stderrBytes 0 65536
             Assert-ExactField $run.nativeReceipt.imageLinks 1
             Assert-ExactField $run.nativeReceipt.stderrHex ''
             Assert-ExactField $run.nativeReceipt.jobCommitLimit 2147483648L
             # validateNative requires totalProcesses strictly below the Job limit.
-            $processLimit = if ($startClose) { 16 } else { 22 }
+            $processLimit = if ($startClose -or $ownerStop) { 16 } else { 22 }
             Assert-Count $run.nativeReceipt.totalProcesses 1 ($processLimit - 1)
             Assert-Count $run.nativeReceipt.peakCommitBytes 1 1610612735
         } else {
@@ -215,19 +278,34 @@ function Assert-ModelPilotClosed {
         Assert-ExactField $run.jobCleanup 'empty-observed'
         Assert-ExactField $run.forced $false
         Assert-ExactField $run.cleanupUnknown $false
-        Assert-ExactField $run.nativeFailure.stage $null
-        Assert-ExactField $run.nativeFailure.code 0
+        if ($retryPending) {
+            $failureFields = if ($run.nativeFailure -is [Collections.IDictionary]) {
+                $run.nativeFailure.psbase.Keys
+            } else { $run.nativeFailure.PSObject.Properties.Name }
+            if (@($failureFields).Count -ne 2 -or $failureFields -cnotcontains 'stage' -or
+                $failureFields -cnotcontains 'code') { throw 'pilot-copy-receipt' }
+            Assert-ExactField $run.nativeFailure.stage 'session-remove'
+            Assert-ExactField $run.nativeFailure.code 32
+        } else {
+            Assert-ExactField $run.nativeFailure.stage $null
+            Assert-ExactField $run.nativeFailure.code 0
+        }
 
         $receipt = $run.nativeReceipt
         Assert-ExactField $receipt.type 'desktop-launcher-receipt'
         Assert-ExactField $receipt.protocol 1
         Assert-ExactField $receipt.imageSha256 $Launcher
         Assert-ExactField $receipt.creation 3
-        Assert-ExactField $receipt.nativeStageHex ''
-        Assert-ExactField $receipt.nativeCode 0
+        if ($retryPending) {
+            Assert-ExactField $receipt.nativeStageHex '73657373696f6e2d72656d6f7665'
+            Assert-ExactField $receipt.nativeCode 32
+        } else {
+            Assert-ExactField $receipt.nativeStageHex ''
+            Assert-ExactField $receipt.nativeCode 0
+        }
         Assert-ExactField $receipt.activeProcesses 0
-        Assert-ExactField $receipt.terminationRequested $false
-        Assert-ExactField $receipt.terminationSucceeded $false
+        Assert-ExactField $receipt.terminationRequested $ownerStop
+        Assert-ExactField $receipt.terminationSucceeded $ownerStop
         foreach ($field in 'complete','nodeSignaled','ownerReaderStopped','writerStopped','watchdogStopped') {
             Assert-ExactField $receipt.$field $true
         }
@@ -237,7 +315,8 @@ function Assert-ModelPilotClosed {
         }
         # Distinguish an intentional owner EOF from an application failure.
         # Only the latter may have an unsuccessful driver result here.
-        $failure = if ($Mode -ceq 'owner-reopen' -and !$i) {
+        $failure = if ($ownerStop) { 6 }
+                   elseif ($Mode -ceq 'owner-reopen' -and !$i) {
                        Assert-ExactField $start.exit 0
                        5
                    }
@@ -245,7 +324,8 @@ function Assert-ModelPilotClosed {
         $code = [int]($failure -ne 0)
         Assert-ExactField $receipt.failure $failure
         Assert-ExactField $receipt.normal ($failure -eq 0)
-        Assert-ExactField $receipt.nodeExitCode $code
+        $nodeCode = if ($ownerStop) { 42 } else { $code }
+        Assert-ExactField $receipt.nodeExitCode $nodeCode
         foreach ($event in ($run.exit, $run.close)) {
             Assert-ExactField $event.signal $null
             Assert-ExactField $event.code $code

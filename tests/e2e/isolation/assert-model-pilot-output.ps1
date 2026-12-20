@@ -1,9 +1,17 @@
 # The offline retry runner emits one readiness notice and its final status.
 function Assert-ModelPilotDriverOutput {
-    param([object]$Text)
+    param([object]$Text, [switch]$OwnerStop, [switch]$RetryPending, [switch]$CudaStop)
+    if (($RetryPending -or $CudaStop) -and (!$OwnerStop -or ($RetryPending -and $CudaStop))) {
+        throw 'pilot-copy-stream'
+    }
     if ($Text -isnot [string] -or $Text.Length -gt 256) { throw 'pilot-copy-stream' }
     $ready = '{"progress":"native-launcher-ready","action":"Close the ordinary application window after it becomes visible."}'
+    if ($OwnerStop) {
+        $ready = '{"progress":"native-launcher-ready","action":"Wait for the guest UI driver to confirm CPU inference. Do not close the window."}'
+        if ($CudaStop) { $ready = $ready.Replace('CPU inference', 'CUDA inference') }
+    }
     $done = '{"passed":true,"stage":null,"nativeStage":null,"nativeCode":0}'
+    if ($RetryPending) { $done = '{"passed":true,"stage":null,"nativeStage":"session-remove","nativeCode":32}' }
     foreach ($newline in "`n","`r`n") {
         if ([string]::Equals($Text, $ready + $newline + $done + $newline, [StringComparison]::Ordinal)) { return }
     }
@@ -14,7 +22,8 @@ function Assert-ModelPilotDriverOutput {
 # discard duplicate names. The caller separately verifies the launcher's pin.
 function Assert-ModelPilotOutput {
     [CmdletBinding(PositionalBinding=$false)]
-    param([object]$Run)
+    param([object]$Run, [switch]$OwnerStop, [switch]$RetryPending)
+    if ($RetryPending -and !$OwnerStop) { throw 'pilot-copy-output' }
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
 
@@ -64,19 +73,25 @@ function Assert-ModelPilotOutput {
             $native.imageSha256 -isnot [string] -or $native.imageSha256 -cnotmatch '\A[a-f0-9]{64}\z') {
             throw 'pilot-copy-output'
         }
-        Assert-OutputNumber $app.stdoutBytes 0 65536
-        Assert-OutputNumber $app.stderrBytes 0 65536
-        Assert-OutputNumber $native.totalProcesses 1 21
+        $maxProcesses = if ($OwnerStop) { 15 } else { 21 }
+        Assert-OutputNumber $native.totalProcesses 1 $maxProcesses
         Assert-OutputNumber $native.peakCommitBytes 1 1610612735
-        $owner = [ordered]@{
-            type='packaged-electron-owner'; protocol=1; spawned=$true; admitted=$true
-            ready=$true; disconnected=$true; stdoutEof=$true; stderrEof=$true
-            stdoutBytes=$app.stdoutBytes; stderrBytes=$app.stderrBytes
-            exit=[ordered]@{code=0; signal=$null}; close=[ordered]@{code=0; signal=$null}
-            forced=$false; stage=$null
+        if ($OwnerStop) {
+            Assert-OutputRecord $app @{ownerStop=$true; originalJobEmpty=$true}
+            if ($native.stdoutHex.Length -ne 0) { throw 'pilot-copy-output' }
+        } else {
+            Assert-OutputNumber $app.stdoutBytes 0 65536
+            Assert-OutputNumber $app.stderrBytes 0 65536
+            $owner = [ordered]@{
+                type='packaged-electron-owner'; protocol=1; spawned=$true; admitted=$true
+                ready=$true; disconnected=$true; stdoutEof=$true; stderrEof=$true
+                stdoutBytes=$app.stdoutBytes; stderrBytes=$app.stderrBytes
+                exit=[ordered]@{code=0; signal=$null}; close=[ordered]@{code=0; signal=$null}
+                forced=$false; stage=$null
+            }
+            Assert-OutputRecord $app $owner
+            Assert-OutputBytes $native.stdoutHex '' $owner
         }
-        Assert-OutputRecord $app $owner
-        Assert-OutputBytes $native.stdoutHex '' $owner
         $receipt = [ordered]@{
             type='desktop-launcher-receipt'; protocol=1; complete=$true; normal=$true
             failure=0; creation=3; nodeSignaled=$true; nodeExitCode=0; activeProcesses=0
@@ -85,6 +100,17 @@ function Assert-ModelPilotOutput {
             totalProcesses=$native.totalProcesses; peakCommitBytes=$native.peakCommitBytes
             jobCommitLimit=2147483648L; imageLinks=1; imageSha256=$native.imageSha256
             nativeStageHex=''; nativeCode=0; stdoutHex=$native.stdoutHex; stderrHex=''
+        }
+        if ($OwnerStop) {
+            $receipt.normal = $false
+            $receipt.failure = 6
+            $receipt.nodeExitCode = 42
+            $receipt.terminationRequested = $true
+            $receipt.terminationSucceeded = $true
+            if ($RetryPending) {
+                $receipt.nativeStageHex = '73657373696f6e2d72656d6f7665'
+                $receipt.nativeCode = 32
+            }
         }
         Assert-OutputRecord $native $receipt
         $ready = '{"type":"desktop-launcher-ready","protocol":1}' + "`n"

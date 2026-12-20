@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import timers from "node:timers/promises";
 import {
   assertCleanBackend, observeInterruptedData, validateForcedStop, validateForcedStopResidual,
-  verifyFirstPreference, validateData, validateCpuFirstRun,
-  checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel,
+  verifyFirstPreference, validateData, validateCpuFirstRun, inspectStopMarker, observePendingStop,
+  checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel, inspectRunningModel,
   validateNative, savedInferenceKind, savedTestChoice, validateMcpTerminal, validateModelReply,
 } from "./run-desktop-launcher-app.mjs";
 
@@ -302,12 +302,17 @@ test("the first CPU lifecycle launch requires the exact legacy preference and no
   const file = join(build, "model-execution.v1");
   await verifyFirstPreference(build, false);
   await assert.rejects(verifyFirstPreference(build, true), { code: "ENOENT" });
+  await assert.rejects(verifyFirstPreference(build, false, true), { code: "ENOENT" });
   for (const value of ["ordinary-cpu\n", "isolated-cuda\n", "isolated-cpu", "isolated-cpu\r\n"]) {
     await writeFile(file, value);
     await assert.rejects(verifyFirstPreference(build, true), /legacy-test-choice/);
   }
   await writeFile(file, "isolated-cpu\n");
   await verifyFirstPreference(build, true);
+  await assert.rejects(verifyFirstPreference(build, false, true), /legacy-test-choice/);
+  await writeFile(file, "isolated-cuda\n");
+  await verifyFirstPreference(build, false, true);
+  await writeFile(file, "isolated-cpu\n");
   await writeFile(join(build, "desktop-state/model-execution.v1"), "isolated-cpu\n");
   await assert.rejects(verifyFirstPreference(build, true), /unexpected-first-setting/);
 });
@@ -392,6 +397,17 @@ async function backendFixture(t) {
   return { approved, owner, sessions, marker, encoded, writeJournal };
 }
 
+async function writeEmptyPlaces(data) {
+  const state = '{"revision":0,"places":[],"activePlaceId":null}';
+  const empty = '{"schemaVersion":1,"state":' + state + ',"sha256":"' + backendHash(state) + '"}\n';
+  const paths = ["observing", "backend-state/data/observing"].map(path => join(data, path));
+  for (const path of paths) {
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, "places.json"), empty);
+  }
+  return { paths, empty };
+}
+
 async function checkCpuShutdown(t, cpuRetry, reopen = false, cpuToCuda = false) {
   const { approved, writeJournal } = await backendFixture(t);
   const { data } = approved;
@@ -401,13 +417,7 @@ async function checkCpuShutdown(t, cpuRetry, reopen = false, cpuToCuda = false) 
   const mode = join(data, "desktop-state/model-execution.v1");
   const savedChoice = cpuToCuda ? "isolated-cuda" : "isolated-cpu";
   await writeFile(mode, savedChoice + "\n");
-  const state = '{"revision":0,"places":[],"activePlaceId":null}';
-  const empty = '{"schemaVersion":1,"state":' + state + ',"sha256":"' + backendHash(state) + '"}\n';
-  const paths = ["observing", "backend-state/data/observing"].map(path => join(data, path));
-  for (const path of paths) {
-    await mkdir(path, { recursive: true });
-    await writeFile(join(path, "places.json"), empty);
-  }
+  const { paths, empty } = await writeEmptyPlaces(data);
   const request = { ...approved, saved: true, startClose: !cpuRetry, cpuRetry, reopen, cpuToCuda,
     cpuReopen: reopen || cpuToCuda, inferSaved: cpuRetry, savedRetry: cpuRetry, savedChoice };
   assert.deepEqual(await validateData(request), { backendPhase: "CLEAN", backendSessionsEmpty: true,
@@ -434,6 +444,7 @@ async function checkCpuShutdown(t, cpuRetry, reopen = false, cpuToCuda = false) 
     cpuRetry ? ["native-model/left", /model-work-remains/] : ["native-model", /unexpected-model-state/],
     ["packaged-cpu-result.json", /unexpected-start-close-output/],
     ["mcp", /unexpected-mcp-state/], ["desktop-state/browser-session", /browser-profile-after-close/],
+    ["desktop-state/model-stage.v1", /model-stage-after-close/], ["desktop-state/model-stop.v1", /model-stop-after-close/],
     ["desktop-state/desktop-session.lock", /session-lock-after-close/], ["packaged-mcp-close", /unexpected-start-close-output/],
     ["app-run-first/ui-failed", /start-close-ui-failed/],
     ...(reopen ? [["app-run-reopen/ui-failed", /reopen-ui-failed/]] : []),
@@ -468,6 +479,14 @@ test("CLEAN requires the original owner, empty fields and no sessions even after
   assert.deepEqual(Object.keys(state).filter(key => key.startsWith("backend")), ["backendPhase"]);
   const forced = { ...approved, ownerStop: true };
   const stopped = await observeInterruptedData(forced);
+  const desktop = join(forced.build, "desktop-state");
+  await mkdir(desktop);
+  for (const kind of ["model-stage", "model-stop"]) {
+    const file = join(desktop, kind + ".v1");
+    await writeFile(file, "unfinished");
+    await assert.rejects(observeInterruptedData(forced), new RegExp(kind + "-after-close"));
+    await rm(file);
+  }
   assert.deepEqual(stopped, { ...state,
     backendJournalSha256: digest, backendOwnerSha256: backendHash(encoded), backendSessionSha256: null });
   const evidence = { originalCpuStage: "a".repeat(64), data: stopped, residualState: "unverified" };
@@ -532,9 +551,9 @@ test("interrupted backend binds active V2 fields and reports only forced-stop di
   await assert.rejects(observeInterruptedData(forced), /backend-session-binding/);
 });
 
-test("forced-stop requires its own first isolated guest inference", () => {
-  const args = guestArgs("forced-stop", "--saved-first", "--infer", "--stop-owner");
-  assert.equal(guestOptions(args).scenario, "forced-stop");
+for (const scenario of ["forced-stop", "forced-stop-cuda"]) test(scenario + " requires its own first isolated guest inference", () => {
+  const args = guestArgs(scenario, "--saved-first", "--infer", "--stop-owner");
+  assert.equal(guestOptions(args).scenario, scenario);
   assert.equal(guestOptions(args.slice(8)), undefined);
   assert.equal(savedInferenceKind(true, ["--infer", "--stop-owner"], "--isolated-cuda"), undefined);
   for (const [index, flag] of [[2, "owner-reopen"], [10, "--saved-reopen"], [11, "--infer-retry"],
@@ -569,7 +588,7 @@ test("an empty forced-stop Job cannot hide retained model data or an active back
   }
 });
 
-test("forced-stop requires the original terminal proof and one successful stop after start", () => {
+function forcedStopFixture() {
   const sha = "a".repeat(64), limit = 2 * 1024 ** 3;
   const receipt = {
     type: "desktop-launcher-receipt", protocol: 1, complete: true, normal: false, failure: 6,
@@ -581,6 +600,11 @@ test("forced-stop requires the original terminal proof and one successful stop a
   const frames = [1, 2, 3].map((operation, i) => ({ operation, sequence: i + 1, sentMs: i + 1, callbackMs: i + 1, succeeded: true }));
   const proof = { originalCpuStage: "b".repeat(64), readyMs: 1, ownerStopRequestedMs: 3, nativeReceiptMs: 4,
     frames, close: { ms: 5 }, forced: false, killReturned: null, cleanupUnknown: false, firstFailure: null };
+  return { sha, limit, receipt, frames, proof };
+}
+
+test("forced-stop requires the original terminal proof and one successful stop after start", () => {
+  const { sha, limit, receipt, frames, proof } = forcedStopFixture();
   assert.deepEqual(validateForcedStop(receipt, sha, proof), { ownerStop: true, originalJobEmpty: true });
   assert.throws(() => validateNative(receipt, sha, 16, limit, true));
   assert.throws(() => validateNative(receipt, sha, 16, limit));
@@ -602,4 +626,186 @@ test("forced-stop requires the original terminal proof and one successful stop a
     { frames: frames.with(1, { ...frames[1], operation: 3 }) }, { frames: frames.with(2, { ...frames[2], succeeded: false }) }]) {
     assert.throws(() => validateForcedStop(receipt, sha, { ...proof, ...change }), /forced-stop-order/);
   }
+});
+
+test("only the offline forced-stop-reopen pair accepts a first Stop and second CUDA retry", () => {
+  const first = guestArgs("forced-stop-reopen", "--saved-first", "--infer", "--stop-owner");
+  const next = guestArgs("forced-stop-reopen", "--saved-reopen", "--infer-retry");
+  assert.deepEqual(guestOptions(first), guestOptions(next));
+  for (const bad of [first.with(10, "--saved-reopen"), next.with(10, "--saved-first"),
+    first.with(12, "--disconnect-owner"), next.with(11, "--mcp-session"), next.with(2, "forced-stop"),
+    first.slice(0, -1), next.slice(0, -1), next.with(12, "--ordinary-cuda")]) {
+    assert.throws(() => guestOptions(bad), /offline-guest-case/);
+  }
+});
+
+async function publishedStage(data, cuda = false) {
+  const desktop = join(data, "desktop-state"), browser = join(desktop, "browser-session");
+  await mkdir(browser, { recursive: true });
+  await writeFile(join(desktop, "model-execution.v1"), "isolated-cuda\n");
+  const nonce = "9".repeat(32), work = join(data, "native-model"), stage = join(work, nonce);
+  await mkdir(stage);
+  const profile = join(stage, "profile.receipt");
+  await writeFile(profile, (cuda ? "tahtiapuri.cuda." : "tahtiapuri.model.") + nonce);
+  const fileId = async path => {
+    const info = await lstat(path, { bigint: true });
+    return info.dev + ":" + info.ino;
+  };
+  const ticket = join(desktop, "model-stage.v1");
+  const record = ["TAHTIAPURI_MODEL_STAGE_V1", cuda ? "cuda" : "cpu", nonce, await fileId(browser), await fileId(work),
+    await fileId(stage), ...Array.from({ length: cuda ? 21 : 9 }, (_, i) => "1:" + (i + 1)), ""].join("\n");
+  await writeFile(ticket, record);
+  return { desktop, browser, nonce, stage, profile, fileId, ticket, record };
+}
+
+test("CUDA Stop requires the selected active CUDA stage and leaves no retained profile or state", async t => {
+  const { approved, writeJournal } = await backendFixture(t);
+  const { data } = approved;
+  const savedChoice = "isolated-cuda";
+  const request = { ...approved, ownerStop: true, cudaStop: true, savedChoice };
+  const { desktop, browser, nonce, stage, profile, fileId, ticket, record } = await publishedStage(data, true);
+  const mode = join(desktop, "model-execution.v1");
+  const originalCudaStage = await inspectRunningModel(request);
+  assert.equal(originalCudaStage, backendHash(nonce + "/" + (await fileId(stage)).replace(":", "/")));
+  await writeFile(mode, "isolated-cpu\n");
+  await assert.rejects(inspectRunningModel(request), /saved-choice/);
+  await writeFile(mode, "isolated-cuda\n");
+  for (const [field, value] of [[1, "cpu"], [2, "f".repeat(32)], [3, "1:111"], [4, "1:112"], [5, "1:113"], [26, ""]]) {
+    await writeFile(ticket, record.split("\n").with(field, value).join("\n"));
+    await assert.rejects(inspectRunningModel(request), /stop-stage-binding/);
+  }
+  await writeFile(ticket, record);
+  await writeFile(profile, "tahtiapuri.model." + nonce);
+  await assert.rejects(inspectRunningModel(request), /retained-profile-mismatch/);
+  await rm(profile);
+  assert.equal(await inspectRunningModel(request), undefined);
+
+  const { sha, receipt, proof: { originalCpuStage, ...proof } } = forcedStopFixture();
+  const offlineGuest = guestOptions(guestArgs("forced-stop-cuda", "--saved-first", "--infer", "--stop-owner"));
+  const evidence = { ...proof, offlineGuest, scope: "packaged-saved-forced-stop-cuda",
+    savedChoice, savedInference: true, originalCudaStage };
+  assert.deepEqual(validateForcedStop(receipt, sha, evidence), { ownerStop: true, originalJobEmpty: true });
+  for (const change of [{ originalCpuStage }, { originalCudaStage: null }, { scope: "packaged-saved-forced-stop" },
+    { savedChoice: "isolated-cpu" }, { savedInferenceRetry: true }, { offlineGuest: undefined }]) {
+    assert.throws(() => validateForcedStop(receipt, sha, { ...evidence, ...change }), /forced-stop-/);
+  }
+  await writeJournal(["CLEAN", "-", "-", "-", "-", "NONE", "-", "NONE", "-", "-"]);
+  const { paths, empty } = await writeEmptyPlaces(data);
+  await assert.rejects(observeInterruptedData(request), /model-stage-after-close/);
+  await rm(ticket);
+  await rm(browser, { recursive: true });
+  const retained = await observeInterruptedData(request);
+  assert.throws(() => validateForcedStopResidual({ ...evidence, data: retained }), /forced-stop-residual-state/);
+  await rm(stage, { recursive: true });
+  const clean = await observeInterruptedData(request);
+  assert.equal(clean.cudaProfileReceipt, "absent");
+  assert.equal(clean.observingEmpty, true);
+  validateForcedStopResidual({ ...evidence, data: clean });
+  await assertCleanBackend(request, clean);
+  for (const change of [{ cpuProfileReceipt: "absent" }, { cudaProfileReceipt: "recorded" }, { observingEmpty: false }]) {
+    assert.throws(() => validateForcedStopResidual({ ...evidence, data: { ...clean, ...change } }), /forced-stop-residual-state/);
+  }
+  for (const path of paths) {
+    await writeFile(join(path, "places.json"), "{}\n");
+    await assert.rejects(observeInterruptedData(request), /unexpected-observing-state/);
+    await writeFile(join(path, "places.json"), empty);
+  }
+});
+
+async function pendingStopFixture(t) {
+  const { approved, owner, sessions, writeJournal } = await backendFixture(t);
+  const { data } = approved;
+  const { paths, empty } = await writeEmptyPlaces(data);
+  const tag = backendHash(owner[0]).slice(0, 16), run = "7".repeat(32), id = "8".repeat(24);
+  const fields = ["PROFILE_DELETED", run, "Global\\Tahtiapuri.Backend." + tag + "." + run,
+    "tahtiapuri.backend." + tag.slice(0, 8) + "." + run, id, "DELETED", "S-1-15-2-1-2-3-4-5-6-7",
+    "RECORDED", "123", "0000000000000001"];
+  await writeJournal(fields);
+  const root = join(sessions, "run-" + run), marker = join(root, "owner.marker");
+  await mkdir(root);
+  const content = "TAHTIAPURI_BACKEND_SESSION_V1\n" + run + "\n" + approved.backendPackageDigest + "\n";
+  await writeFile(marker, content);
+  const { desktop, profile, fileId, ticket, record } = await publishedStage(data);
+  const witness = join(desktop, "model-stop.v1");
+  const session = backendHash(["TAHTIAPURI_DESKTOP_BACKEND_SESSION_V1", run, id, fields[8], fields[9], ""].join("\n"));
+  const body = ["TAHTIAPURI_MODEL_STOP_V1", "a".repeat(64), await fileId(ticket), await fileId(profile),
+    "1:10", "b".repeat(64), session, record].join("\n");
+  await writeFile(witness, body + backendHash(body) + "\n");
+  const original = await inspectStopMarker(approved);
+  const observe = () => observePendingStop(approved, original);
+  return { approved, observe, original, content, marker, desktop, witness, body, paths, empty, fields, writeJournal };
+}
+
+test("pending Stop requires unchanged session marker identity, journal, browser, records and both empty places", async t => {
+  const { approved, observe, original, content, marker, desktop, witness, body, paths, empty, fields, writeJournal } = await pendingStopFixture(t);
+  const state = await observe();
+  assert.deepEqual(await observePendingStop(approved, state), state);
+  assert.equal(state.markerSha256, backendHash(content));
+  assert.equal(state.markerIdentity, original.markerIdentity);
+  assert.equal(state.backendPhase, "PROFILE_DELETED");
+  assert.equal(state.cpuProfileReceipt, "recorded");
+  await assert.rejects(observeInterruptedData({ ...approved, ownerStop: true }), /model-stage-after-close/);
+  await assert.rejects(assertCleanBackend(approved), /backend-not-clean/);
+  for (const [field, value] of [[0, "CLEAN"], [0, "RUNNING"], [1, "0".repeat(32)], [5, "OWNED"],
+    [7, "NONE"], [8, "456"]]) {
+    await writeJournal(fields.with(field, value));
+    await assert.rejects(observe(), /stop-backend-session|backend-active-record|stop-witness-binding/);
+  }
+  await writeJournal(fields);
+  for (const path of paths) {
+    await writeFile(join(path, "places.json"), "{}\n");
+    await assert.rejects(observe(), /unexpected-observing-state/);
+    await writeFile(join(path, "places.json"), empty);
+  }
+  for (const file of [join(desktop, "desktop-session.lock"), join(marker, "../extra"), join(approved.data, "mcp")]) {
+    await writeFile(file, "held");
+    await assert.rejects(observe(), /interrupted-lock-present|stop-session-remains|unexpected-mcp-state/);
+    await rm(file);
+  }
+  await writeFile(witness, body + "0".repeat(64) + "\n");
+  await assert.rejects(observe(), /stop-witness-binding/);
+  await writeFile(witness, body + backendHash(body) + "\n");
+  const browser = join(desktop, "browser-session");
+  await rename(browser, browser + "-saved");
+  await assert.rejects(observe(), { code: "ENOENT" });
+  await mkdir(browser);
+  await assert.rejects(observe(), /stop-stage-binding/);
+  await rm(browser, { recursive: true });
+  await rename(browser + "-saved", browser);
+  await rename(marker, join(desktop, "saved-marker"));
+  await writeFile(marker, content);
+  await assert.rejects(observe(), /stop-marker-changed/);
+});
+
+test("reopen reconciles the precise session removal failure against the same package and pending state", async t => {
+  const { receipt, proof } = forcedStopFixture();
+  const offlineGuest = guestOptions(guestArgs("forced-stop-reopen", "--saved-first", "--infer", "--stop-owner"));
+  const binding = { schema: 1, operatorConfirmed: true, offlineGuest, savedChoice: "isolated-cuda", savedInference: true,
+    buildManifestSha256: offlineGuest.manifest, launcherSha256: offlineGuest.launcher, packagePinsSha256: offlineGuest.packagePins,
+    sourceApprovalSha256: "1".repeat(64), appPayloadSha256: "2".repeat(64),
+    modelPin: { sha256: "3".repeat(64) }, weatherPin: { sha256: offlineGuest.weather } };
+  const nativeReceipt = { ...receipt, nativeStageHex: Buffer.from("session-remove").toString("hex"), nativeCode: 32 };
+  const { observe } = await pendingStopFixture(t);
+  const data = await observe();
+  const first = { ...binding, ...proof, originalCpuStage: data.stageIdentity, scope: "packaged-saved-forced-stop", passed: true,
+    spawnedMs: 0, firstStdoutMs: 1, firstStderrMs: null, stdoutEof: true, stderrEof: true,
+    exit: { code: 1, signal: null, ms: 5 }, close: { code: 1, signal: null, ms: 6 },
+    jobCleanup: "empty-observed", residualState: "retry-pending", data,
+    application: { ownerStop: true, originalJobEmpty: true }, nativeReceipt,
+    nativeFailure: { stage: "session-remove", code: 32 }, stderrHex: "",
+    stdoutHex: Buffer.from('{"type":"desktop-launcher-ready","protocol":1}\n' + JSON.stringify(nativeReceipt) + "\n").toString("hex") };
+  const next = { ...binding, scope: "packaged-saved-reopen", savedInferenceRetry: true,
+    spawnedMs: null, firstStdoutMs: null, firstStderrMs: null, stdoutEof: false, stderrEof: false,
+    readyMs: null, nativeReceiptMs: null, firstFailure: null, frames: [], exit: null, close: null,
+    forced: false, killReturned: null, cleanupUnknown: false, jobCleanup: "not-started", passed: false };
+  validateCpuFirstRun(first, next, data);
+  assert.throws(() => validateForcedStop(nativeReceipt, offlineGuest.launcher, proof), /forced-stop-native-proof/);
+  for (const mutation of [{ nativeReceipt: receipt }, { nativeReceipt: { ...nativeReceipt, nativeCode: 5 } },
+    { nativeReceipt: { ...nativeReceipt, activeProcesses: 1 } }, { nativeReceipt: { ...nativeReceipt, nativeStageHex: "" } },
+    { jobCleanup: "unknown" }, { residualState: "no-retained-stage" }, { originalCpuStage: "9".repeat(64) },
+    { savedInferenceRetry: true }, { savedChoice: "isolated-cpu" }, { launcherSha256: "9".repeat(64) },
+    { offlineGuest: { ...offlineGuest, attempt: cancelledJobId } }, { stdoutHex: "" }, { savedMcpSession: true }]) {
+    assert.throws(() => validateCpuFirstRun({ ...first, ...mutation }, next, data));
+  }
+  assert.throws(() => validateCpuFirstRun(first, next, { ...data, markerIdentity: "5".repeat(64) }), /cpu-first-cleanup/);
 });

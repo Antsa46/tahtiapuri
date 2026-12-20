@@ -42,8 +42,8 @@ function New-PilotTestRun {
     }
 }
 
-function Assert-PilotOutputRejected($Trial) {
-    try { Assert-ModelPilotOutput -Run $Trial }
+function Assert-PilotOutputRejected($Trial, [switch]$OwnerStop, [switch]$RetryPending) {
+    try { Assert-ModelPilotOutput -Run $Trial -OwnerStop:$OwnerStop -RetryPending:$RetryPending }
     catch {
         if ($_.Exception.Message -cne 'pilot-copy-output') { throw }
         return
@@ -115,3 +115,97 @@ foreach ($change in @(
     & $change
     Assert-PilotOutputRejected $trial
 }
+
+$stopNotice = '{"progress":"native-launcher-ready","action":"Wait for the guest UI driver to confirm CPU inference. Do not close the window."}'
+$cudaNotice = $stopNotice.Replace('CPU inference','CUDA inference')
+Assert-ModelPilotDriverOutput -Text "$cudaNotice`n$status`n" -OwnerStop -CudaStop
+Assert-ModelPilotDriverOutput -Text "$cudaNotice`r`n$status`r`n" -OwnerStop -CudaStop
+Assert-ModelPilotDriverOutput -Text "$stopNotice`n$status`n" -OwnerStop
+Assert-ModelPilotDriverOutput -Text "$stopNotice`r`n$status`r`n" -OwnerStop
+foreach ($stop in $true,$false) {
+    $wrong = if ($stop) { $notice } else { $stopNotice }
+    try { Assert-ModelPilotDriverOutput -Text "$wrong`n$status`n" -OwnerStop:$stop }
+    catch {
+        if ($_.Exception.Message -cne 'pilot-copy-stream') { throw }
+        continue
+    }
+    throw 'Wrong scenario notice accepted'
+}
+
+$stopLine = $launcherLine.Replace('"normal":true','"normal":false').Replace('"failure":0','"failure":6')
+$stopLine = $stopLine.Replace('"nodeExitCode":0','"nodeExitCode":42').Replace('OWNER','')
+$stopLine = $stopLine.Replace('"terminationRequested":false','"terminationRequested":true')
+$stopLine = $stopLine.Replace('"terminationSucceeded":false','"terminationSucceeded":true')
+function New-StopOutput([string]$Line) {
+    return [pscustomobject]@{
+        application=[pscustomobject]@{ownerStop=$true;originalJobEmpty=$true}
+        nativeReceipt=(ConvertFrom-Json -InputObject $Line)
+        stdoutHex=(ConvertTo-PilotTestHex ($readyLine + $Line))
+    }
+}
+$trial = New-StopOutput $stopLine
+Assert-ModelPilotOutput -Run $trial -OwnerStop
+Assert-PilotOutputRejected $trial
+Assert-PilotOutputRejected (New-PilotTestRun) -OwnerStop
+foreach ($bad in @(
+    $stopLine.Replace('"normal":false','"normal":true'),
+    $stopLine.Replace('"failure":6','"failure":5'),
+    $stopLine.Replace('"nodeExitCode":42','"nodeExitCode":1'),
+    $stopLine.Replace('"terminationRequested":true','"terminationRequested":false'),
+    $stopLine.Replace('"terminationSucceeded":true','"terminationSucceeded":false'),
+    $stopLine.Replace('"totalProcesses":15','"totalProcesses":16'),
+    $stopLine.Replace('"stdoutHex":""','"stdoutHex":"00"'),
+    $stopLine.Replace('"stderrHex":""','"stderrHex":"00"')
+)) {
+    Assert-PilotOutputRejected (New-StopOutput $bad) -OwnerStop
+}
+$trial = New-StopOutput $stopLine
+$trial.application | Add-Member -NotePropertyName extra -NotePropertyValue 0
+Assert-PilotOutputRejected $trial -OwnerStop
+$trial = New-StopOutput $stopLine
+$trial.stdoutHex = ConvertTo-PilotTestHex ($readyLine + $stopLine.Replace('"failure":6','"failure":6,"failure":6'))
+Assert-PilotOutputRejected $trial -OwnerStop
+
+$pendingStatus = '{"passed":true,"stage":null,"nativeStage":"session-remove","nativeCode":32}'
+$pendingText = "$stopNotice`n$pendingStatus`n"
+Assert-ModelPilotDriverOutput -Text $pendingText -OwnerStop -RetryPending
+Assert-ModelPilotDriverOutput -Text "$stopNotice`r`n$pendingStatus`r`n" -OwnerStop -RetryPending
+foreach ($options in @(
+    @{Text=$pendingText;OwnerStop=$true},
+    @{Text=$pendingText;RetryPending=$true},
+    @{Text="$cudaNotice`n$status`n";CudaStop=$true},
+    @{Text="$cudaNotice`n$status`n";OwnerStop=$true},
+    @{Text="$stopNotice`n$status`n";OwnerStop=$true;CudaStop=$true},
+    @{Text="$cudaNotice`n$pendingStatus`n";OwnerStop=$true;RetryPending=$true;CudaStop=$true},
+    @{Text="$notice`n$status`n";RetryPending=$true},
+    @{Text="$stopNotice`n$status`n";OwnerStop=$true;RetryPending=$true},
+    @{Text="$notice`n$pendingStatus`n";OwnerStop=$true;RetryPending=$true},
+    @{Text=$pendingText.Replace('session-remove','session-close');OwnerStop=$true;RetryPending=$true},
+    @{Text=$pendingText.Replace('32','0');OwnerStop=$true;RetryPending=$true}
+)) {
+    try { Assert-ModelPilotDriverOutput @options }
+    catch {
+        if ($_.Exception.Message -cne 'pilot-copy-stream') { throw }
+        continue
+    }
+    throw 'Unexpected pending Stop driver output accepted'
+}
+
+$pendingLine = $stopLine.Replace('"nativeStageHex":"","nativeCode":0',
+    '"nativeStageHex":"73657373696f6e2d72656d6f7665","nativeCode":32')
+$trial = New-StopOutput $pendingLine
+Assert-ModelPilotOutput -Run $trial -OwnerStop -RetryPending
+Assert-PilotOutputRejected $trial -OwnerStop
+Assert-PilotOutputRejected $trial -RetryPending
+Assert-PilotOutputRejected (New-PilotTestRun) -RetryPending
+foreach ($bad in @(
+    $stopLine,
+    $pendingLine.Replace('73657373696f6e2d72656d6f7665',''),
+    $pendingLine.Replace('"nativeCode":32','"nativeCode":0'),
+    $pendingLine.Replace('"terminationSucceeded":true','"terminationSucceeded":false'),
+    $pendingLine.Replace('"failure":6','"failure":5')
+)) {
+    Assert-PilotOutputRejected (New-StopOutput $bad) -OwnerStop -RetryPending
+}
+$trial.stdoutHex = ConvertTo-PilotTestHex ($readyLine + $stopLine)
+Assert-PilotOutputRejected $trial -OwnerStop -RetryPending

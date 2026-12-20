@@ -5,7 +5,10 @@ on koottu ja luettu takaisin. [Suojattu toimitus ja ikkunan omistajuus](#toimitu
 tarkistettiin erikseen. [Elinkaari ja CPU-peruutus](#elinkaari-ja-cpu-peruutus),
 [uudelleenavaus ja virheestä palautuminen](#cpu-uudelleenavaus-ja-virheestä-palautuminen)
 sekä [vaihto CUDA-ajoon](#vaihto-eristetystä-cpusta-cuda-ajoon)
-läpäisivät verkottomat kokeet. Pakotetun sulun siivous on avoin.
+läpäisivät verkottomat kokeet aiemmalla paketilla.
+[Pakkosulun palautus](#pakkosulun-palautus-yhteispaketissa) muuttaa
+käynnistintä, kahta Mainin tiedostoa ja CUDA-työntekijän käynnistystä.
+Pidä versioiden näyttö erillään.
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
@@ -18,6 +21,116 @@ Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
 Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
+
+## Pakkosulun palautus yhteispaketissa
+
+Käynnistin keskeyttää työn välittömästi. [Sulkuehdot](../../apps/desktop/native/desktop-launcher-contract.h)
+erottavat nimenomaisen Stopin ohjausyhteyden menetyksestä. Palautus
+edellyttää tyhjää prosessiryhmää ja varmennettua omistajuutta ennen
+siivousta. [Backendin palautus](../../apps/backend/native/backend-desktop-recovery.h)
+tarkistaa tallennetun istunnon. Seuraava käynnistys saa jatkaa vain
+vahvistetusta keskeytystilasta. Tuntematon tiedosto estää poiston.
+Osa koonnin lähteistä, käynnistimen kytkentä ja vierasajot ovat vielä
+paikallisia. Sopimus- ja ajuritestit eivät yksin toista työpöytäkoetta.
+
+Ensimmäisen palautuskoonnin 248
+pakettitiedostosta muuttuivat vain Mainin käynnistys ja mallin työtilan
+hallinta. Käynnistin käännettiin erikseen. Sen backend-luettelo vastasi
+backendin omaa luetteloa. Kaksi tarkistusta vahvisti toimituksen samaksi
+ennen kokeita. Mallipainot, SDK ja työntekijöiden ohjelmat säilyivät.
+
+- Isäntä sulki ensimmäisen vertailuvieraan. CPU:n peruutus ja seuraava
+  vastaus toimivat. CUDA-avauksessa jatkovastausta ei saatu. Ajurin Stop
+  jätti virheen `desktop-package-entry` ja keskeytti siivouksen.
+  Sovelluskopion ja tiliprofiilin poisto vieraan sisällä jäi vahvistamatta.
+  Seuraava vertailu päättyi ilman sovelluksen tuloskuittia. Molemmat
+  hylättiin. Kummassakin alkuperäinen vieras suljettiin ja vieraan omat
+  kuuntelijat poistuivat.
+- Erillinen CPU-Stop läpäisi tarkistukset. Käyttöliittymä näytti
+  käynnissä olevan työn ja ajuri havaitsi malliprofiilin kuitin ennen
+  komentoa. Stop säilyi virheenä 6. Noden poistumiskoodi oli 42.
+  Käynnistimen havaitsemista 15 prosessista jäi aktiiviseksi nolla.
+  Backend oli kahdessa tarkistuksessa `CLEAN`, istuntoja ei jäänyt ja
+  mallityötila oli tyhjä. Selainistunto, lukko ja molemmat palautustiedostot
+  puuttuivat. Tallennettu valinta oli edelleen eristetty CUDA. Vieraskopio,
+  tili, profiili, kuuntelijat ja tilapäinen sääntö poistuivat. Isäntä
+  vahvisti vieraan ja ohjausyhteyden sulkeutumisen.
+- Keskeytyskokeessa koetilin oma avoin istuntomerkki pysäytti
+  palautuksen odotetusti (`session-remove`, Windows 32). Backend jäi
+  vaiheeseen `PROFILE_DELETED`. Tarkistukset vahvistivat alkuperäisen
+  istunnon ja sen kuitit ennen uusintaa. Uusinta eteni CUDA-käyttöliittymään
+  asti. Jatkovastaus ja loppusiivous jäivät vahvistamatta. Koe hylättiin.
+  Ajuri havaitsi työtilassa ylimääräisen `scratch/NVIDIA/ComputeCache`-puun.
+  Jo tämä estää normaalin siivouksen. Havainto ei yksin selitä kaikkia
+  aiempien ajojen virheitä. Isäntä vahvisti vieraan päättyneen.
+
+Seuraavassa koonnissa eristetty CUDA-työntekijä poistaa JIT-käännösten
+levyvälimuistin käytöstä vain omassa prosessissaan. Toimitusvertailussa
+muuttuivat CUDA-työntekijä, sen tarkistava välittäjä ja kaksi niitä
+yksilöivää tiedostoa. Käynnistin käännettiin uusille tarkisteille.
+CPU-toimitus ja siivouksen ehdot säilyivät.
+
+- **Keskeytetty siivous ja uudelleenavaus läpäisivät.** Avoin
+  istuntomerkki esti ensimmäisen poiston. Sulkukoodi säilyi, ja
+  [koeajuri](../../tests/e2e/isolation/run-desktop-launcher-app.mjs)
+  varmisti edelleen saman keskeneräisen istunnon ennen toista avausta.
+  Käynnistin viimeisteli palautuksen ja ohjelma avautui käyttäjän valitsemalla
+  eristetyllä CUDA-ajolla. Peruutuksen jälkeen uusi kysymys sai odotetun
+  vastauksen. Valmis vastaus ilmoitti kaksi GPU-kerrosta. Normaali sulku
+  jätti backendin tilaan `CLEAN` ja mallityötilan tyhjäksi. Koetili,
+  profiili, kopio, kuuntelijat, tilapäissääntö ja vieras poistuivat.
+- Ensimmäiset erilliset CUDA- ja CPU-sulkukokeet pysähtyivät
+  ikkunatarkistukseen ennen Stop-komentoa. Kummankin vieras ja ohjausyhteys
+  sulkeutuivat. Kopion ja profiilin poisto vieraan sisällä jäi osoittamatta.
+- Kun ajuri odotti oman ikkunan aktivoitumista ennen syöttöä ja tarkisti
+  ikkunan uudelleen, CPU-sulku läpäisi myös tässä koonnissa. CUDA-sulussa
+  alkuperäinen prosessiryhmä tyhjeni, mutta avaus päättyi
+  jakovirheeseen 32. Kohde ja lukituksen syy jäivät tuntemattomiksi.
+  Isäntä sulki vieraan. Sovelluksen siivousta ei hyväksytty.
+
+Kolmas koonti erotti tiedoston ja hakemiston avausvirheet. CUDA-Stop
+pysäytti 15 prosessin ryhmän. Aktiivisia jäi nolla. Hakemiston avaus
+epäonnistui jakovirheeseen 32. Ajossa ei selvinnyt, mikä piti hakemistoa
+varattuna. Vieras, sen kuuntelijat ja ohjausyhteys sulkeutuivat.
+Vieraan sisäinen siivous jäi kesken ja koe hylättiin.
+
+Neljännessä koonnissa muuttui vain käynnistin. Jakovirheen jälkeen se
+voi yrittää avata uudelleen ennalta yksilöidyn tiedoston tai hakemiston
+samassa mallityötilassa. Alkuperäinen aikaraja säilyy. Ylähakemisto pysyy
+lukittuna. Tunniste, oikeudet ja sisältö tarkistetaan ennen poistoa.
+Varausviive ei pidennä työn pysäytystä. Ohjauskuitit jäävät uusinnan
+ulkopuolelle. Paketin 248 sovellustiedostoa säilyivät ennallaan.
+
+- **CPU- ja CUDA-pakkosulut läpäisivät** erillisissä verkottomissa
+  vieraissa samalla käynnistimellä. Molemmissa työ oli näkyvästi käynnissä
+  ja ajuri tarkisti ajotapaan sidotun profiilikuitin. Stop päätti
+  prosessiryhmän. Aktiivisia jäi nolla kummankin ajon 15 prosessista.
+  Lopputulos säilyi pakkosulkuna. Backend oli tilassa `CLEAN`.
+  Mallityötila oli tyhjä ja tallennettu valinta säilyi. Molemmissa ajoissa
+  vahvistettiin myös testikopion, tilin, profiilin, kuuntelijoiden,
+  tilapäissäännön ja vieraan poistuminen sekä ohjausyhteyden sulkeutuminen.
+- **Keskeytetty palautus läpäisi samalla paketilla.** Kolmannessa vieraassa
+  ajuri piti CPU-istunnon merkkiä varattuna. Stop päätti prosessiryhmän
+  ja palautus pysähtyi suunnitellusti kohtaan `session-remove` (32).
+  Välitila oli `PROFILE_DELETED`. Kun ajuri vapautti merkin, seuraava
+  käynnistys samassa vieraassa viimeisteli saman istunnon siivouksen.
+  Ohjelma avautui tallennetulla CUDA-valinnalla. Käyttäjäpolun peruutus ja
+  uusi vastaus onnistuivat. Lopuksi 20 prosessista oli aktiivisena nolla,
+  backend oli tilassa `CLEAN` ja mallityötila oli tyhjä. Myös vieraan
+  sisäinen siivous, vieraan sulku ja ohjausyhteyden päättyminen vahvistettiin.
+
+Sulkusopimuksen 74 testiä läpäisivät kummallakin käännösvalinnalla.
+Työpöydän testejä läpäisi 57. Ulkoista omistajaa edellyttäneet 12
+tapausta jätettiin ajamatta. Node-ajurin 34 testiä läpäisivät.
+PowerShellin sulkutarkistus hyväksyi 22 sallittua ja hylkäsi 341
+virheellistä tapausta. Tulosteen tarkistuksen testit läpäisivät.
+
+Sulkukoe ei yksin osoita laskennan vaihetta komennon vastaanottohetkellä.
+Kokeissa ei avattu MCP:tä eikä tehty sääpyyntöä. Nämä tulokset eivät
+osoita osakohtaisia verkkoestoja tai isännän palautumista sähkökatkosta.
+Ennen Stop-kuitin syntyä kadonnut käynnistin jättää epäselvän tilan
+selvitettäväksi. Pidä virheestä palautuminen, laskennan aikainen peruutus
+ja tavallinen sulku omana näyttönään kullakin muuttuneella ajotavalla.
 
 ## Yhteispaketin tarkistus
 
@@ -177,8 +290,9 @@ ajolukon, ohjauksen ja koetilin poissaolo. Node-testisarjoissa läpäistiin
 40 testiä. PowerShellin sulkutarkistus hyväksyi 17 sallittua ja hylkäsi
 219 virheellistä tapausta.
 
-CUDA-virheestä palautuminen, pakotettu sulku ja osakohtaiset rajat
-tarvitsevat vielä näyttöä. MCP:n oletustila ei osoita avatun yhteyden
+Tällä vertailukoonnilla CUDA-virheestä palautuminen, pakotettu sulku ja
+osakohtaiset rajat jäivät avoimiksi. [Pakkosulku](#pakkosulun-palautus-yhteispaketissa)
+tarkistettiin uudella koonnilla. MCP:n oletustila ei osoita avatun yhteyden
 sulkeutumista. Sääluvan vaihto ja peruutus arvioidaan erikseen.
 
 ## Koontiero illan katsauksen jälkeen

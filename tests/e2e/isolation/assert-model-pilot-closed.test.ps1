@@ -445,4 +445,204 @@ foreach ($mutate in @(
     }
     throw ('Accepted inconsistent CPU to CUDA reopen receipt: ' + $mutate)
 }
+function New-StopTrial {
+    $trial = New-OfflineTrial -Single
+    $trial.Mode = 'forced-stop'
+    $run = $trial.Cases[0].runner
+    $run.offlineGuest.scenario = $trial.Mode
+    $run.scope = 'packaged-saved-forced-stop'
+    $run.PSObject.Properties.Remove('savedInferenceRetry')
+    $run | Add-Member -NotePropertyMembers @{
+        startedAt='2026-01-01T10:00:00.000Z'; stdoutHex='00'
+        originalCpuStage='8'*64; ownerStopRequestedMs=33; residualState='no-retained-stage'
+    }
+    $run.frames += [pscustomobject]@{sequence=3;operation=3;sentMs=34;callbackMs=35;succeeded=$true}
+    $run.application = [pscustomobject]@{ownerStop=$true;originalJobEmpty=$true}
+    $run.data = [pscustomobject]@{
+        backendPhase='CLEAN'; backendSessionsEmpty=$true; backendSessionSha256=$null
+        backendJournalSha256='9'*64; backendOwnerSha256='a'*64
+        mcpRootAbsent=$true; browserProfileRemoved=$true; sessionLockRemoved=$true
+        retainedModelStages=0; stageIdentity=$null; cpuProfileReceipt='absent'
+    }
+    $run.exit.code = $run.close.code = 1
+    $native = $run.nativeReceipt
+    $native | Add-Member -NotePropertyName stdoutHex -NotePropertyValue ''
+    $native.normal = $false
+    $native.failure = 6
+    $native.nodeExitCode = 42
+    $native.terminationRequested = $native.terminationSucceeded = $true
+    return $trial
+}
+
+$trial = New-StopTrial
+Assert-ModelPilotClosed @trial
+$accepted++
+$run = $trial.Cases[0].runner
+$run.frames = @($run.frames[0], $run.frames[2])
+$run.frames[1].sequence = 2
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial.Mode = 'same-isolated-retry' }, { $trial = New-Trial 'forced-stop' -Single },
+    { $trial.BeforeCpuReopen = $true }, { $trial.Cases *= 2; $trial.Started *= 2 },
+    { $run.offlineGuest.scenario = 'owner-reopen' }, { $run.scope = 'packaged-saved-first' },
+    { $run.savedChoice = 'isolated-cpu' }, { $run.savedInference = $false },
+    { $run | Add-Member -NotePropertyName savedInferenceRetry -NotePropertyValue $false },
+    { $run | Add-Member -NotePropertyName ownerEofRequestedMs -NotePropertyValue 33 },
+    { $run.PSObject.Properties.Remove('originalCpuStage') }, { $run.originalCpuStage = '0'*63 },
+    { $run.frames = @($run.frames[0]) }, { $run.frames[1].operation = 3 },
+    { $run.frames[2].operation = 2 }, { $run.frames[2].succeeded = $false },
+    { $run.ownerStopRequestedMs = 29 }, { $run.ownerStopRequestedMs = 35 },
+    { $run.nativeReceiptMs = 33 }, { $run.application.originalJobEmpty = $false },
+    { $run.application.ownerStop = $false }, { $run.residualState = 'requires-review' },
+    { $run.data.backendPhase = 'RUNNING' }, { $run.data.backendSessionsEmpty = $false },
+    { $run.data.backendSessionSha256 = '1'*64 }, { $run.data.backendJournalSha256 = $null },
+    { $run.data.backendOwnerSha256 = 'A'*64 }, { $run.data.sessionLockRemoved = $false },
+    { $run.data.browserProfileRemoved = $false }, { $run.data.mcpRootAbsent = $false },
+    { $run.data.retainedModelStages = 1 }, { $run.data.cpuProfileReceipt = 'recorded' },
+    { $run.data.stageIdentity = $run.originalCpuStage }, { $run.data | Add-Member -NotePropertyName extra -NotePropertyValue 0 },
+    { $run.nativeReceipt.normal = $true }, { $run.nativeReceipt.failure = 5 },
+    { $run.nativeReceipt.nodeExitCode = 1 }, { $run.nativeReceipt.stdoutHex = '00' },
+    { $run.nativeReceipt.terminationRequested = $false }, { $run.nativeReceipt.terminationSucceeded = $false },
+    { $run.nativeReceipt.totalProcesses = 16 }, { $run.nativeReceipt.activeProcesses = 1 },
+    { $run.exit.code = 0 }, { $run.close.code = 42 }, { $run.passed = $false }
+)) {
+    $trial = New-StopTrial
+    $run = $trial.Cases[0].runner
+    . $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent Stop receipt: ' + $mutate)
+}
+function New-CudaStopTrial {
+    $trial = New-StopTrial
+    $trial.Mode = 'forced-stop-cuda'
+    $run = $trial.Cases[0].runner
+    $run.offlineGuest.scenario = $trial.Mode
+    $run.scope = 'packaged-saved-forced-stop-cuda'
+    $run.PSObject.Properties.Remove('originalCpuStage')
+    $run | Add-Member -NotePropertyName originalCudaStage -NotePropertyValue ('8'*64)
+    $run.data.PSObject.Properties.Remove('cpuProfileReceipt')
+    $run.data | Add-Member -NotePropertyMembers @{cudaProfileReceipt='absent'; observingEmpty=$true}
+    return $trial
+}
+
+$trial = New-CudaStopTrial
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial = New-Trial 'forced-stop-cuda' -Single },
+    { $trial.BeforeStopReopen = $true }, { $trial.BeforeCudaReopen = $true },
+    { $trial.Cases *= 2; $trial.Started *= 2 },
+    { $trial.Mode = 'forced-stop' }, { $run.offlineGuest.scenario = 'forced-stop' },
+    { $run.scope = 'packaged-saved-forced-stop' }, { $run.savedChoice = 'isolated-cpu' },
+    { $run.originalCudaStage = 'A'*64 }, { $run.originalCudaStage = $null },
+    { $run | Add-Member -NotePropertyName originalCpuStage -NotePropertyValue $run.originalCudaStage },
+    { $run.PSObject.Properties.Remove('originalCudaStage')
+      $run | Add-Member -NotePropertyName originalCpuStage -NotePropertyValue ('8'*64) },
+    { $run.data.cudaProfileReceipt = 'recorded' }, { $run.data.observingEmpty = $false },
+    { $run.data | Add-Member -NotePropertyName cpuProfileReceipt -NotePropertyValue 'absent' },
+    { $run.data.PSObject.Properties.Remove('cudaProfileReceipt')
+      $run.data | Add-Member -NotePropertyName cpuProfileReceipt -NotePropertyValue 'absent' },
+    { $run.data.stageIdentity = $run.originalCudaStage }, { $run.data.retainedModelStages = 1 },
+    { $run.residualState = 'retry-pending' }, { $run.nativeReceipt.totalProcesses = 16 },
+    { $run.nativeReceipt.failure = 5 }, { $run.frames[2].operation = 2 },
+    { $trial = New-StopTrial; $cpu = $trial.Cases[0].runner
+      $cpu.PSObject.Properties.Remove('originalCpuStage')
+      $cpu | Add-Member -NotePropertyName originalCudaStage -NotePropertyValue ('8'*64) }
+)) {
+    $trial = New-CudaStopTrial
+    $run = $trial.Cases[0].runner
+    . $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent CUDA Stop receipt: ' + $mutate)
+}
+
+function New-StopReopenTrial([switch]$Single) {
+    $trial = New-StopTrial
+    $trial.Mode = 'forced-stop-reopen'
+    $first = $trial.Cases[0].runner
+    $first.offlineGuest.scenario = $trial.Mode
+    $first.residualState = 'retry-pending'
+    $first.nativeFailure.stage = 'session-remove'
+    $first.nativeFailure.code = 32
+    $first.nativeReceipt.nativeStageHex = '73657373696f6e2d72656d6f7665'
+    $first.nativeReceipt.nativeCode = 32
+    $first.data = [pscustomobject]@{
+        mcpRootAbsent=$true; browserProfileRemoved=$false; sessionLockRemoved=$true
+        observingEmpty=$true; backendSessionsEmpty=$false; retainedModelStages=1
+        cpuProfileReceipt='recorded'; stageIdentity=$first.originalCpuStage
+        backendPhase='PROFILE_DELETED'; backendProfile='DELETED'; backendProcess='RECORDED'
+        backendJournalSha256='9'*64; backendOwnerSha256='a'*64; backendSessionSha256='b'*64
+        markerSha256='c'*64; markerIdentity='d'*64; stageSha256='e'*64
+        stopSha256='f'*64; browserIdentity='0'*64
+    }
+    if (!$Single) {
+        $pair = New-OfflineTrial -CudaReopen
+        $trial.Started += ,$pair.Started[1]
+        $trial.Cases += ,$pair.Cases[1]
+        $trial.Cases[1].runner.offlineGuest.scenario = $trial.Mode
+    }
+    return $trial
+}
+
+$trial = New-StopReopenTrial -Single
+Assert-ModelPilotClosed @trial -BeforeStopReopen
+$accepted++
+$trial = New-StopReopenTrial
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial = New-StopReopenTrial -Single },
+    { $trial = New-StopReopenTrial -Single; $trial.BeforeCudaReopen = $true },
+    { $trial = New-StopTrial; $trial.BeforeStopReopen = $true },
+    { $trial = New-OfflineTrial -Single -CudaReopen; $trial.BeforeStopReopen = $true },
+    { $trial.BeforeStopReopen = $true }, { $trial.BeforeCpuReopen = $false },
+    { $trial.Mode = 'forced-stop' }, { $trial.Mode = 'isolated-cpu-cuda-reopen' },
+    { $trial.Cases[0].remaining = @() }, { $trial.Cases[0].remaining = @('browser') },
+    { $first.offlineGuest.scenario = 'forced-stop' }, { $first.scope = 'packaged-saved-first' },
+    { $first.savedChoice = 'isolated-cpu' }, { $first.residualState = 'no-retained-stage' },
+    { $first.frames[2].operation = 2 }, { $first.application.originalJobEmpty = $false },
+    { $first.nativeFailure.stage = $null }, { $first.nativeFailure.code = '32' },
+    { $first.nativeFailure | Add-Member -NotePropertyName extra -NotePropertyValue 0 },
+    { $first.nativeReceipt.nativeStageHex = '' }, { $first.nativeReceipt.nativeCode = 0 },
+    { $first.nativeReceipt.terminationSucceeded = $false }, { $first.nativeReceipt.failure = 0 },
+    { $first.data.mcpRootAbsent = $false }, { $first.data.browserProfileRemoved = $true },
+    { $first.data.sessionLockRemoved = $false }, { $first.data.observingEmpty = $false },
+    { $first.data.backendSessionsEmpty = $true }, { $first.data.retainedModelStages = 0 },
+    { $first.data.cpuProfileReceipt = 'absent' }, { $first.data.stageIdentity = '7'*64 },
+    { $first.data.backendPhase = 'CLEAN' }, { $first.data.backendProfile = 'RECORDED' },
+    { $first.data.backendProcess = 'DELETED' }, { $first.data.backendJournalSha256 = 'a'*65 },
+    { $first.data.backendOwnerSha256 = $null }, { $first.data.backendSessionSha256 = 'b'*63 },
+    { $first.data.markerSha256 = 'A'*64 }, { $first.data.markerIdentity = 'g'*64 },
+    { $first.data.stageSha256 = 1 }, { $first.data.stopSha256 = '' }, { $first.data.browserIdentity = $null },
+    { $first.data | Add-Member -NotePropertyName extra -NotePropertyValue $false },
+    { $second.offlineGuest.scenario = 'isolated-cpu-cuda-reopen' }, { $second.scope = $first.scope },
+    { $second.savedChoice = 'isolated-cpu' }, { $second.savedInferenceRetry = $false },
+    { $second.nativeReceipt.nativeCode = 32 }, { $second.nativeFailure.stage = 'session-remove' },
+    { $second.data.backendPhase = 'PROFILE_DELETED' }, { $second.data.browserProfileRemoved = $false },
+    { $second.data.modelWorkEmpty = $false }, { $second.data.backendSessionsEmpty = $false },
+    { $second | Add-Member -NotePropertyName residualState -NotePropertyValue 'retry-pending' }
+)) {
+    $trial = New-StopReopenTrial
+    $first = $trial.Cases[0].runner
+    $second = $trial.Cases[1].runner
+    . $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent Stop and reopen receipt: ' + $mutate)
+}
 [ordered]@{accepted=$accepted;refused=$refused} | ConvertTo-Json -Compress

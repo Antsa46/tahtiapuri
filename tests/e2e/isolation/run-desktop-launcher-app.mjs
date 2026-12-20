@@ -43,24 +43,28 @@ async function directory(path, stage) {
   requireValue(stat.isDirectory() && !stat.isSymbolicLink() && await fs.realpath(path) === path, stage);
 }
 
-async function snapshot(path, maximumBytes, stage) {
-  const initial = await fs.lstat(path);
-  requireValue(initial.isFile() && !initial.isSymbolicLink() && initial.nlink === 1
+async function snapshot(path, maximumBytes, stage, captureId = false) {
+  const options = captureId ? { bigint: true } : undefined;
+  const initial = await fs.lstat(path, options);
+  requireValue(initial.isFile() && !initial.isSymbolicLink() && initial.nlink === (captureId ? 1n : 1)
+    && (!captureId || initial.ino > 0n)
     && initial.size > 0 && initial.size <= maximumBytes && await fs.realpath(path) === path, stage);
-  const same = other => identity.every(field => initial[field] === other[field]);
+  const same = other => identity.every(field => initial[field] === other[field]) &&
+    (!captureId || initial.ctimeNs === other.ctimeNs && initial.mtimeNs === other.mtimeNs);
   const file = await fs.open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
-    requireValue(same(await file.stat()), stage);
-    const bytes = Buffer.alloc(initial.size);
+    requireValue(same(await file.stat(options)), stage);
+    const bytes = Buffer.alloc(Number(initial.size));
     let count = 0;
     while (count < bytes.length) {
       const { bytesRead } = await file.read(bytes, count, bytes.length - count, count);
       if (!bytesRead) break;
       count += bytesRead;
     }
-    requireValue(count === initial.size && same(await file.stat())
-      && same(await fs.lstat(path)) && await fs.realpath(path) === path, stage);
-    return { bytes, sha256: createHash("sha256").update(bytes).digest("hex"), same };
+    requireValue(count === bytes.length && same(await file.stat(options))
+      && same(await fs.lstat(path, options)) && await fs.realpath(path) === path, stage);
+    return { bytes, sha256: createHash("sha256").update(bytes).digest("hex"), same,
+      ...(captureId ? { fileId: initial.dev + ":" + initial.ino } : {}) };
   } finally {
     await file.close();
   }
@@ -150,6 +154,10 @@ export function savedInferenceKind(saved, extra, requestCuda) {
 // this runner. Never select the guest path from a package or its manifest.
 const guestId = "tahtiapuri-desktop-launcher-app-attempt-forecast-v1";
 const cpuCudaScenario = "isolated-cpu-cuda-reopen";
+const stopReopenScenario = "forced-stop-reopen";
+const cudaStopScenario = "forced-stop-cuda";
+const cudaStopScope = "packaged-saved-forced-stop-cuda";
+const stopScenarios = new Set(["forced-stop", stopReopenScenario, cudaStopScenario]);
 export function offlineGuestOptions(args, root, account) {
   if (args[0] !== "--offline-guest") return undefined;
   const [, attempt, scenario, launcher, packagePins, entry, weather, sdk, leaf, manifest, mode, ...extra] = args;
@@ -173,7 +181,8 @@ export function offlineGuestOptions(args, root, account) {
   }
   const expected = scenario === "same-isolated-retry" || scenario === cpuCudaScenario ? ["--infer-retry"]
     : scenario === "owner-reopen" ? ["--infer", first ? "--disconnect-owner" : "--after-disconnect"]
-    : scenario === "forced-stop" && first ? ["--infer", "--stop-owner"]
+    : scenario === stopReopenScenario && !first ? ["--infer-retry"]
+    : first && stopScenarios.has(scenario) ? ["--infer", "--stop-owner"]
     : scenario === "missing-model" && first ? ["--infer"]
     : scenario === "mcp-session" && first ? ["--mcp-session"] : undefined;
   requireValue((first || mode === "--saved-reopen") && expected && extra.length === expected.length + 1 &&
@@ -181,16 +190,16 @@ export function offlineGuestOptions(args, root, account) {
   return guest;
 }
 
-export async function verifyFirstPreference(build, requireCpu) {
+export async function verifyFirstPreference(build, required, cudaStop = false) {
   const state = join(build, "desktop-state");
-  if (requireCpu) await directory(state, "desktop-state-directory");
+  if (required || cudaStop) await directory(state, "desktop-state-directory");
   await requireAbsent(join(state, "model-execution.v1"), "unexpected-first-setting");
-  // Both CPU-only guest cases require the legacy preference.
+  // Only the single CUDA Stop starts with the isolated CUDA preference.
   try {
     const legacy = await snapshot(join(build, "model-execution.v1"), 32, "legacy-test-choice");
-    requireValue(legacy.bytes.equals(Buffer.from("isolated-cpu\n")), "legacy-test-choice");
+    requireValue(legacy.bytes.equals(Buffer.from(cudaStop ? "isolated-cuda\n" : "isolated-cpu\n")), "legacy-test-choice");
   } catch (error) {
-    if (requireCpu || error.code !== "ENOENT") throw error;
+    if (required || cudaStop || error.code !== "ENOENT") throw error;
   }
 }
 
@@ -280,9 +289,12 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     manifestSha256: "da331bb9629a6aa0502e87dc8d8356d58535114e75714f20a4e0d6d4887870f1" }), "ordinary-cuda-sdk-receipt");
   const sdk = ordinaryCuda ? "combined" : ordinaryCpu ? "cpu" : undefined;
   const startClose = guest?.scenario === "isolated-start-close";
-  // Both pairs start from the CPU delivery. savedChoice is the preference
+  // All pairs start from the CPU delivery. savedChoice is the preference
   // expected after the first window closes and throughout the second run.
-  const cpuToCuda = guest?.scenario === cpuCudaScenario;
+  const stopPair = guest?.scenario === stopReopenScenario;
+  const cudaStop = guest?.scenario === cudaStopScenario;
+  const resumeStop = stopPair && mode === "--saved-reopen";
+  const cpuToCuda = guest?.scenario === cpuCudaScenario || resumeStop;
   const cpuReopen = guest?.scenario === "isolated-cpu-reopen" || cpuToCuda;
   const cpuRetry = guest?.scenario === "isolated-cpu-retry" || cpuReopen;
   const savedChoice = startClose || (cpuRetry && !cpuToCuda) ? "isolated-cpu"
@@ -294,8 +306,10 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     const first = readObject(result.bytes);
     if (cpuReopen) firstCpuDigest = result.sha256;
     if (guest) requireValue(exact(first.offlineGuest, guest), "offline-guest-first-run");
-    requireValue(first.scope === (recoverOwner ? "packaged-saved-owner-eof" : "packaged-saved-first") && first.passed === true && first.savedChoice === savedChoice && (first.savedInference === true) === inferSaved
-      && (first.savedInferenceRetry === true) === savedRetry && first.buildManifestSha256 === approvedDigest, "first-run-unproved");
+    const scope = resumeStop ? "packaged-saved-forced-stop" : recoverOwner ? "packaged-saved-owner-eof" : "packaged-saved-first";
+    requireValue(first.scope === scope && first.passed === true && first.savedChoice === savedChoice && (first.savedInference === true) === inferSaved
+      && (resumeStop ? !Object.hasOwn(first, "savedInferenceRetry") : (first.savedInferenceRetry === true) === savedRetry)
+      && first.buildManifestSha256 === approvedDigest, "first-run-unproved");
     if (recoverOwner) {
       validateNative(first.nativeReceipt, executable.sha256, 16, 2 * 1024 ** 3, true);
       requireValue(first.jobCleanup === "empty-observed" && !first.forced && first.close?.code === 1 &&
@@ -305,8 +319,8 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     }
   } else requireValue((await fs.readdir(data)).length === 0, "data-not-empty");
   if (saved) {
-    if (mode === "--saved-first") await verifyFirstPreference(build, startClose || cpuRetry);
-    await requireAbsent(join(build, "desktop-state", "browser-session"), "browser-profile-present");
+    if (mode === "--saved-first") await verifyFirstPreference(build, startClose || cpuRetry || stopPair, cudaStop);
+    if (!resumeStop) await requireAbsent(join(build, "desktop-state", "browser-session"), "browser-profile-present");
     await requireAbsent(join(build, "desktop-state", "desktop-session.lock"), "session-owner-present");
   }
   const approvalPath = "desktop-app-approval.json";
@@ -344,7 +358,7 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
   requireValue(cpuModel || !Object.hasOwn(value, "model"), "unexpected-model-provision");
   return { build, launcher, data, weatherPin, cpuModel, retry, cuda, saved, ordinarySdk: Boolean(sdk), savedChoice, inferSaved, savedRetry, reopen: mode === "--saved-reopen", backendPackageDigest: descriptor.package.digest,
     startClose, cpuRetry, exerciseMcp: mode === "--mcp" || !!mcpModel || savedMcp, savedMcp, mcpModel, sourceApprovalSha256: value.sourceApprovalSha256, appPayloadSha256: value.appPayloadSha256,
-    firstInterruption, cpuReopen, cpuToCuda, firstCpuDigest, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
+    firstInterruption, cpuReopen, cpuToCuda, stopPair, cudaStop, firstCpuDigest, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
 }
 
 function validateApp(hex, supervisorStop = false) {
@@ -369,6 +383,12 @@ async function requireAbsent(path, stage) {
   try { await fs.lstat(path); }
   catch (error) { if (error.code !== "ENOENT") throw error; absent = true; }
   requireValue(absent, stage);
+}
+
+async function requireRecoveryComplete(build) {
+  const state = join(build, "desktop-state");
+  await requireAbsent(join(state, "model-stage.v1"), "model-stage-after-close");
+  await requireAbsent(join(state, "model-stop.v1"), "model-stop-after-close");
 }
 
 export async function validateModelReply(data, retry, cuda) {
@@ -534,7 +554,7 @@ async function verifyMcpThroughClose(approved, evidence) {
 
 // Observe only the terminal and interrupted subset of backend-journal-codec.h.
 // The native recovery owner still verifies Windows identities and the derived SID.
-async function readBackendState(approved, interrupted) {
+async function readBackendState(approved, interrupted, pendingRun) {
   const data = approved.data;
   for (const path of [data, join(data, "backend-state"), join(data, "backend-state/control")])
     await directory(path, "backend-control-directory");
@@ -556,6 +576,8 @@ async function readBackendState(approved, interrupted) {
     && lines[5] === "OWNER_SYSTEM_PROTECTED_MEDIUM_V1" && lines[6] === "CREATION_JOB_LIST_GLOBAL_V1",
   "backend-owner-binding");
   const phase = lines[7];
+  const pending = pendingRun !== undefined;
+  if (pending) requireValue(interrupted && phase === "PROFILE_DELETED" && lines[8] === pendingRun, "stop-backend-session");
   const sessions = join(data, "native-backend/sessions");
   for (const path of [join(data, "native-backend"), sessions]) await directory(path, "backend-sessions-directory");
   const children = await fs.readdir(sessions);
@@ -565,23 +587,27 @@ async function readBackendState(approved, interrupted) {
       [8, 9, 10, 11, 13, 15, 16].every(index => lines[index] === "-"), "backend-not-clean");
     requireValue(children.length === 0, "backend-sessions-remain");
   } else {
-    requireValue(interrupted && (phase === "RUNNING" || phase === "CLOSING"), "backend-not-clean");
+    requireValue(interrupted && (pending || phase === "RUNNING" || phase === "CLOSING"), "backend-not-clean");
     const run = lines[8], identity = lines[11];
     const tag = createHash("sha256").update(owner[1]).digest("hex").slice(0, 16);
     requireValue(/^[a-f0-9]{32}$/.test(run) && /^[a-f0-9]{24}$/.test(identity) &&
       lines[9] === "Global\\Tahtiapuri.Backend." + tag + "." + run &&
       lines[10] === "tahtiapuri.backend." + tag.slice(0, 8) + "." + run &&
-      lines[12] === "OWNED" && /^S-1-15-2(?:-(?:0|[1-9]\d{0,9})){7}$/.test(lines[13]) &&
+      lines[12] === (pending ? "DELETED" : "OWNED") && /^S-1-15-2(?:-(?:0|[1-9]\d{0,9})){7}$/.test(lines[13]) &&
       lines[13].split("-").slice(4).every(part => Number(part) <= 0xffffffff) &&
       lines[14] === "RECORDED" && /^[1-9]\d{0,9}$/.test(lines[15]) && Number(lines[15]) <= 0xffffffff &&
       /^[a-f0-9]{16}$/.test(lines[16]) && lines[16] !== "0".repeat(16), "backend-active-record");
     requireValue(children.length === 1 && children[0] === "run-" + run, "backend-session-binding");
     await directory(join(sessions, children[0]), "backend-session-directory");
-    sessionDigest = createHash("sha256").update(run + "\n" + identity).digest("hex");
+    const binding = pending
+      ? ["TAHTIAPURI_DESKTOP_BACKEND_SESSION_V1", run, identity, lines[15], lines[16], ""].join("\n")
+      : run + "\n" + identity;
+    sessionDigest = createHash("sha256").update(binding).digest("hex");
   }
-  return { backendPhase: phase, ...(approved.ownerStop ? {
-    backendJournalSha256: journal.sha256, backendOwnerSha256: marker.sha256, backendSessionSha256: sessionDigest,
-  } : {}) };
+  return { backendPhase: phase, ...(pending ? { backendProfile: lines[12], backendProcess: lines[14] } : {}),
+    ...(approved.ownerStop || pending ? {
+      backendJournalSha256: journal.sha256, backendOwnerSha256: marker.sha256, backendSessionSha256: sessionDigest,
+    } : {}) };
 }
 
 export async function assertCleanBackend(approved, observed) {
@@ -601,6 +627,23 @@ async function savedModelState(data, used) {
   }
   await requireAbsent(work, "unexpected-model-state");
   return { modelStageAbsent: true };
+}
+
+async function verifyEmptyPlaces(data) {
+  const backendData = join(data, "backend-state/data");
+  await directory(backendData, "backend-data-directory");
+  // Migration reserves the legacy source and publishes the same empty envelope.
+  const state = { revision: 0, places: [], activePlaceId: null };
+  const sha256 = createHash("sha256").update(JSON.stringify(state)).digest("hex");
+  const empty = Buffer.from(JSON.stringify({ schemaVersion: 1, state, sha256 }) + "\n");
+  for (const root of [data, backendData]) {
+    const observing = join(root, "observing");
+    await directory(observing, "observing-directory");
+    const entries = await fs.readdir(observing);
+    requireValue(entries.length === 1 && entries[0] === "places.json", "unexpected-observing-members");
+    const places = await snapshot(join(observing, "places.json"), 32768, "observing-envelope");
+    requireValue(places.bytes.equals(empty), "unexpected-observing-state");
+  }
 }
 
 export async function validateData(approved, mcpJobId) {
@@ -637,24 +680,11 @@ export async function validateData(approved, mcpJobId) {
     }
     await requireAbsent(join(approved.build, "desktop-state", "browser-session"), "browser-profile-after-close");
     await requireAbsent(join(approved.build, "desktop-state", "desktop-session.lock"), "session-lock-after-close");
+    await requireRecoveryComplete(approved.build);
     const mode = await snapshot(join(approved.build, "desktop-state", "model-execution.v1"), 32, "saved-choice");
     requireValue(mode.bytes.equals(Buffer.from(approved.savedChoice + "\n")), "saved-choice");
     if (approved.startClose || approved.cpuRetry) {
-      const backendData = join(data, "backend-state/data");
-      await directory(backendData, "backend-data-directory");
-      // Native migration reserves the legacy source and publishes its exact
-      // empty envelope. No observing place exists, but both files must exist.
-      const state = { revision: 0, places: [], activePlaceId: null };
-      const sha256 = createHash("sha256").update(JSON.stringify(state)).digest("hex");
-      const empty = Buffer.from(JSON.stringify({ schemaVersion: 1, state, sha256 }) + "\n");
-      for (const root of [data, backendData]) {
-        const observing = join(root, "observing");
-        await directory(observing, "observing-directory");
-        const entries = await fs.readdir(observing);
-        requireValue(entries.length === 1 && entries[0] === "places.json", "unexpected-observing-members");
-        const places = await snapshot(join(observing, "places.json"), 32768, "observing-envelope");
-        requireValue(places.bytes.equals(empty), "unexpected-observing-state");
-      }
+      await verifyEmptyPlaces(data);
       const model = await savedModelState(data, approved.cpuRetry);
       for (const leaf of ["packaged-cpu-result.json", "packaged-cuda-result.json", mcpCloseMarker, mcpPeerClosed])
         await requireAbsent(join(data, leaf), "unexpected-start-close-output");
@@ -737,48 +767,71 @@ export function validateNative(result, approvedImageHash, processLimit, sdkCommi
 // Reconcile the first launcher's own proof against this launch and live state.
 export function validateCpuFirstRun(first, next, state) {
   const scenario = next.offlineGuest?.scenario;
-  const choice = scenario === cpuCudaScenario ? "isolated-cuda" : "isolated-cpu";
-  requireValue(first.schema === 1 && first.scope === "packaged-saved-first" &&
-    next.scope === "packaged-saved-reopen" && (scenario === "isolated-cpu-reopen" || scenario === cpuCudaScenario) &&
-    first.savedChoice === choice && next.savedChoice === choice && first.savedInference === true && first.savedInferenceRetry === true &&
+  const pending = scenario === stopReopenScenario;
+  const choice = scenario === cpuCudaScenario || pending ? "isolated-cuda" : "isolated-cpu";
+  const expectedFirst = pending
+    ? first.scope === "packaged-saved-forced-stop" && !Object.hasOwn(first, "savedInferenceRetry") &&
+      first.residualState === "retry-pending" && first.originalCpuStage === state.stageIdentity &&
+      state.backendPhase === "PROFILE_DELETED" && state.backendProfile === "DELETED" && state.backendProcess === "RECORDED" &&
+      next.savedInference === true && next.savedInferenceRetry === true
+    : first.scope === "packaged-saved-first" && first.savedInferenceRetry === true &&
+      (scenario === "isolated-cpu-reopen" || scenario === cpuCudaScenario);
+  requireValue(first.schema === 1 && expectedFirst && next.scope === "packaged-saved-reopen" &&
+    first.savedChoice === choice && next.savedChoice === choice && first.savedInference === true &&
     first.operatorConfirmed === true && first.passed === true, "cpu-first-scope");
   for (const key of ["offlineGuest", "buildManifestSha256", "launcherSha256", "packagePinsSha256",
     "sourceApprovalSha256", "appPayloadSha256", "modelPin", "weatherPin"]) {
     requireValue(Object.hasOwn(next, key) && isDeepStrictEqual(first[key], next[key]), "cpu-first-binding");
   }
   const completed = ["application", "data", "stdoutHex", "stderrHex", "nativeReceipt", "nativeFailure"];
+  if (pending) completed.push("ownerStopRequestedMs", "originalCpuStage", "residualState");
   requireValue(Object.keys(first).every(key => Object.hasOwn(next, key) || completed.includes(key)) &&
     exact(first.data, state) && first.firstFailure === null && first.forced === false &&
     first.killReturned === null && first.cleanupUnknown === false && first.jobCleanup === "empty-observed" &&
     first.stdoutEof === true && first.stderrEof === true && first.firstStderrMs === null && first.stderrHex === "" &&
-    exact(first.nativeFailure, { stage: null, code: 0 }), "cpu-first-cleanup");
+    exact(first.nativeFailure, pending ? { stage: "session-remove", code: 32 } : { stage: null, code: 0 }), "cpu-first-cleanup");
   const times = [first.spawnedMs, first.firstStdoutMs, first.readyMs, first.nativeReceiptMs, first.close?.ms];
   requireValue(times.every((ms, i) => Number.isSafeInteger(ms) && ms >= (i ? times[i - 1] : 0) && ms < cpuPilotDeadlineMs) &&
     Number.isSafeInteger(first.exit?.ms) && first.exit.ms >= 0 && first.exit.ms <= first.close.ms &&
-    [first.exit, first.close].every(event => event.code === 0 && event.signal === null) &&
+    [first.exit, first.close].every(event => event.code === (pending ? 1 : 0) && event.signal === null) &&
     Array.isArray(first.frames) && first.frames.length >= 1 && first.frames.length <= 64 &&
-    first.frames.every((frame, i) => frame.sequence === i + 1 && frame.operation === (i ? 2 : 1) &&
+    first.frames.every((frame, i) => frame.sequence === i + 1 &&
+      frame.operation === (i === 0 ? 1 : pending && i === first.frames.length - 1 ? 3 : 2) &&
       frame.succeeded === true && Number.isSafeInteger(frame.sentMs) && Number.isSafeInteger(frame.callbackMs) &&
       frame.sentMs >= (i ? first.frames[i - 1].sentMs : first.readyMs) && frame.sentMs <= first.nativeReceiptMs &&
       frame.callbackMs >= frame.sentMs && frame.callbackMs <= first.close.ms), "cpu-first-close");
-  const app = validateNative(first.nativeReceipt, next.launcherSha256, 22, 2 * 1024 ** 3);
+  const app = pending ? validateForcedStop(first.nativeReceipt, next.launcherSha256, first)
+    : validateNative(first.nativeReceipt, next.launcherSha256, 22, 2 * 1024 ** 3);
   const ready = '{"type":"desktop-launcher-ready","protocol":1}\n';
   const output = Buffer.from(ready + JSON.stringify(first.nativeReceipt) + "\n");
   requireValue(isDeepStrictEqual(app, first.application) && output.length <= stdoutLimit &&
-    Buffer.from(JSON.stringify(app) + "\n").toString("hex") === first.nativeReceipt.stdoutHex &&
+    (pending || Buffer.from(JSON.stringify(app) + "\n").toString("hex") === first.nativeReceipt.stdoutHex) &&
     output.toString("hex") === first.stdoutHex, "cpu-first-output");
+}
+
+function originalStopStage(evidence) {
+  if (evidence.offlineGuest?.scenario === cudaStopScenario) {
+    requireValue(evidence.scope === cudaStopScope && evidence.savedChoice === "isolated-cuda" &&
+      evidence.savedInference === true && !Object.hasOwn(evidence, "savedInferenceRetry") &&
+      !Object.hasOwn(evidence, "originalCpuStage"), "forced-stop-cuda-binding");
+    return evidence.originalCudaStage;
+  }
+  requireValue(evidence.scope !== cudaStopScope && !Object.hasOwn(evidence, "originalCudaStage"), "forced-stop-cpu-binding");
+  return evidence.originalCpuStage;
 }
 
 // A successful native stop is a failed application run, never an owner EOF.
 // Require the original launcher's terminal proof before inspecting leftover data.
 export function validateForcedStop(result, launcher, evidence) {
   const { totalProcesses, peakCommitBytes, ...proof } = result;
+  const pending = evidence.offlineGuest?.scenario === stopReopenScenario && evidence.scope === "packaged-saved-forced-stop";
   const limit = 2 * 1024 ** 3;
   requireValue(exact(proof, {
     type: "desktop-launcher-receipt", protocol: 1, complete: true, normal: false, failure: 6,
     creation: 3, nodeSignaled: true, nodeExitCode: 42, activeProcesses: 0, stdoutEof: true,
     stderrEof: true, ownerReaderStopped: true, writerStopped: true, watchdogStopped: true,
-    terminationRequested: true, terminationSucceeded: true, nativeStageHex: "", nativeCode: 0,
+    terminationRequested: true, terminationSucceeded: true,
+    nativeStageHex: pending ? Buffer.from("session-remove").toString("hex") : "", nativeCode: pending ? 32 : 0,
     stdoutHex: "", stderrHex: "", imageLinks: 1, imageSha256: launcher, jobCommitLimit: limit,
   }) && Number.isSafeInteger(totalProcesses) && totalProcesses > 0 && totalProcesses < 16
     && Number.isSafeInteger(peakCommitBytes) && peakCommitBytes > 0 && peakCommitBytes < limit * 3 / 4,
@@ -786,7 +839,7 @@ export function validateForcedStop(result, launcher, evidence) {
   const frames = evidence.frames, stop = frames.at(-1);
   requireValue(evidence.forced === false && evidence.killReturned === null && evidence.cleanupUnknown === false &&
     evidence.firstFailure === null && evidence.ownerEofRequestedMs === undefined && evidence.ownerInputFinishedMs === undefined &&
-    digestPattern.test(evidence.originalCpuStage) && frames.length >= 2 && frames.length <= 64 &&
+    digestPattern.test(originalStopStage(evidence)) && frames.length >= 2 && frames.length <= 64 &&
     frames.every((frame, i) => frame.sequence === i + 1 && frame.succeeded === true &&
       Number.isSafeInteger(frame.sentMs) && Number.isSafeInteger(frame.callbackMs) &&
       frame.sentMs >= (i === 0 ? evidence.readyMs : frames[i - 1].sentMs) &&
@@ -800,9 +853,10 @@ export function validateForcedStop(result, launcher, evidence) {
   return { ownerStop: true, originalJobEmpty: true };
 }
 
-// Read-only evidence about the synthetic CPU stage. A missing receipt is
+// Read-only evidence about the isolated stage. A missing receipt is
 // inconclusive: Windows can create the profile before its receipt is written.
-export async function inspectInterruptedModel(work) {
+export async function inspectInterruptedModel(work, cuda = false) {
+  const key = cuda ? "cudaProfileReceipt" : "cpuProfileReceipt";
   await directory(work, "model-work-directory");
   const entries = await fs.opendir(work);
   let stage;
@@ -810,44 +864,139 @@ export async function inspectInterruptedModel(work) {
     requireValue(!stage && entry.isDirectory() && /^[a-f0-9]{32}$/.test(entry.name), "unexpected-retained-model-stage");
     stage = entry.name;
   }
-  if (!stage) return { retainedModelStages: 0, cpuProfileReceipt: "absent", stageIdentity: null };
+  if (!stage) return { retainedModelStages: 0, [key]: "absent", stageIdentity: null };
   const path = join(work, stage);
   await directory(path, "retained-stage-directory");
   const info = await fs.lstat(path, { bigint: true });
   requireValue(info.isDirectory() && info.ino > 0n, "retained-stage-identity");
   const stageIdentity = createHash("sha256").update([stage, info.dev, info.ino].join("/")).digest("hex");
-  let cpuProfileReceipt = "absent";
+  let profile = "absent";
   try {
     const receipt = await snapshot(join(path, "profile.receipt"), 128, "retained-profile-receipt");
-    requireValue(receipt.bytes.equals(Buffer.from("tahtiapuri.model." + stage)), "retained-profile-mismatch");
-    cpuProfileReceipt = "recorded";
+    const prefix = cuda ? "tahtiapuri.cuda." : "tahtiapuri.model.";
+    requireValue(receipt.bytes.equals(Buffer.from(prefix + stage)), "retained-profile-mismatch");
+    profile = "recorded";
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
   await directory(path, "retained-stage-directory");
   const after = await fs.lstat(path, { bigint: true });
   requireValue(info.dev === after.dev && info.ino === after.ino, "retained-stage-changed");
-  return { retainedModelStages: 1, cpuProfileReceipt, stageIdentity };
+  return { retainedModelStages: 1, [key]: profile, stageIdentity };
+}
+
+const stopDigest = bytes => createHash("sha256").update(bytes).digest("hex");
+
+// The standard guest user holds this existing file without delete sharing.
+// Compare the opened file's full-width Windows identity, even for equal bytes.
+export async function inspectStopMarker(approved, afterExit = false) {
+  const runtime = join(approved.data, "native-backend"), sessions = join(runtime, "sessions");
+  for (const path of [approved.data, runtime, sessions]) await directory(path, "stop-backend-directory");
+  const entries = await fs.readdir(sessions);
+  requireValue(entries.length === 1 && /^run-[a-f0-9]{32}$/.test(entries[0]), "stop-backend-session");
+  const root = join(sessions, entries[0]), run = entries[0].slice(4);
+  await directory(root, "stop-backend-directory");
+  if (afterExit) requireValue(isDeepStrictEqual(await fs.readdir(root), ["owner.marker"]), "stop-session-remains");
+  const marker = await snapshot(join(root, "owner.marker"), 128, "stop-backend-marker", true);
+  requireValue(marker.bytes.equals(Buffer.from(["TAHTIAPURI_BACKEND_SESSION_V1", run,
+    approved.backendPackageDigest, ""].join("\n"))), "stop-backend-marker");
+  return { run, markerSha256: marker.sha256, markerIdentity: stopDigest(marker.fileId) };
+}
+
+async function requireCudaSetting(desktop) {
+  await directory(desktop, "desktop-state-directory");
+  const mode = await snapshot(join(desktop, "model-execution.v1"), 32, "saved-choice");
+  requireValue(mode.bytes.equals(Buffer.from("isolated-cuda\n")), "saved-choice");
+}
+
+async function readPublishedStage(desktop, work, model, cuda = false) {
+  const browser = join(desktop, "browser-session");
+  await directory(browser, "stop-browser");
+  const browserInfo = await fs.lstat(browser, { bigint: true });
+  const browserId = browserInfo.dev + ":" + browserInfo.ino;
+  const workInfo = await fs.lstat(work, { bigint: true });
+  const stage = await snapshot(join(desktop, "model-stage.v1"), 4096, "stop-stage", true);
+  const fields = stage.bytes.toString("latin1").split("\n");
+  // Six header fields, the launcher's fixed member layout, then a trailing newline.
+  const end = 6 + (cuda ? 21 : 9);
+  requireValue((cuda ? model.cudaProfileReceipt : model.cpuProfileReceipt) === "recorded" &&
+    fields.length === end + 1 && fields[end] === "" && fields[0] === "TAHTIAPURI_MODEL_STAGE_V1" &&
+    fields[1] === (cuda ? "cuda" : "cpu") && /^[a-f0-9]{32}$/.test(fields[2]) &&
+    fields[3] === browserId && fields[4] === workInfo.dev + ":" + workInfo.ino &&
+    fields.slice(3, end).every(id => /^\d+:[1-9]\d*$/.test(id)) &&
+    stopDigest(fields[2] + "/" + fields[5].replace(":", "/")) === model.stageIdentity, "stop-stage-binding");
+  return { stage, fields, browserId };
+}
+
+export async function inspectRunningModel(approved) {
+  const work = join(approved.data, "native-model");
+  const model = await inspectInterruptedModel(work, approved.cudaStop);
+  if (!approved.cudaStop) return model.cpuProfileReceipt === "recorded" ? model.stageIdentity : undefined;
+  if (model.cudaProfileReceipt !== "recorded") return;
+  requireValue(approved.ownerStop && approved.savedChoice === "isolated-cuda", "forced-stop-cuda-binding");
+  const desktop = join(approved.build, "desktop-state");
+  await requireCudaSetting(desktop);
+  await readPublishedStage(desktop, work, model, true);
+  return model.stageIdentity;
+}
+
+// The native launcher independently authenticates the whole tree before retry.
+// Read the pending records after close and again just before the second spawn.
+export async function observePendingStop(approved, original) {
+  const desktop = join(approved.build, "desktop-state");
+  await requireCudaSetting(desktop);
+  await requireAbsent(join(desktop, "desktop-session.lock"), "interrupted-lock-present");
+  await requireAbsent(join(approved.data, "mcp"), "unexpected-mcp-state");
+  const { run, markerSha256, markerIdentity } = await inspectStopMarker(approved, true);
+  requireValue(original?.markerSha256 === markerSha256 && original.markerIdentity === markerIdentity,
+    "stop-marker-changed");
+  const backend = await readBackendState(approved, true, run);
+  await verifyEmptyPlaces(approved.data);
+  const work = join(approved.data, "native-model");
+  const model = await inspectInterruptedModel(work);
+  const { stage, fields, browserId } = await readPublishedStage(desktop, work, model);
+  const profile = await snapshot(join(work, fields[2], "profile.receipt"), 128, "stop-profile", true);
+  const stop = await snapshot(join(desktop, "model-stop.v1"), 4096, "stop-witness");
+  const header = stop.bytes.toString("latin1").split("\n", 7);
+  const body = Buffer.concat([Buffer.from(header.join("\n") + "\n"), stage.bytes]);
+  requireValue(header[0] === "TAHTIAPURI_MODEL_STOP_V1" && digestPattern.test(header[1]) &&
+    header[2] === stage.fileId && header[3] === profile.fileId && /^\d+:[1-9]\d*$/.test(header[4]) &&
+    profile.bytes.equals(Buffer.from("tahtiapuri.model." + fields[2])) &&
+    digestPattern.test(header[5]) && header[6] === backend.backendSessionSha256 &&
+    stop.bytes.equals(Buffer.concat([body, Buffer.from(stopDigest(body) + "\n")])), "stop-witness-binding");
+  return { ...backend, ...model, markerSha256, markerIdentity, browserIdentity: stopDigest(browserId),
+    stageSha256: stage.sha256, stopSha256: stop.sha256, browserProfileRemoved: false,
+    mcpRootAbsent: true, sessionLockRemoved: true, backendSessionsEmpty: false, observingEmpty: true };
 }
 
 export async function observeInterruptedData(approved) {
   await requireAbsent(join(approved.data, "mcp"), "unexpected-mcp-state");
+  if (approved.ownerStop) await requireRecoveryComplete(approved.build);
   await requireAbsent(join(approved.build, "desktop-state", "browser-session"), "interrupted-browser-present");
   await requireAbsent(join(approved.build, "desktop-state", "desktop-session.lock"), "interrupted-lock-present");
-  const model = await inspectInterruptedModel(join(approved.data, "native-model"));
+  if (approved.cudaStop) {
+    await requireCudaSetting(join(approved.build, "desktop-state"));
+    await verifyEmptyPlaces(approved.data);
+  }
+  const model = await inspectInterruptedModel(join(approved.data, "native-model"), approved.cudaStop);
   const backend = await readBackendState(approved, true);
-  return { mcpRootAbsent: true, browserProfileRemoved: true, sessionLockRemoved: true, ...model, ...backend };
+  return { mcpRootAbsent: true, browserProfileRemoved: true, sessionLockRemoved: true, ...model, ...backend,
+    ...(approved.cudaStop ? { observingEmpty: true } : {}) };
 }
 
 // An empty native Job says nothing about retained data. The caller must still
 // recheck the backend before it can record a clean shutdown.
 export function validateForcedStopResidual(evidence) {
-  const { originalCpuStage, data } = evidence;
-  requireValue(typeof originalCpuStage === "string" && digestPattern.test(originalCpuStage) && data &&
-    (data.retainedModelStages === 0 ? data.stageIdentity === null : data.stageIdentity === originalCpuStage),
+  const { data } = evidence;
+  const original = originalStopStage(evidence);
+  requireValue(typeof original === "string" && digestPattern.test(original) && data &&
+    (data.retainedModelStages === 0 ? data.stageIdentity === null : data.stageIdentity === original),
   "forced-stop-stage-identity");
   evidence.residualState = "requires-review";
-  requireValue(data.retainedModelStages === 0 && data.cpuProfileReceipt === "absent" &&
+  const absent = evidence.scope === cudaStopScope
+    ? data.cudaProfileReceipt === "absent" && data.observingEmpty === true && !Object.hasOwn(data, "cpuProfileReceipt")
+    : data.cpuProfileReceipt === "absent" && !Object.hasOwn(data, "cudaProfileReceipt");
+  requireValue(data.retainedModelStages === 0 && absent &&
     data.browserProfileRemoved === true && data.sessionLockRemoved === true && data.mcpRootAbsent === true &&
     data.backendPhase === "CLEAN" && data.backendSessionSha256 === null &&
     [data.backendJournalSha256, data.backendOwnerSha256].every(pin => typeof pin === "string" && digestPattern.test(pin)),
@@ -905,6 +1054,7 @@ async function execute(approved, evidence) {
   }
 
   let checkingOwner = false;
+  let originalMarker;
   async function checkOwnerDisconnect() {
     if (evidence.ownerStopRequestedMs !== undefined || checkingOwner || final || evidence.exit || evidence.firstFailure || evidence.ownerEofRequestedMs !== undefined) return;
     checkingOwner = true;
@@ -914,21 +1064,23 @@ async function execute(approved, evidence) {
       const marker = await snapshot(file, 32, approved.ownerStop ? "forced-stop-marker" : "owner-eof-marker");
       requireValue(marker.bytes.equals(Buffer.from(name + "\n")), approved.ownerStop ? "forced-stop-marker-bytes" : "owner-eof-marker-bytes");
       // The visible running state starts before native model preparation is complete.
-      // Wait until the original isolated CPU broker has recorded its own profile.
+      // Wait until the selected isolated broker has recorded its own profile.
       let modelStage;
-      try { modelStage = await inspectInterruptedModel(join(approved.data, "native-model")); }
+      try { modelStage = await inspectRunningModel(approved); }
       catch (error) {
         if (error.code === "EBUSY") return;
         throw error;
       }
-      if (modelStage.cpuProfileReceipt !== "recorded") return;
+      if (!modelStage) return;
       if (approved.ownerStop) {
         await checkStopControls();
+        if (approved.stopPair) originalMarker = await inspectStopMarker(approved);
         requireValue(marker.same(await fs.lstat(file)), "forced-stop-marker-changed");
       }
       if (final || evidence.exit || evidence.firstFailure) return;
       stopHeartbeat();
-      evidence.originalCpuStage = modelStage.stageIdentity;
+      if (approved.cudaStop) evidence.originalCudaStage = modelStage;
+      else evidence.originalCpuStage = modelStage;
       if (approved.ownerStop) {
         const requested = offset();
         send(3); // Keep stdin open through the terminal receipt.
@@ -954,7 +1106,8 @@ async function execute(approved, evidence) {
       if (!ready && !final && exact(record, { type: "desktop-launcher-ready", protocol: 1 })) {
         ready = true;
         evidence.readyMs = offset();
-        console.log(JSON.stringify({ progress: "native-launcher-ready", action: approved.ownerStop
+        console.log(JSON.stringify({ progress: "native-launcher-ready", action: approved.cudaStop
+          ? "Wait for the guest UI driver to confirm CUDA inference. Do not close the window." : approved.ownerStop
           ? "Wait for the guest UI driver to confirm CPU inference. Do not close the window." : evidence.operatorConfirmed
           ? "Close the ordinary application window after it becomes visible."
           : approved.cpuModel ? "The test fixture runs one local model prompt before closing." : "The test fixture closes its own window." }));
@@ -1009,11 +1162,13 @@ async function execute(approved, evidence) {
       evidence.recoveryBefore = await observeInterruptedData(approved);
       requireValue(exact(evidence.recoveryBefore, approved.firstInterruption), "interrupted-state-changed");
     } else if (approved.reopen) {
-      const state = await validateData(approved);
+      if (approved.stopPair) await checkStopControls();
+      const state = approved.stopPair ? undefined : await validateData(approved);
       if (approved.cpuReopen) {
         const result = await snapshot(join(approved.build, "app-run-first/result.json"), 131072, "first-result");
         requireValue(result.sha256 === approved.firstCpuDigest, "first-run-changed");
-        validateCpuFirstRun(readObject(result.bytes), evidence, state);
+        const first = readObject(result.bytes);
+        validateCpuFirstRun(first, evidence, approved.stopPair ? await observePendingStop(approved, first.data) : state);
       }
     } else requireValue((await fs.readdir(approved.data)).length === 0, "data-changed");
     requireValue(approved.launcherIdentity(await fs.lstat(approved.launcher))
@@ -1085,6 +1240,12 @@ async function execute(approved, evidence) {
         await checkStopControls();
         evidence.application = validateForcedStop(final, approved.launcherSha256, { ...evidence, close });
         evidence.residualState = "unverified";
+        if (approved.stopPair) {
+          evidence.data = await observePendingStop(approved, originalMarker);
+          requireValue(evidence.data.stageIdentity === evidence.originalCpuStage, "forced-stop-stage-identity");
+          evidence.residualState = "retry-pending";
+          return;
+        }
         evidence.data = await observeInterruptedData(approved);
         validateForcedStopResidual(evidence);
         await assertCleanBackend(approved, evidence.data);
@@ -1147,7 +1308,7 @@ async function main() {
     extra.length === 2 && extra[0] === "--infer" && extra[1] === "--disconnect-owner";
   const recoverOwner = mode === "--saved-reopen" && requestCuda === "--isolated-cuda" &&
     extra.length === 2 && extra[0] === "--infer" && extra[1] === "--after-disconnect";
-  const ownerStop = guest?.scenario === "forced-stop";
+  const ownerStop = mode === "--saved-first" && stopScenarios.has(guest?.scenario);
   if (ownerEof || recoverOwner || ownerStop) extra.pop();
   // Only offlineGuestOptions admits the CPU-only retry, never the general saved CLI.
   const inferenceKind = guest?.scenario === "isolated-cpu-retry" || guest?.scenario === "isolated-cpu-reopen"
@@ -1167,7 +1328,7 @@ async function main() {
   const run = join(approved.build, saved ? (mode === "--saved-first" ? "app-run-first" : "app-run-reopen") : "app-run");
   await fs.mkdir(run); // Exclusive attempt marker, including interrupted/failed runs.
   const evidence = {
-    schema: 1, scope: ownerStop ? "packaged-saved-forced-stop" : ownerEof ? "packaged-saved-owner-eof" : recoverOwner ? "packaged-saved-after-owner-eof" : saved ? "packaged-" + mode.slice(2) : approved.mcpModel ? `packaged-app-${approved.cuda ? "cuda" : "cpu"}-mcp-${approved.mcpModel}` : approved.cuda && approved.retry ? "packaged-app-cuda-cancel-retry" : approved.cuda ? "packaged-app-cold-start-cuda" : approved.retry ? "packaged-app-cpu-cancel-retry" : approved.cpuModel ? "packaged-app-cold-start-cpu" : operator
+    schema: 1, scope: approved.cudaStop ? cudaStopScope : ownerStop ? "packaged-saved-forced-stop" : ownerEof ? "packaged-saved-owner-eof" : recoverOwner ? "packaged-saved-after-owner-eof" : saved ? "packaged-" + mode.slice(2) : approved.mcpModel ? `packaged-app-${approved.cuda ? "cuda" : "cpu"}-mcp-${approved.mcpModel}` : approved.cuda && approved.retry ? "packaged-app-cuda-cancel-retry" : approved.cuda ? "packaged-app-cold-start-cuda" : approved.retry ? "packaged-app-cpu-cancel-retry" : approved.cpuModel ? "packaged-app-cold-start-cpu" : operator
       ? "packaged-app-cold-start-operator-close" : approved.exerciseMcp
       ? "packaged-app-active-mcp-close" : "packaged-app-cold-start-auto-close",
     ...(guest ? { offlineGuest: guest } : {}),
