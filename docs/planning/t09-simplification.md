@@ -70,14 +70,29 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
 ## Paluu T09:n verkottomaan näyttöön
 
-Jatka S4:ää [työpöytäversion työjärjestyksen](roadmap.md#työpöytäversion-työjärjestys)
-mukaan. Säilytä epäonnistumiset ja suojaukset. Älä rakenna uutta apuohjelmaa,
-jos sovelluksen oma polku antaa saman havainnon.
+Pidä [tarkistettu yhteispaketti](t09-evidence.md#yhteispaketin-tarkistus)
+lähtökohtana. Vertaa lähteitä, toimitettavaa sisältöä ja ajotapaa ennen
+ajoa. Koontitulos ei osoita toimitusta tai käynnistymistä. Kirjaa
+[#33:een](https://github.com/Antsa46/tahtiapuri/issues/33) vain se, mikä
+todella muuttui. Tarkista siivous jokaisen ajon jälkeen.
 
-[Yhteinen koonti 199](t09-evidence.md#yhteisen-koepaketin-työntekijät)
-sitoo työntekijöiden omat havainnot, mallikokeet ja
-[sääkokeet](t09-evidence.md#koonnin-199-sääpyynnöt) samoihin
-sovellustiedostoihin. Säilytä tämä luettelo toimituksen vertailukohtana.
+| Järjestys | Tulos ja yhteys #33:n ehtoihin | Milloin palataan arvioon |
+| --- | --- | --- |
+| 1. Toimitus ja elinkaari (ehto 3, osanäyttö) | Varmista paketin alkuperä, sisältö, oikeudet ja sulun tarkistus. Osoita verkoton käynnistys ja hallittu sulku MCP suljettuna. | Käytetty toimitus- tai siivouspolku olettaa vanhan sisällön, tunniste poikkeaa tai omistajuus jää epäselväksi. |
+| 2. Malli (ehto 1) | Varmista ensin CPU ja sitten CUDA oikealla 4B-mallilla. Tarkista virhe, peruutus ja seuraava pyyntö samassa istunnossa, uudelleenavaus sekä normaali ja pakotettu sulku. | Ajotapaa tai tulosta ei voi yhdistää kyseiseen pakettiin. CPU-asetuksen sisältävä luettelo ei todista CUDA-toimitusta. |
+| 3. Oikeusrajat (ehto 2) | Osoita osien omat tiedosto- ja verkkoestot sekä sääpyynnön luvanvaihto ja peruutus verkottomasti. Varmista erillisessä MCP-kokeessa myös käynnistimen sulku. | Toisen prosessin esto, mittausversio tai pelkkä aikakatkaisu jättää alkuperäisen osan tuloksen auki. |
+| 4. Kokonaisuus (ehto 3) | Tarkastaja vertaa koontia, suojattua toimitusta, S2–S3:n soveltuvuutta, siivousta ja isännän palautumista. Työnjohtaja tarkistaa kaikki kolme ehtoa. | Vieraan sulkeminen yksin jättää isännän tilanteen auki. Selvittämätön jäännös estää jatkon. |
+
+Käytä [työjärjestystä](roadmap.md#työpöytäversion-työjärjestys) ja
+[koontieroa](t09-evidence.md#koontiero-illan-katsauksen-jälkeen) uusintojen
+rajaamiseen. Pidä häiriökokeet verkottomassa kertakäyttöympäristössä.
+Jätä uusi apuohjelma tekemättä, jos sama havainto saadaan sovelluksesta.
+
+### Mitä vertailukoonnista säilyy
+
+[Koonti 199](t09-evidence.md#yhteisen-koepaketin-työntekijät) yhdistää
+työntekijöiden, mallien ja [sääpolun](t09-evidence.md#koonnin-199-sääpyynnöt)
+aiempia havaintoja. Ne koskevat mitattua versiota.
 
 1. [Ohjausputken sulku ja pakkosulku](t09-evidence.md#omistajan-sulku-ja-pakkosulun-palautuminen)
    ovat eri tapahtumia. Hallittu sulku onnistui. Pakkosulku jätti

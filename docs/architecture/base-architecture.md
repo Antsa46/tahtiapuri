@@ -371,9 +371,9 @@ Alla oleva havaittavuuden kokonaisuus sisältää myös myöhemmät osat.
 
 Käyttäjä hyväksyi kohdassa 2 kevyen tähtikartan mukaan ensimmäiseen versioon;
 [tuoterajauksen](../product/project-definition.md) omistaja kirjaa laajuuden.
-D3-Celestial on ensisijainen arvioitava piirtoadapteri. Tavoite on paikallinen
-taivaskupu 2D-projektiona, jossa ovat tähdet, tähdistöviivat, horisontti ja
-ilmansuunnat sekä Kuu ja planeetat.
+[T07:n valittu Canvas 2D -sovitin](sky-map.md#piirtoadapterin-valinta)
+piirtää paikallisen taivaskuvun, tähdet, horisontin ja ilmansuunnat sekä
+Kuun ja planeetat. Tähdistöviivat kuuluvat erilliseen T07-A-työhön.
 Kohteen valinta yhdistää kartan kohdetietoihin ja keskusteluun.
 
 Kartta on rendererin oma näkymä. Backendin sky-moduuli omistaa laskennan ja
@@ -383,7 +383,7 @@ ja aikatietoa. Käynnistyksen nykyhetken kartalla ja illan katsauksella voi olla
 eri ajankohta; nämä merkitään erikseen eikä niiden laskentatuloksia sekoiteta.
 Koko tähtikatalogia ei syötetä mallille.
 
-| Vaihtoehto | Arvio tämän harjoituksen kannalta |
+| Vaihtoehto | Arvio ennen T07:n valintaa |
 | --- | --- |
 | Rajattu oma Canvas-näkymä | Piirtotapa voidaan rajata tarkasti tarpeeseen. Projektion, valinnan ja nimilappujen työ sekä oikeellisuus pitää toteuttaa ja todentaa. |
 | D3-Celestial-sovitin | Valmis karttakirjasto tarjoaa tähtiä, tähdistöjä ja kartan vuorovaikutusta. Sovitettavuus omaan laskentaan, riippuvuudet, offline-toiminta ja aineistojen oikeudet tarkistetaan kokeessa. |
@@ -401,10 +401,8 @@ Jos piirtoadapterilla on oma planeettalaskenta tai etäaineistoja, niistä ei
 tehdä rinnakkaista totuutta tai luvattomia verkkoyhteyksiä.
 Kohteen tunniste ja paikan/ajan konteksti validoidaan ennen työkalukutsua.
 
-Ennen toteutusvalintaa rajataan karttakoe: offline-käynnistys, tunnetun
-havaintopaikan ja ajan tähtipaikat, koordinaatistojen muunnokset, kohdevalinta,
-nimien luettavuus sekä samanaikaisen malliajon sujuvuus.
-D3-Celestialin tarkkaa versiota tai aineistopakettia ei ole hyväksytty tai asennettu.
+[Karttasopimus](sky-map.md) rajaa paikallisen piirron, valinnan ja koenäytön.
+D3-Celestialia tai sen aineistoja ei toimiteta.
 
 Taustalähteet:
 [D3-Celestial](https://github.com/ofrohn/d3-celestial),

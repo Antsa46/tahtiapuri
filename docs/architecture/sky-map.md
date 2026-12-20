@@ -7,7 +7,7 @@ omistaa yleisen oikeusrajan. Paikkojen tallennuksen omistaa [observing](observin
 
 ## Piirtoadapterin valinta
 
-T07 kokeilee omaa rajattua Canvas 2D -sovitinta D3-Celestialin vaihtoehtona.
+T07 käyttää omaa rajattua Canvas 2D -sovitinta.
 Canvas käyttää suoraan backendin laskemia korkeuksia ja atsimuutteja.
 Se ei laske efemeridejä tai lataa omaa tähtikatalogia. React omistaa
 näkymän tilan ja Canvas-adapteri oman piirtoalueensa, kuuntelijan ja sulun.
@@ -143,7 +143,9 @@ Astronomy Engine 2.1.19:n Aurinkokunnan kohteita. Lähde, tekijät,
 CC BY-SA 4.0, rajaus/muunnos ja lähderevisio näytetään kartan aineistotiedoissa.
 Alkuperäinen lisenssiteksti ja muunnostiedot ovat
 [resources/catalogs](../../resources/catalogs/README.md)-puussa.
-Uutta kuvastoa, fonttia, tähdistöviivoja tai lisäaineistoa ei toimiteta.
+T07 ei toimita uutta kuvastoa, fonttia, tähdistöviivoja tai lisäaineistoa.
+[T07-A](https://github.com/Antsa46/tahtiapuri/issues/37) kattaa viivojen
+aineiston, kohdistuksen ja kohdevalinnan erikseen.
 
 Kohdistetut testit kattavat suunnat, korkeudet, horisonttirajan, osumat,
 UTC/DST:n, muuttuvan paikan, validoinnin, aikaleimat ja aineiston virheen.

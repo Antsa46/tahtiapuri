@@ -40,18 +40,10 @@ projektisuunnitelmaan.
 
 ## Kohta 1: tarkoitus ja tavoite
 
-Q1 on vastattu: käyttäjän kuvaama hyöty on keskusteleva, havaintopaikan
-huomioiva illan tilannekatsaus. Kirjaus perustuu käyttäjän vastaukseen;
-ensimmäisen version kaikkia ominaisuuksia ei vielä ole rajattu.
-
-Tavoite: paikallinen tähtiavustaja antaa käynnistyessään käyttäjän
-havaintopaikkaan ja iltaan sidotun katsauksen ja vastaa sen pohjalta
-jatkokysymyksiin.
-
-Käyttäjän havaittavissa oleva onnistumisen merkki: ohjelman avaamisen
-jälkeen hän saa oman havaintopaikkansa illan yleiskuvan ja voi keskustella
-kiinnostavasta kohteesta tai olosuhteesta samassa kontekstissa.
-Numeeriset hyväksymisrajat ja testit tarkennetaan myöhemmissä kohdissa.
+Paikallinen tähtiavustaja antaa käynnistyessään käyttäjän havaintopaikkaan
+ja iltaan sidotun katsauksen. Käyttäjä voi kysyä samasta kohteesta tai
+olosuhteista syöttämättä lähtötietoja uudelleen. [Käyttötapaukset](observing-session-use-cases.md)
+kuvaavat onnistumisen ja poikkeustilanteet.
 
 ## Käyttäjän toivoma sisältö
 
@@ -78,21 +70,22 @@ Tarkat laskenta- ja turvallisuusvastuut omistaa
 
 ## Kohta 2: sovittu ensimmäisen version rajaus
 
-Q2 on vastattu: käyttäjä hyväksyi ehdotetun rajauksen ja kevyen tähtikartan
-mukaanoton. D3-Celestial on ensisijainen arvioitava karttaehdokas.
-Tarkka versio, riippuvuudet ja aineistot arvioidaan ennen käyttöönottoa.
+Kevyt paikallinen tähtikartta kuuluu ensimmäiseen versioon. [Karttasopimus](../architecture/sky-map.md#piirtoadapterin-valinta)
+kuvaa valitun Canvas-toteutuksen. [T07-A](../planning/roadmap.md#p2-paikallinen-tähtilaskenta-ja-kartta)
+täydentää karttaa tähdistöviivoilla.
 
-Ensimmäinen kokonaisuus kattaa:
+Ensimmäiseen versioon kuuluvat seuraavat ominaisuudet.
 
-- Yhden aktiivisen havaintopaikan ja yhden illan kontekstin; asetuksiin
-  tallennetaan muutamia valittavia, nimettyjä paikkoja omilla koordinaateilla.
-- Käynnistyksen katsauksen ja siitä jatkuvan keskustelun.
-- Kohdassa 5 sovitun paikallisesti tallentuvan ja poistettavan keskusteluhistorian,
-  jota malli voi hyödyntää ohjelman rajaamana kontekstina.
-- Kuun ja planeettojen tarkistetut kohdetiedot sekä pilvisyysennusteen.
-- Kevyen paikallisen taivaskartan: tähdet, tärkeät tähdistöviivat,
-  horisontti ja ilmansuunnat, Kuu ja planeetat.
-- Kohteen valinnan kartalta ja saman kohteen tiedot keskustelun tueksi.
+- Käyttäjä voi tallentaa nimettyjä havaintopaikkoja koordinaatteineen.
+  Kerrallaan käytössä on yksi paikka ja yksi ilta.
+- Keskustelu jatkuu käynnistyksen katsauksesta.
+- Keskusteluhistoria tallentuu paikallisesti ja sen voi poistaa.
+  Malli voi hyödyntää ohjelman rajaamaa osaa historiasta.
+- Katsaus hyödyntää Kuun ja planeettojen tarkistettuja tietoja sekä
+  saatavilla olevaa pilvisyysennustetta.
+- Kartalla näkyvät tähdet, tärkeät tähdistöviivat, horisontti,
+  ilmansuunnat, Kuu ja planeetat.
+- Käyttäjä voi valita kohteen kartalta ja keskustella samasta kohteesta.
 
 Laaja planetaario, yksityiskohtainen maisema, taivaskuvien suoratoisto,
 kaukoputkiohjaus sekä kattavat satelliitti- ja komeettaluettelot jätetään
