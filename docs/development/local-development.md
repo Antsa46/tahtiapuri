@@ -36,13 +36,14 @@ build ja start eivät lataa mallia, binäärejä tai käännä natiivimoottoria.
 Asetusten mallikansiovalitsin ei vielä kuulu runkoon.
 
 Kehityksen natiivi main-entrypoint tukee nyt CPU:ta; CUDA-pyyntö hylätään.
-Ensimmäinen kysymys tarkistaa ja lataa mallin. Jokainen natiivin sovittimen
+Ensimmäinen mallityö tarkistaa ja lataa mallin. Jokainen natiivin sovittimen
 työ saa tuoreen prosessin, joka sulkeutuu työn jälkeen. Asetusten ajotapavalinta
 on vielä jatkotyötä. Vanha SDK:n CPU-/CUDA-polku säilyy erillisissä
 koefixtuureissa; sen taustan vaihto sulkee vanhan työntekijän ennen uuden
 käynnistystä. CUDA- tai eristysvirhe ei aktivoi varareittiä.
 Jokainen kysymys on vielä itsenäinen, ilman keskusteluhistoriaa.
-Malli ei vielä saa todellista säätä tai tähtilaskennan tietoja.
+Käynnistyksen katsaus saa rajatut tähtilaskennan tiedot. Vapaa kysymys
+ei vielä käytä karttaa. Kumpikaan ei käynnistä säähakua.
 
 ## MCP-kehitysyhteys
 
@@ -91,6 +92,14 @@ build kääntää Node-kohteet TypeScriptillä ja käyttöliittymän Vitellä;
 testit eivät sisälly tuotannon käännökseen. test ajaa Vitestin.
 test:e2e rakentaa erilliset testikäynnistimet ja ajaa rungon regressiot
 todellista Electronia vasten ilman GGUF-mallin lataamista.
+
+Kun natiivi CPU-ajomoottori ja hyväksytty 4B-malli ovat paikallisesti
+valmiina, aja pelkkä T11-A:n katsauskoe projektin juuresta PowerShellissä
+komennolla `& .\tests\e2e\isolation\run-native-desktop-limited.ps1 -EveningOnly`.
+Kaksi koetta käyttää omia synteettisiä profiilejaan peruutukseen ja
+tervehdykseen. Ne tarkistavat myös kartan, sulkemisen ja mallityön
+väliaikaisen hakemiston tyhjentymisen. Älä avaa kehitysyhteyttä tai
+sääpalvelua. Tulos jää paikalliseen testihakemistoon.
 
 test:model on erillinen oikea 4B-moottorikoe: CPU ja CUDA, peruutus,
 virhepolut sekä prosessien sulku. Se vaatii models:prepare- ja
@@ -164,10 +173,14 @@ Paketoitu asennin ja koko sovelluksen OS-oikeusrajat testataan myöhemmissä ty�
 
 ## Natiivin CPU-sovittimen kehitysvaihe
 
-Kehityksen main-entrypoint käyttää natiivia CPU-hostia. Malliruntime
-rakennetaan erikseen `scripts/native/build-model-runtime.ps1`-komennolla
-olemassa olevan, hyväksytyn lähdekäännöksen päälle. Se ei käännä koko
-llama.cpp:tä uudelleen tai lataa mallia.
+Työpöydän kehitysversio ja sen katsauskoe käyttävät samaa erikseen
+hyväksyttyä staattista AVX2-toimitusta. `developmentCpu` määrittää
+kansion `.local/native/tahtiapuri-model-desktop` ja `runtime.json`-tiedoston
+tarkisteen. Älä korvaa tarkistetta paikallisen tiedoston perusteella.
+Varmista koonnin alkuperä ja lisenssi ennen toimituksen käyttöönottoa.
+Painot, ohjelmat ja koontitositteet säilyvät erillään lähdekoodista.
+Pelkästä Git-kopiosta voi kokeilla karttaa ja puuttuvan mallin tilaa.
+Aiempi `build-model-runtime.ps1` tuottaa erillisen DLL-verrokin.
 [Natiivin sovittimen sopimus ja rajatut koekomennot](../architecture/native-model-runtime.md)
 kuvaavat valmistelun, normaalin vastauksen, peruutuksen ja Electron-/MCP-kokeet.
 Puuttuva runtime ei aktivoi SDK-/CUDA-varareittiä automaattisesti.

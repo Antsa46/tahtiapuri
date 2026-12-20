@@ -26,7 +26,7 @@ export function App() {
     <footer className={styles.footer}>
       <span role="status" aria-label="Yhteyden tila" aria-live="polite">{state === "ready" ? "Yhteys toimii" : state === "error" ? "Yhteyttä ei saatu" : "Tarkistetaan yhteyttä…"}</span>
       <button disabled={state === "loading"} onClick={() => { void checkStatus(); }}>Tarkista yhteys uudelleen</button>
-      <p>Kartta lasketaan paikallisesti. Keskustelumalli ei vielä käytä kartan tietoja. Säätietoja ei haeta.</p>
+      <p>Kartta ja illan katsaus toimivat paikallisesti. Säätietoja ei haeta.</p>
     </footer>
   </main>;
 }

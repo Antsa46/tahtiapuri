@@ -13,6 +13,24 @@ it("bounds admission to one active and one queued request", () => {
   expect(service.submit(input)).toEqual({ ok: false, code: "BUSY" }); expect(pending).toHaveLength(1);
   service.dispose();
 });
+it.each(["Hei!", "Hyvää iltaa!"])("uses only the model greeting %s and the original calculated facts", async greeting => {
+  const { service, pending } = fixture();
+  const id = "11111111-1111-4111-8111-111111111111", facts = "Jupiter on lännessä.";
+  service.evening(facts, "cpu", id);
+  pending[0]!.resolve({ ...reply, text: greeting + " Jupiter on idässä. Tiedot puuttuvat." });
+  await Promise.resolve();
+  expect(service.get(id)).toMatchObject({ job: { state: "completed", text: greeting + "\n" + facts } });
+  service.dispose();
+});
+it("does not invent a greeting if the model returns only untrusted assertions", async () => {
+  const { service, pending } = fixture();
+  const id = "11111111-1111-4111-8111-111111111111";
+  service.evening("Kuu on idässä.", "cpu", id);
+  pending[0]!.resolve({ ...reply, text: "Tiedot puuttuvat." });
+  await Promise.resolve();
+  expect(service.get(id)).toMatchObject({ job: { state: "error", text: "" } });
+  service.dispose();
+});
 it("cancels only the specified job and suppresses a late native answer", async () => {
   const { service, pending, cancelled } = fixture(); const result = service.submit(input); if (!result.ok) throw new Error();
   service.cancel(result.job.id); expect(cancelled).toEqual([result.job.id]); pending[0]!.resolve(reply);

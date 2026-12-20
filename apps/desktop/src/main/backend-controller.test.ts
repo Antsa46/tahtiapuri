@@ -19,6 +19,21 @@ async function setup<T extends FakeChild = FakeChild>(child: T = new FakeChild()
   child.emit("message", { type: "ready", protocol: 1, session }); await started;
   return { child, controller, failed, session };
 }
+it("cancels the startup job by its own request id when the initial receipt expires", async () => {
+  vi.useFakeTimers();
+  const { child, controller, session } = await setup();
+  const request = controller.assistant("assistant.evening", {});
+  const expired = expect(request).rejects.toThrow("timed out");
+  await vi.advanceTimersByTimeAsync(2500);
+  await expired;
+  const first = child.messages.find(message => message.operation === "assistant.evening")!;
+  const cancel = child.messages.find(message => message.operation === "assistant.cancel")!;
+  expect(cancel.input).toBe(first.id);
+  child.emit("message", { type: "response", protocol: 1, session, id: cancel.id,
+    operation: "assistant.cancel", result: { ok: false, code: "INVALID_INPUT" } });
+  child.emit("exit", 0);
+});
+
 it("ignores a response with the wrong session and resolves only its own request", async () => {
   vi.useFakeTimers();
   const { child, controller, session } = await setup();

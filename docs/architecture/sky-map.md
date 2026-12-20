@@ -76,9 +76,33 @@ uuden paikallisen näyttöajan. Aika ei etene huomaamatta taustalla.
 Kartan ajan muutos sekä tallennetun aktiivisen paikan muutos poistavat
 vanhan kartan ja valinnan. Paikan asetusten tallentamaton luonnos ei muuta karttaa. Uusi snapshot hyväksytään
 vain samaan pyyntöön ja kontekstiin. Kohdevalinnan myöhäinen vastaus ei saa
-korvata uutta havaintokontekstia tai suljettua näkymää. AI-keskusteluun
-kytkeminen, mallin automaattinen katsaus ja keskustelusta tulevat karttapyynnöt
-ovat T11/T12:n työtä.
+korvata uutta havaintokontekstia tai suljettua näkymää. Keskustelusta
+tulevat karttapyynnöt ovat T12:n työtä.
+
+## Verkoton illan katsaus
+
+T11-A:ssa kartta valmistuu ensin. Käyttöliittymä pyytää samalle paikalle
+ja karttahetkelle yhden katsauksen rajatulla `assistant.evening`-kutsulla.
+Main tarkistaa lähettäjän ja havaintopyynnön sekä valitsee istunnon
+eristetyn ajotavan. Backend vertaa pyyntöä viimeiseen valmistuneeseen
+karttaan. Keskeneräinen karttakysely estää käynnistyksen. Backend hyväksyy
+yhden tervehdyksen istunnossa ja käyttää mainin pyyntötunnistetta työn
+tunnisteena, jotta main voi perua työn myös kuittauksen viivästyessä.
+
+Domain ratkaisee [katsaushetken](../product/observing-session-use-cases.md#ensimmäinen-verkoton-osuus-t11-a)
+paikallisajassa ja tarkistaa aikavyöhykkeen siirtymät. Jos yksiselitteistä
+hetkeä ei saada, kartta jää käyttöön. Backend laskee uudelle hetkelle vain
+aurinkokunnan kohteet. Mallille kootaan paikallinen päivä ja kellonaika,
+Kuun asema ja valaistu osuus sekä horisontin yläpuolella olevista
+paljain silmin tarkasteltavista planeetoista kirkkaimman sijainti.
+Paikan nimi, koordinaatit ja koko tähtiluettelo jäävät pois mallipyynnöstä.
+Ennustetta ei haeta. Malli valitsee yhden tervehdyksen saamansa koosteen
+pohjalta. Backend hyväksyy vain vastauksen alussa erillisenä olevan
+tervehdyksen `Hei!` tai `Hyvää iltaa!`. Katsauksen loppu tulee suoraan
+laskennasta. Näin mallin mahdolliset lisäväitteet eivät muuta tietoja.
+Jos tervehdys puuttuu, katsaus ilmoittaa virheestä. Vapaa keskustelu on
+erillinen toiminto. Mallin vastaus ei ohjaa karttaa.
+Havaintokontekstin vaihto poistaa vastauksen ja peruu keskeneräisen työn.
 
 ## Nimetty IPC ja resurssit
 

@@ -187,6 +187,8 @@ export class BackendController {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        // Only this startup job uses its main-generated request ID as the job ID.
+        if (operation === "assistant.evening") void this.assistant("assistant.cancel", id).catch(() => {});
         reject(new Error("Backend request timed out."));
       }, 2500);
       this.pending.set(id, { operation, resolve, reject, timer });
@@ -210,7 +212,7 @@ export class BackendController {
     return response.result;
   }
 
-  async assistant(operation: "assistant.submit" | "assistant.get" | "assistant.cancel", input: unknown): Promise<AssistantResult> {
+  async assistant(operation: "assistant.evening" | "assistant.submit" | "assistant.get" | "assistant.cancel", input: unknown): Promise<AssistantResult> {
     const response = await this.request(operation, input);
     return isAssistantResult(response.result) ? response.result : { ok: false, code: "ENGINE_UNAVAILABLE" };
   }

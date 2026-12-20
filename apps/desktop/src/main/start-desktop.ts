@@ -18,8 +18,14 @@ import { childEnvironment } from "./child-environment.js";
 import { isTrustedSender } from "./sender-policy.js";
 import { PAGE_URL, localPageResponse } from "./local-page.js";
 
+// The desktop pilot and its E2E entry share one independently approved CPU delivery.
+export const developmentCpu = Object.freeze({
+  folder: ".local/native/tahtiapuri-model-desktop",
+  manifestSha256: "4636a9cd79b967ba6c728f6b4e05e50bd0c41d79f0a9e0623688e89f26a11230",
+});
+
 type DesktopModel = { kind?: "sdk"; entry: string; profile: ApprovedModel; cudaPaths: string[] }
-  | { kind: "native-cpu"; runtimeRoot: string; workRoot: string; profile: ApprovedModel };
+  | { kind: "native-cpu"; runtimeRoot: string; workRoot: string; profile: ApprovedModel; manifestSha256: string };
 export type DesktopPaths = { backendEntry: string; preload: string; renderer: string; data: string; model?: DesktopModel;
   /** Trusted composition only. A selected native runtime never falls back. */
   nativeBackend?: { runtimeRoot: string };
@@ -41,6 +47,7 @@ export function startDesktop(paths: DesktopPaths) {
   const modelPaths = paths.model;
   const model = modelPaths?.kind === "native-cpu" ? createNativeModelHost({
     runtimeRoot: modelPaths.runtimeRoot, workRoot: modelPaths.workRoot, model: modelPaths.profile,
+    manifestSha256: modelPaths.manifestSha256,
   }) : modelPaths ? new ModelHost(() => utilityProcess.fork(modelPaths.entry, [], {
     serviceName: "Tahtiapuri Model", execArgv: [], cwd: paths.data, stdio: "ignore",
     env: { ...childEnvironment(process.env), PATH: [...modelPaths.cudaPaths, join(process.env.SystemRoot ?? "C:\\Windows", "System32")].join(";") },
@@ -148,10 +155,18 @@ export function startDesktop(paths: DesktopPaths) {
     for (const [name, channel] of Object.entries(ASSISTANT_CHANNELS)) {
       ipcMain.handle(channel, async (event, ...args) => {
         if (!isTrustedSender(event, owner, PAGE_URL) || shutdownPromise || args.length !== 1
-          || !(name === "submit" ? isModelInput(args[0]) : isJobId(args[0]))) throw new Error("Request denied.");
-        const operation = ("assistant." + name) as "assistant.submit" | "assistant.get" | "assistant.cancel";
+          || !(name === "evening" ? isObservationRequest(args[0]) : name === "submit" ? isModelInput(args[0]) : isJobId(args[0])))
+          throw new Error("Request denied.");
+        const operation = ("assistant." + name) as "assistant.evening" | "assistant.submit" | "assistant.get" | "assistant.cancel";
+        let input: unknown = args[0];
+        if (name === "evening") {
+          // A startup greeting may only use the isolated runtime selected by this owner.
+          const kind: string = modelPaths?.kind ?? "";
+          if (kind !== "native-cpu" && kind !== "native-cuda") return { ok: false, code: "ENGINE_UNAVAILABLE" };
+          input = { observation: args[0], backend: kind === "native-cpu" ? "cpu" : "cuda" };
+        }
         try {
-          const result = await backend.assistant(operation, args[0]);
+          const result = await backend.assistant(operation, input);
           return isTrustedSender(event, owner, PAGE_URL) && !shutdownPromise ? result : { ok: false, code: "ENGINE_UNAVAILABLE" };
         } catch { return { ok: false, code: "ENGINE_UNAVAILABLE" }; }
       });

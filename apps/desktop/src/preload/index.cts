@@ -12,6 +12,8 @@ const bridge: RuntimeBridge = Object.freeze({
     select: (input: import("@tahtiapuri/validation/sky", { with: { "resolution-mode": "import" } }).SkySelectionRequest) => ipcRenderer.invoke("tahtiapuri:sky-select", input),
   }),
   assistant: Object.freeze({
+    evening: (observation: import("@tahtiapuri/validation/sky", { with: { "resolution-mode": "import" } }).ObservationRequest) =>
+      ipcRenderer.invoke("tahtiapuri:evening", observation),
     submit: (input: import("@tahtiapuri/validation/assistant", { with: { "resolution-mode": "import" } }).ModelInput) => ipcRenderer.invoke("tahtiapuri:model-submit", input),
     get: (id: string) => ipcRenderer.invoke("tahtiapuri:model-get", id),
     cancel: (id: string) => ipcRenderer.invoke("tahtiapuri:model-cancel", id),

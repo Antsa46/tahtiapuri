@@ -1,11 +1,11 @@
 import { isCapability, isDevelopmentIdentity, isDevelopmentInvocation, isDevelopmentResult, type DevelopmentResult } from "./development.js";
-import { isModelInput, isJobId, isAssistantResult, type AssistantResult } from "./assistant.js";
+import { isBackend, isModelInput, isJobId, isAssistantResult, type AssistantResult } from "./assistant.js";
 import { exactKeys, isRecord, isRuntimeStatus, type RuntimeStatus } from "./public-api.js";
 import { isObservationRequest, isSkySelectionRequest, isSkyResult, isSkySelectionResult, type SkyResult, type SkySelectionResult } from "./sky.js";
 import { isObservingInput, isObservingResult, type ObservingOperation, type ObservingResult } from "./observing.js";
 export const PROTOCOL_VERSION = 1;
 export const MAX_REQUEST_MS = 5000;
-export const OPERATIONS = ["observing.read", "observing.save", "observing.remove", "observing.activate", "sky.snapshot", "sky.select", "runtime.status", "runtime.ping", "runtime.shutdown", "assistant.submit", "assistant.get", "assistant.cancel", "development.status", "development.configure", "development.attach", "development.detach", "development.invoke"] as const;
+export const OPERATIONS = ["observing.read", "observing.save", "observing.remove", "observing.activate", "sky.snapshot", "sky.select", "runtime.status", "runtime.ping", "runtime.shutdown", "assistant.evening", "assistant.submit", "assistant.get", "assistant.cancel", "development.status", "development.configure", "development.attach", "development.detach", "development.invoke"] as const;
 export type Operation = typeof OPERATIONS[number];
 export type Initialize = { type: "initialize"; protocol: 1; session: string };
 export type Ready = { type: "ready"; protocol: 1; session: string };
@@ -41,6 +41,8 @@ export function isRequest(value: unknown, session: string, now: number): value i
     && (String(value.operation).startsWith("observing.") ? isObservingInput(value.operation as ObservingOperation, value.input)
       : value.operation === "sky.snapshot" ? isObservationRequest(value.input)
       : value.operation === "sky.select" ? isSkySelectionRequest(value.input)
+      : value.operation === "assistant.evening" ? isJobId(value.id) && isRecord(value.input) && exactKeys(value.input, ["observation", "backend"])
+        && isObservationRequest(value.input.observation) && isBackend(value.input.backend)
       : value.operation === "assistant.submit" ? isModelInput(value.input)
       : value.operation === "assistant.get" || value.operation === "assistant.cancel" ? isJobId(value.input)
       : value.operation === "development.configure" ? value.input === null || isCapability(value.input)

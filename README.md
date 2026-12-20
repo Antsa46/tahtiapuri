@@ -15,6 +15,9 @@ säilyy kokeissa; ajotapojen asetusvalinta on jatkotyötä.
 Paikallinen tähtikartta näyttää valitun ajan ja paikan kohteet sekä
 laskentakortit, mukana 5 070 tähteä. Havaintopaikat ja viimeksi käytetty
 paikka tallentuvat paikallisesti. Karttaa voi tutkia myös ilman mallia.
+Eristetty paikallinen malli valitsee tervehdyksen. Sovellus näyttää sen
+yhteydessä lasketun illan katsauksen. Kartan ja katsauksen ajat näkyvät
+erikseen. Mallitoimitus on erillinen paikallinen kehitysriippuvuus.
 Sää, kartan yhdistäminen keskusteluun ja koko sovelluksen oikeusrajojen
 varmentaminen ovat kesken.
 

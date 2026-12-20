@@ -31,13 +31,14 @@ try{
     'tests/e2e/isolation/run-native-application.mjs','tests/e2e/isolation/run-native-application-limited.ps1','tests/e2e/isolation/model-load-limits.mjs','tests/e2e/isolation/process-harness.mjs');
   summary.codeHashes={};for(const path of codeFiles)summary.codeHashes[path]=await hash(path);
 
-  const runtimeRoot=join(root,'.local/native/tahtiapuri-model');
+  const runtimeRoot=join(root,'.local/native/tahtiapuri-model-static');
   const build=JSON.parse(await readFile(join(runtimeRoot,'build-manifest.json'),'utf8'));
   assert.equal(build.schema,1);assert.equal(build.affinity,1);assert.equal(build.priority,'BelowNormal');
   for(const file of build.files)assert.equal(await hash(file.path),file.sha256,'Build receipt differs');
   summary.build=build;
   const delivery=JSON.parse(await readFile(join(runtimeRoot,'runtime.json'),'utf8'));
-  assert.equal(delivery.id,'tahtiapuri-native-cpu-v1');assert.equal(Object.keys(delivery.files).length,6);
+  assert.equal(delivery.schema,1);assert.equal(delivery.id,'tahtiapuri-native-cpu-static-v1');
+  assert.deepEqual(Object.keys(delivery.files).sort(),['model-broker.exe','model-worker.exe']);
   for(const [name,file]of Object.entries(delivery.files)){
     assert.equal((await lstat(join(runtimeRoot,'bin',name))).size,file.bytes);assert.equal(await hash(join(runtimeRoot,'bin',name)),file.sha256);
   }

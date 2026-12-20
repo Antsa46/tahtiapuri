@@ -46,7 +46,7 @@ export function AssistantPanel() {
   }
   return <section className={styles.panel} aria-labelledby="model-title" data-job-id={job?.id}>
     <h2 id="model-title">Kysy paikalliselta mallilta</h2>
-    <p>Qwen3 4B · Kokeilu ei vielä käytä tähtilaskentaa tai säätietoja.</p>
+    <p>Qwen3 4B · Kirjoita kysymykseen tarvittavat tiedot. Vapaa keskustelu ei vielä käytä karttaa.</p>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>
       <label>Kysymys<textarea aria-label="Kysymys paikalliselle mallille" maxLength={2000} value={prompt} disabled={busy} onChange={event => setPrompt(event.target.value)} /></label>
       <label>Laskentatapa<select aria-label="Laskentatapa" value={backend} disabled={busy} onChange={event => setBackend(event.target.value as ComputeBackend)}>

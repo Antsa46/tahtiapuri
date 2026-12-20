@@ -1,7 +1,8 @@
 import type { AssistantService } from "../modules/assistant/application/assistant-service.js";
 import type { DevelopmentService } from "../modules/development/application/development-service.js";
 import type { DevelopmentIdentity, DevelopmentInvocation } from "@tahtiapuri/validation/development";
-import type { ModelInput } from "@tahtiapuri/validation/assistant";
+import type { ComputeBackend, ModelInput } from "@tahtiapuri/validation/assistant";
+import type { ObservationRequest } from "@tahtiapuri/validation/sky";
 import { isInitialize, isRequest, type Response, type Ready } from "@tahtiapuri/validation/backend";
 import type { RuntimeStatus } from "@tahtiapuri/validation/public";
 import type { SkyQueries } from "../modules/sky/application/sky-queries.js";
@@ -46,6 +47,14 @@ export function createBackendEndpoint(ports: {
         const query = ports.sky ? (operation === "sky.snapshot" ? ports.sky.snapshot(message.input) : ports.sky.select(message.input))
           : Promise.resolve({ ok: false as const, code: "CATALOG_UNAVAILABLE" as const });
         void query.then(reply, () => reply({ ok: false, code: "UNAVAILABLE" })).finally(() => { skyPending = false; });
+        return true;
+      }
+      if (operation === "assistant.evening") {
+        const { observation, backend } = message.input as { observation: ObservationRequest; backend: ComputeBackend };
+        const result = skyPending ? { ok: false as const, code: "BUSY" as const }
+          : ports.assistant?.evening(ports.sky?.evening(observation) ?? null, backend, message.id)
+            ?? { ok: false as const, code: "ENGINE_UNAVAILABLE" as const };
+        ports.send({ type: "response", protocol: 1, session, id: message.id, operation, result });
         return true;
       }
       const result = operation === "runtime.status" ? ports.getStatus()

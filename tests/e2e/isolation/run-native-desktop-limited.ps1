@@ -1,5 +1,7 @@
-param([switch]$PrepareOnly,[switch]$QueueOnly)
+param([switch]$PrepareOnly,[switch]$QueueOnly,[switch]$EveningOnly)
 $ErrorActionPreference = 'Stop'
+if ($EveningOnly -and ($QueueOnly -or $PrepareOnly)) { throw 'Choose only one experiment.' }
+if ($EveningOnly -and $env:TAHTIAPURI_TEST_NATIVE_MAIN_DATA_PARENT) { throw 'Evening tests require their own private output directory.' }
 $self = [Diagnostics.Process]::GetCurrentProcess()
 $self.PriorityClass = [Diagnostics.ProcessPriorityClass]::BelowNormal
 $self.ProcessorAffinity = [IntPtr]1
@@ -29,6 +31,7 @@ if (Test-Path -LiteralPath $runRoot) { throw 'Native desktop run root must be fr
 New-Item -ItemType Directory -Path $runRoot | Out-Null
 $env:TAHTIAPURI_NATIVE_E2E_RUN = $runId
 if ($QueueOnly) { $arguments += ' --grep "share the native queue"' }
+if ($EveningOnly) { $arguments += ' --grep "isolated evening"' }
 Write-Output ('Native desktop report: ' + (Join-Path $runRoot 'report.json'))
 $child = $null
 try {

@@ -27,6 +27,7 @@ const turn = async () => { for (let i = 0; i < 20; ++i) await Promise.resolve();
 const gate = () => { let resolve!: () => void; const promise = new Promise<void>(yes => { resolve = yes; }); return { promise, resolve }; };
 const start = () => startDesktop({ backendEntry: "synthetic-backend", preload: "synthetic-preload", renderer: "synthetic-renderer",
   data: "C:\\synthetic\\data", model: { kind: "native-cpu", runtimeRoot: "C:\\synthetic\\runtime", workRoot: "C:\\synthetic\\scratch",
+    manifestSha256: "c".repeat(64),
     profile: { file: "C:\\synthetic\\model.gguf", bytes: 1, sha256: "a".repeat(64), templateSha256: "b".repeat(64) } } });
 const quit = () => state.events.get("before-quit")!({ preventDefault: vi.fn() });
 beforeEach(() => {

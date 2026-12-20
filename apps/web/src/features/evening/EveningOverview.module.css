@@ -1,0 +1,19 @@
+.card {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid #414a66;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #202942, #111c2b 75%);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.card h3 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 16px; font-weight: 500; }
+.card svg { color: #f0d7a2; }
+.place { margin: 12px 0 0; font-weight: 600; color: #cddbf1; }
+.card time { color: #b0c1db; font-size: 12px; font-variant-numeric: tabular-nums; }
+.content { margin-top: 12px; }
+.answer { margin: 0; max-height: 16em; overflow-y: auto; white-space: pre-wrap; }
+.card button { margin-top: 10px; font-size: 12px; }
+.weather { margin: 14px 0 0; border-top: 1px solid #344360; padding-top: 10px; color: #b2c4d9; font-size: 12px; }

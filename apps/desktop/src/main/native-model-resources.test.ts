@@ -18,7 +18,7 @@ beforeEach(async () => {
   await writeFile(join(base, "model.gguf"), model);
   config = { runtimeRoot, workRoot: join(base, "private-work"), model: { file: join(base, "model.gguf"), bytes: model.length,
     sha256: digest(model), templateSha256: "a".repeat(64) } };
-  manifest = { schema: 1, id: "tahtiapuri-native-cpu-v1", revision: "cd959bae99ff4bed22bef2604f45241c09bbb8c8", files,
+  manifest = { schema: 1, id: "tahtiapuri-native-cpu-static-v1", revision: "cd959bae99ff4bed22bef2604f45241c09bbb8c8", files,
     model: { bytes: model.length, sha256: digest(model), templateSha256: "a".repeat(64) } };
   await writeFile(join(runtimeRoot, "runtime.json"), JSON.stringify(manifest));
 });
@@ -31,6 +31,17 @@ it("stages only the closed resources and removes them after explicit cleanup", a
   expect(resources.profile).toMatch(/^tahtiapuri\.model\.[a-f0-9]{32}$/);
   await resources.cleanup(); await expect(lstat(resources.root)).rejects.toMatchObject({ code: "ENOENT" });
   expect(await readFile(config.model.file, "utf8")).toBe("synthetic model");
+});
+it("rejects a wrong static CPU digest before staging", async () => {
+  await expect(prepareNativeResources({ ...config, manifestSha256: "d".repeat(64) },
+    new AbortController().signal)).rejects.toMatchObject({ cleanupVerified: true });
+  await expect(lstat(config.workRoot)).rejects.toMatchObject({ code: "ENOENT" });
+});
+it("rejects a legacy DLL delivery before staging", async () => {
+  const legacy = { ...manifest, id: "tahtiapuri-native-cpu-v1" };
+  await writeFile(join(config.runtimeRoot, "runtime.json"), JSON.stringify(legacy));
+  await expect(prepareNativeResources(config, new AbortController().signal)).rejects.toMatchObject({ cleanupVerified: true });
+  await expect(lstat(config.workRoot)).rejects.toMatchObject({ code: "ENOENT" });
 });
 it("rejects extra manifest authority before creating a staging directory", async () => {
   await writeFile(join(config.runtimeRoot, "runtime.json"), JSON.stringify({ ...manifest, command: "not allowed" }));

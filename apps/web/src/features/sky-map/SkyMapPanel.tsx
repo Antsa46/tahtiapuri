@@ -5,6 +5,7 @@ import type { SkySnapshot, SkySelection, SkyErrorCode } from "@tahtiapuri/valida
 import { createCanvasSkyMap, type SkyMapAdapter } from "./canvas-sky-map.js";
 import { draftAt, requestFromDraft, sameObservation, formatObservationTime, type ObservationDraft } from "./observation-form.js";
 import { ObjectCard } from "./ObjectCard.js";
+import { EveningOverview } from "../evening/EveningOverview.js";
 import styles from "./SkyMapPanel.module.css";
 const client = createSkyClient(window.tahtiapuri.sky);
 const errors: Record<SkyErrorCode, string> = { INVALID_INPUT: "Aika, paikka tai kohde ei kelpaa. Tarkista tiedot.", CATALOG_UNAVAILABLE: "Paikallinen tähtiaineisto puuttuu tai sen tarkistus epäonnistui.", UNAVAILABLE: "Taivastietoja ei saatu. Voit yrittää uudelleen.", BUSY: "Edellinen karttapyyntö on vielä kesken. Yritä hetken kuluttua uudelleen." };
@@ -118,6 +119,7 @@ export function SkyMapPanel({ place, contextPending }: { place: Place | null; co
         <p className={styles.small}>Katse suoraan ylöspäin: keskellä zeniitti, reunalla horisontti. Kehät 30° ja 60°. Pisteiden koko kuvaa kirkkautta, ei kulmaläpimittaa. Kartta näyttää kohteet myös päivänvalossa; sää, ilmakehä ja esteet eivät kuulu näkymään.</p>
       </div>
       <aside className={styles.detailColumn}>
+        {place && snapshot && <EveningOverview context={snapshot.context} name={placeLabel} />}
         <section className={styles.finder} aria-label="Kartan kohdeluettelo"><h3>Etsi kohde</h3><label>Nimi tai tunniste<input type="search" value={query} maxLength={128} onChange={event => setQuery(event.target.value)} placeholder="Esim. Jupiter tai Sirius" disabled={!snapshot} /></label>
           <label>Kohde<select aria-label="Kartan kohde" value={selection?.object.id ?? ""} disabled={!snapshot || pending || contextPending} onChange={event => { if (event.target.value) void select(event.target.value); }}><option value="">{lowerQuery ? "Valitse hakutuloksista" : "Aurinkokunnan kohteet"}</option>{options.map(o => <option key={o.id} value={o.id}>{o.name} · {o.horizontal.altitudeDeg.toFixed(1)}°{o.horizontal.horizon === "below" ? " · horisontin alla" : ""}</option>)}</select></label>
           <p className={styles.small}>{lowerQuery ? `${candidates.length} hakutulosta; enintään 100 näkyy. Tyhjennä haku planeettoja varten.` : "Voit valita myös horisontin alapuolella olevan kohteen. Tähtiä voit etsiä nimellä."}</p>

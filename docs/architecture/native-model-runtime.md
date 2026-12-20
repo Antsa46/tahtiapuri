@@ -67,10 +67,10 @@ suljettuihin vaiheavaimiin, eivätkä polut tai DLL-nimet kulje niiden mukana.
 
 Työjuuri on mainin valitsema paikallinen hakemisto. UNC, reparse-pisteet,
 kovat linkit, väärät koot ja muuttuneet tarkisteet hylätään. Jokainen työ
-saa uuden merkityn hakemiston. Suljettu toimitusmanifesti sallii vain kaksi
-omaa ohjelmaa ja neljä hyväksyttyä CPU-DLL:ää. GGUF kopioidaan erikseen.
-Broker pitää mallin ja DLL:t kirjoitus-/poistojakoa estävissä lukituksissa
-ja tarkistaa niiden tiivisteet ennen työntekijän käynnistystä.
+saa uuden merkityn hakemiston. Staattisen CPU-toimituksen tunniste on
+`tahtiapuri-native-cpu-static-v1`, ja manifesti sallii vain brokerin ja
+työntekijän ohjelmatiedostot. GGUF kopioidaan erikseen. Broker tarkistaa
+työntekijän ja mallin lukituista kahvoista ennen työntekijän käynnistystä.
 
 `OwnerInput` lukee omistajaputkea yksin. Watchdog käyttää atomista
 katoamislippua eikä lue samaa synkronista putkea. Lukijasäikeen sululla
@@ -110,6 +110,12 @@ valmisteluhakemiston poiston jälkeen. Osittainen tulosterivi, putken
 lukuvirhe, väärä järjestys tai puuttuva kuitti estää hyväksynnän.
 Siivous ei seuraa reparse-pisteitä; tarkistuspuulla on koko- ja syvyysraja.
 
+Aseta ja tarkista paketin tiedostokohtaiset oikeudet ennen kuin suojaat
+`package`-hakemiston periytymättömillä oikeuksilla. Muuten valmistelun
+keskeytys voi jättää tiedostot ilman omistajan perittyjä oikeuksia.
+Pidä painot vain luettavina työntekijälle. Tarkista tiedostot ja lukitse
+ne ennen työntekijän käynnistystä. Suojaa työtilan juuri viimeisenä.
+
 Epävarma sulku säilyttää työtilan ja sulkee ajotavan. Myöhempi stop
 ilmoittaa epävarmuudesta myös aktiivisen työn poistumisen jälkeen.
 Uusi sovellusinstanssi ei aloita malliajoa, jos työjuuressa on vanha työtila.
@@ -119,9 +125,14 @@ Kartta ja laskenta voivat toimia, vaikka malli ei olisi käytettävissä.
 
 ## Rakentaminen ja kokeet
 
-Olemassa oleva lähteestä rakennettu CPU-runtime ja lukitut työkalut tarvitaan.
-`build-model-runtime.ps1` kääntää vain pienet sovittimet yhdellä suorittimella,
-tarkistaa lähteet ja DLL-kokonaisuuden sekä kirjoittaa toimitusmanifestin.
+Katsauksen kehityskokeessa käytetään [erikseen hyväksyttyä paikallista
+CPU-toimitusta](../development/local-development.md#natiivin-cpu-sovittimen-kehitysvaihe).
+Työpöytä ja sen E2E-koe tarkistavat saman manifestin tiivisteen ja kaksi
+ohjelmatiedostoa. Natiivin koonti ja jakelu eivät kuulu T11-A:han.
+`build-model-runtime.ps1` tekee vanhan DLL-verrokin. Se ei tuota katsauksen
+tarvitsemaa staattista toimitusta. Erillinen sovitinkoe
+`run-native-application-limited.ps1` käyttää oman koontitositteensa
+mukaista `tahtiapuri-model-static`-hakemistoa.
 GGUF ei kuulu toimitusmanifestin mukana kopioitaviin binääreihin.
 Lisenssi säilyy runtime-paketin licenses/-hakemistossa.
 

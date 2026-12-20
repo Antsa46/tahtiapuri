@@ -13,6 +13,22 @@ ehdotuksia; niitä ei tulkita valmiiksi toteutetuiksi ominaisuuksiksi.
 
 ## UC-01: käynnistys ja illan katsaus
 
+### Ensimmäinen verkoton osuus T11-A
+
+Ensimmäinen valmis kartta avaa katsauksen myös silloin, kun käyttäjä
+tallentaa ensimmäisen paikan vasta käynnistyksen jälkeen. Kartta näyttää
+nykyhetken. Katsauksen vertailuhetki on saman paikallispäivän klo 21 tai
+valittu hetki, jos paikallinen aika on jo vähintään 21. Tämä on ensimmäisen
+version valinta. Hämärän ajankohta ja todellinen havaittavuus vaihtelevat.
+
+Paikka ja kummankin näkymän aika näkyvät. Sään kohdalla kerrotaan ennusteen
+puuttumisesta. Puuttuva malli tai peruutus jättää kartan käyttöön. Ajan tai
+aktiivisen paikan vaihtaminen sulkee aiemman katsauksen. Uusi tervehdys
+odottaa seuraavaa käynnistystä. Laskennan ja mallin työnjako kuvataan
+[karttasopimuksessa](../architecture/sky-map.md#verkoton-illan-katsaus).
+
+### Tavoiteltu käyttäjäpolku säätoiminnon kanssa
+
 Tavoite: käyttäjä saa havaintopaikkansa illan tilanteen ja voi jatkaa keskustelua.
 
 Syötteet: valittu havaintopaikka, aikavyöhyke, nykyhetki ja illan aikaväli

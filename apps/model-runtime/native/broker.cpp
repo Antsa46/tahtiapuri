@@ -42,11 +42,17 @@ void prepare(const std::wstring& root,PSID sid,const std::wstring&,Pins& pins) {
     setOwnedAcl(root+L"\\owner.marker",nullptr,0,false);if(sid)setOwnedAcl(root+L"\\profile.receipt",nullptr,0,false);
     setOwnedAcl(root+L"\\private",nullptr,0,true);setOwnedAcl(root+L"\\private\\secret.txt",nullptr,0,false);
     setOwnedAcl(root+L"\\scratch",sid,FILE_GENERIC_READ|FILE_GENERIC_WRITE|FILE_GENERIC_EXECUTE,true);lowScratch(root+L"\\scratch");
-    setOwnedAcl(root+L"\\package",sid,FILE_GENERIC_READ|FILE_GENERIC_EXECUTE,false);
+    // Protect every leaf before removing the package's inherited entries.
+    // Even an interrupted preparation must leave the owner's access intact.
     for(const auto& file:files) {
         preparing();
         const auto path=root+L"\\package\\"+file;const bool data=file==L"model.gguf";
         setOwnedAcl(path,sid,FILE_GENERIC_READ|(data?0:FILE_GENERIC_EXECUTE),false);
+    }
+    setOwnedAcl(root+L"\\package",sid,FILE_GENERIC_READ|FILE_GENERIC_EXECUTE,false);
+    for(const auto& file:files) {
+        preparing();
+        const auto path=root+L"\\package\\"+file;
         HANDLE pin=pins.add(path);
         for(const auto& identity:native_model::runtimePins)
             if(file==identity.name&&hashPinned(pin)!=identity.hash)throw WinError("runtime-pin-hash",ERROR_INVALID_DATA);

@@ -7,8 +7,8 @@ import { exactKeys, isRecord } from "@tahtiapuri/validation/public";
 import type { ApprovedModel } from "@tahtiapuri/validation/model-wire";
 import { securePrivateDirectory, PrivateDirectoryProcessError } from "./private-directory.js";
 const MARKER = "TAHTIAPURI_NATIVE_CPU_V1";
-export const NATIVE_RUNTIME_FILES = ["model-broker.exe", "model-worker.exe", "ggml-base.dll", "ggml.dll", "llama.dll", "ggml-cpu.dll"] as const;
-export type NativeResourceConfig = { runtimeRoot: string; workRoot: string; model: ApprovedModel };
+export const NATIVE_RUNTIME_FILES = ["model-broker.exe", "model-worker.exe"] as const;
+export type NativeResourceConfig = { runtimeRoot: string; workRoot: string; model: ApprovedModel; manifestSha256?: string };
 type Identity = { bytes: number; sha256: string };
 type RuntimeManifest = { files: Record<typeof NATIVE_RUNTIME_FILES[number], Identity> };
 function denied(): never { throw new Error("Native runtime resources unavailable."); }
@@ -37,9 +37,12 @@ async function runtimeManifest(config: NativeResourceConfig): Promise<RuntimeMan
   await localTree(config.runtimeRoot); await localTree(join(config.runtimeRoot, "bin"));
   await regular(join(config.runtimeRoot, "runtime.json"));
   if ((await lstat(join(config.runtimeRoot, "runtime.json"))).size > 65536) return denied();
-  const value: unknown = JSON.parse(await readFile(join(config.runtimeRoot, "runtime.json"), "utf8"));
+  const raw = await readFile(join(config.runtimeRoot, "runtime.json"));
+  if (raw.length > 65536 || config.manifestSha256 !== undefined &&
+    createHash("sha256").update(raw).digest("hex") !== config.manifestSha256) return denied();
+  const value: unknown = JSON.parse(raw.toString("utf8"));
   if (!isRecord(value) || !exactKeys(value, ["schema", "id", "revision", "files", "model"]) || value.schema !== 1
-    || value.id !== "tahtiapuri-native-cpu-v1" || value.revision !== "cd959bae99ff4bed22bef2604f45241c09bbb8c8"
+    || value.id !== "tahtiapuri-native-cpu-static-v1" || value.revision !== "cd959bae99ff4bed22bef2604f45241c09bbb8c8"
     || !isRecord(value.files) || !exactKeys(value.files, [...NATIVE_RUNTIME_FILES]) || !isRecord(value.model)
     || !exactKeys(value.model, ["bytes", "sha256", "templateSha256"]) || value.model.bytes !== config.model.bytes
     || value.model.sha256 !== config.model.sha256 || value.model.templateSha256 !== config.model.templateSha256) return denied();
@@ -106,7 +109,7 @@ async function prepare(config: NativeResourceConfig, signal: AbortSignal): Promi
     signal.throwIfAborted();
     await copyFile(config.model.file, join(root, "package/model.gguf"), constants.COPYFILE_EXCL); signal.throwIfAborted();
     await regular(join(root, "package/model.gguf"), config.model.bytes);
-    // Native broker hashes model+DLLs while holding write/delete-excluding pins.
+    // The broker verifies the worker and model on write/delete-excluding handles.
     return { root, broker: join(root, "launcher/model-broker.exe"), profile: "tahtiapuri.model." + id,
       cleanup: () => remove(true) };
   } catch {

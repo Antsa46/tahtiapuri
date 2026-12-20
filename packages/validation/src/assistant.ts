@@ -1,5 +1,5 @@
 import { exactKeys, isRecord } from "./public-api.js";
-export const ASSISTANT_CHANNELS = { submit: "tahtiapuri:model-submit", get: "tahtiapuri:model-get", cancel: "tahtiapuri:model-cancel" } as const;
+export const ASSISTANT_CHANNELS = { evening: "tahtiapuri:evening", submit: "tahtiapuri:model-submit", get: "tahtiapuri:model-get", cancel: "tahtiapuri:model-cancel" } as const;
 export const MODEL_ID = "qwen3-4b-q4-k-m";
 export const ERROR_CODES = ["BUSY", "CANCELLED", "OUT_OF_MEMORY", "MODEL_INVALID", "ENGINE_UNAVAILABLE", "ENGINE_CRASHED", "TIMEOUT", "INVALID_INPUT"] as const;
 export type ModelErrorCode = typeof ERROR_CODES[number];
@@ -11,6 +11,7 @@ export type EngineReply = { text: string; error: ModelErrorCode | null; info: En
 export type JobView = { id: string; state: "queued" | "loading" | "running" | "completed" | "cancelled" | "error"; text: string; error: ModelErrorCode | null; info: EngineInfo | null };
 export type AssistantResult = { ok: true; job: JobView } | { ok: false; code: ModelErrorCode };
 export interface AssistantBridge {
+  evening(observation: import("./sky.js").ObservationRequest): Promise<AssistantResult>;
   submit(input: ModelInput): Promise<AssistantResult>;
   get(id: string): Promise<AssistantResult>;
   cancel(id: string): Promise<AssistantResult>;
