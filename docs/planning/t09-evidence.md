@@ -1,8 +1,9 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on kesken.** [Koonti 199](#yhteisen-koepaketin-työntekijät)
-säilyy vertailuna. [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa,
-mitä tarkistetaan uudelleen ennen seuraavaa yhteiskoetta.
+**S4 (#33) on kesken.** [Uusi yhteispaketti](#yhteispaketin-tarkistus)
+on koottu ja luettu takaisin. Sen ajokokeet ovat avoinna.
+[Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
+[Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
 backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
 Tarkista erikseen [koonnin 199 sääkokeet](#koonnin-199-sääpyynnöt),
@@ -13,6 +14,41 @@ Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
 Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
+
+## Yhteispaketin tarkistus
+
+Tarkistus koskee työpuuta, jonka pohja on `9ccf7be`, ja siihen tehtyä
+käynnistimen koontikorjausta. Osa koostajista on vielä julkaisematta.
+Koonti käytti alkuperäisiä sovellusosia ilman aiempien kokeiden mittausmuutoksia.
+
+- Rakentaja johtaa tiedostot ja niiden ylähakemistot hyväksytystä luettelosta.
+  Se tarkistaa sovelluksen erikseen, koko paketin ennen käännöstä ja saman
+  paketin käännöksen jälkeen. Illan katsauksen kuusi hyväksyttyä polkua
+  tuovat kolme nimettyä hakemistoa. CUDA-osalla on ennestään kolme omaa
+  hakemistoa. Juuri mukaan lukien 76 hakemistosta 70 kuuluu sovelluksen
+  72 hakemiston rajaan. Pienemmän koepaketin raja säilyy 32:ssa.
+- Kaksi nimiluetteloa testattiin ennen ja jälkeen Electronin lisäämisen
+  synteettisellä sisällöllä. Kaikki neljä tapausta hylkäsivät ylimääräisen,
+  puuttuvan ja väärän tiedoston. Erikseen tarkistettiin kirjainkoko,
+  hakemistorajojen ylitykset ja jokaisen uuden polun puuttuminen.
+  Kuudessa Node-testisarjassa läpäistiin 67 testiä.
+- Uusi koonti yhdistää Electronin, backendin, erilliset AVX2- ja CUDA-osat,
+  säätyöntekijän sekä MCP:n. Backend sisältää 44 tiedostoa ja manifestin.
+  MCP:n työntekijän sisältö pysyi ennallaan. Natiiviosan kuvaus ja siihen
+  sidottu palautusviite uusittiin. Säätyöntekijä ja sen 34 lähdetiedostoa
+  tarkistettiin ennen uudelleenkäyttöä.
+- Levyltä tarkistettiin 1 000 tiedoston koko ja SHA-256. Mukana olivat
+  248 pakettitiedostoa, 747 SDK-tiedostoa, käynnistin, mallipainot ja
+  kolme luetteloa. SDK-luettelo luettiin erillisestä hyväksytystä lähteestä.
+  [Toimitusluettelo](../../tests/e2e/isolation/weather-payload-catalog.mjs)
+  sisältää lisäksi toimituksessa muodostettavan ajotapa-asetuksen.
+  Kaksi laskentaa tuotti saman tarkisteen 1 001 tiedostolle ja 297
+  hakemistolle. Vanhan ja uuden koonnin sekoitetut luettelot hylättiin.
+
+Riippumaton katselmus koski koontia ja tiedostojen vastaavuutta.
+Sovellusta ei käynnistetty. Seuraava näyttö on saman toimituksen verkoton
+käynnistys ja hallittu sulku MCP suljettuna. Suojattu toimitus,
+ajonaikainen eristys ja palautuminen edellyttävät omat todisteensa.
 
 ## Koontiero illan katsauksen jälkeen
 
@@ -32,10 +68,10 @@ sisällä koko koepaketin koostajaa. Uutta yhteistä pakettia ei käynnistetty.
   44 tiedostoa ja manifestin. Koonnissa 199 oli manifestin kanssa 41.
   Main tarvitsee lisäksi omat kopiot kahdesta domain-moduulista.
   Esimerkkisään sovitin jää paketista pois.
-- Jos muu koostumus säilyy, sovellussyötteiden määrä kasvaa 166:sta 172:een
-  ja pakettitiedostojen määrä 242:sta 248:aan. Electronin jälkeen laskettavia
-  hakemistoja olisi 73. Työpuun rakentajan raja on 72. Tämä on luettelosta
-  laskettu este. Tarkista täsmällinen jäsenistö ja sen rajat ennen koontia.
+- Ennakkolaskelma ennusti sovellussyötteiden kasvavan 166:sta 172:een
+  ja pakettitiedostojen 242:sta 248:aan. Vanha laskenta olisi ylittänyt
+  72 hakemiston rajan yhdellä. [Uusi koonti](#yhteispaketin-tarkistus)
+  vahvisti määrät ja tarkisti hakemistot uudella laskennalla.
 - Kaikki kuuden paikallisen testisarjan 63 testiä läpäisivät tarkistukset.
   Nykyiset koostajat hylkäsivät molempien vanhojen koontien luettelot.
   Erillisessä kokeessa jätettiin vuorotellen pois yksi kuudesta uudesta
