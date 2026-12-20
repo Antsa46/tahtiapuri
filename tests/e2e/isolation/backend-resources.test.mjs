@@ -69,8 +69,14 @@ test('build provenance requires controller and runtime source plus compiled file
 
 test('fixed resource manifest rejects changed authority and exposes no SDK graph',async()=>{
   const manifest=await collectBackendPins(project);assert(Object.isFrozen(manifest)&&Object.isFrozen(manifest.files)&&manifest.files.every(Object.isFrozen));
-  assert.equal(manifest.files.length,39);assert(!manifest.files.some(file=>/llama|electron|\.pnpm/.test(file.path)));
-  assert(manifest.files.some(file=>file.path==='node_modules/astronomy-engine/esm/astronomy.js'));
+  assert.equal(manifest.files.length,43);assert(!manifest.files.some(file=>/llama|electron|\.pnpm/.test(file.path)));
+  const paths=manifest.files.map(file=>file.path);
+  assert(paths.includes('node_modules/astronomy-engine/esm/astronomy.js'));
+  assert(paths.includes('backend/dist/modules/sky/application/evening-facts.js'));
+  assert(paths.includes('backend/dist/modules/sky/ports/sky-calculator.js'));
+  assert(paths.includes('node_modules/@tahtiapuri/domain/dist/sky/evening.js'));
+  assert(paths.includes('node_modules/@tahtiapuri/domain/dist/weather/cloud-forecast.js'));
+  assert(!paths.includes('backend/dist/modules/weather/adapters/example-cloud-series.js'));
   const changed=structuredClone(manifest);changed.files[0].sha256='0'.repeat(64);await assert.rejects(verifyBackendManifest(project,changed),/manifest differs/);
 });
 

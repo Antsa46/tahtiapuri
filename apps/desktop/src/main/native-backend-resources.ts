@@ -10,11 +10,17 @@ import { NativeBackendPort, type NativeBackendProcess, type NativeBackendResult 
 
 const NODE = { version: "24.22.2", archive: "node-v24.22.2-win-x64.zip", archiveSha256: "ca1bff5d8ead13c9f2ea404a176db46bd430704d5b5113734049fa365e7799e2", executableSha256: "1c331340fa6cac5e4294725959070a143fa0507195a78ad77eed7943f719aac9" };
 const SAFETY_POLICY = "process-witness-observing-v1";
-const backendFiles = ["runtime/stdio-backend", "composition/create-backend", "composition/create-observing", "composition/create-sky", "ipc/endpoint", "modules/assistant/adapters/parent-model-engine", "modules/assistant/application/assistant-service", "modules/development/application/development-service", "modules/observing/adapters/json-places-repository", "modules/observing/application/places-service", "modules/observing/ports/places-repository", "modules/runtime/application/get-runtime-status", "modules/sky/adapters/astronomy-calculator", "modules/sky/adapters/local-star-catalog", "modules/sky/application/sky-queries", "modules/sky/application/sky-service"];
+const backendFiles = ["runtime/stdio-backend", "composition/create-backend", "composition/create-observing", "composition/create-sky", "ipc/endpoint",
+  "modules/assistant/adapters/parent-model-engine", "modules/assistant/application/assistant-service",
+  "modules/development/application/development-service", "modules/observing/adapters/json-places-repository",
+  "modules/observing/application/places-service", "modules/observing/ports/places-repository",
+  "modules/runtime/application/get-runtime-status", "modules/sky/adapters/astronomy-calculator",
+  "modules/sky/adapters/local-star-catalog", "modules/sky/application/evening-facts",
+  "modules/sky/application/sky-queries", "modules/sky/application/sky-service", "modules/sky/ports/sky-calculator"];
 /** This production closure is deliberately independent of build scripts and test fixtures. */
 export const NATIVE_BACKEND_RUNTIME_PATHS: readonly string[] = Object.freeze([
   ...backendFiles.map(path => `backend/dist/${path}.js`),
-  ...["index", "observing/places", "sky/horizon", "sky/time", "sky/types"].map(path => `node_modules/@tahtiapuri/domain/dist/${path}.js`),
+  ...["index", "observing/places", "sky/evening", "sky/horizon", "sky/time", "sky/types", "weather/cloud-forecast"].map(path => `node_modules/@tahtiapuri/domain/dist/${path}.js`),
   ...["assistant", "backend-protocol", "development", "development-framing", "model-wire", "observing", "public-api", "sky"].map(path => `node_modules/@tahtiapuri/validation/dist/${path}.js`),
   "node_modules/@tahtiapuri/backend-transport/dist/index.js",
   ...["domain", "validation", "backend-transport"].map(name => `node_modules/@tahtiapuri/${name}/package.json`),

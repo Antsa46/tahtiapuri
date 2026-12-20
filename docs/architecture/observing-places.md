@@ -40,7 +40,11 @@ jonotettu havaintokonteksti lasketaan edellisen karttapyynnön valmistuttua.
   toteuttaa tiedoston. Composition valitsee sovittimen.
 - Main omistaa datajuuren. Backend saa sen UtilityProcessin työhakemistona;
   observing käyttää vain kiinteää observing/places.json-alipolkua.
-- Preload tarjoaa vain observing.read/save/remove/activate-operaatiot.
+- Preload tarjoaa paikoille observing.read/save/remove/activate-operaatiot.
+  Lisäksi `observing.weather` välittää paikkarevision ja yhden toiminnon
+  (`manual`, `automatic` tai `refresh`). Tavallinen backend vastaa
+  `UNAVAILABLE`. Vain [erillinen testiprofiili](data-lifecycle-plan.md#t10n-verkoton-testiprofiili)
+  voi tallentaa esimerkkiasetuksen ja palauttaa merkityn esimerkin.
   Renderer ei anna tiedostopolkua, URL:ia, shell-komentoa tai kutsujaroolia.
 - Main tarkistaa oman ikkunan pääkehyksen, URL:n, argumenttimäärän ja
   syöteskeeman. Backend tarkistaa istunnon, operaation, määräajan ja syötteen

@@ -13,9 +13,10 @@ const backend=[
   'modules/development/application/development-service','modules/observing/adapters/json-places-repository',
   'modules/observing/application/places-service','modules/observing/ports/places-repository',
   'modules/runtime/application/get-runtime-status','modules/sky/adapters/astronomy-calculator',
-  'modules/sky/adapters/local-star-catalog','modules/sky/application/sky-queries','modules/sky/application/sky-service',
+  'modules/sky/adapters/local-star-catalog','modules/sky/application/evening-facts',
+  'modules/sky/application/sky-queries','modules/sky/application/sky-service','modules/sky/ports/sky-calculator',
 ];
-const domain=['index','observing/places','sky/horizon','sky/time','sky/types'];
+const domain=['index','observing/places','sky/evening','sky/horizon','sky/time','sky/types','weather/cloud-forecast'];
 const validation=['assistant','backend-protocol','development','model-wire','observing','public-api','sky'];
 const generated={
   'package.json':'{"type":"module","private":true}',

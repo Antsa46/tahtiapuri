@@ -4,7 +4,8 @@ Tämä dokumentti omistaa käyttäjätiedon, historian ja välimuistien
 tallennussopimuksen. Suunnittelun valinnat ja avoimet asiat kokoaa
 [päätöshakemisto](../planning/decisions.md). T08 toteuttaa nimettyjen paikkojen JSON-tallennuksen. Sen formaatin,
 kirjoituseheyden ja palautuksen omistaa [havaintopaikkojen toteutus](observing-places.md).
-Muiden aineistojen tallennus on edelleen suunnitelma.
+T10:n sääasetus ja ennusteen säilyminen on toteutettu vain erilliseen
+työpöydän testiprofiiliin. Muiden aineistojen tallennus on edelleen suunnitelma.
 
 ## Aineistot ja vastuut
 
@@ -53,6 +54,24 @@ Välimuistin puuttuminen tai vanheneminen ei käynnistä uutta API-hakua.
 Säähaun käynnistystavat ja näkyvän saatavuuden omistaa
 [UC-04](../product/observing-session-use-cases.md#uc-04-sääpäivitys).
 Välimuisti on korvattavaa tietoa, ei keskusteluhistoriaa tai havaintopäiväkirjaa.
+
+### T10:n verkoton testiprofiili
+
+Vain työpöytätestin koostaja liittää [esimerkkisään](../../apps/backend/src/modules/weather/application/example-weather.ts)
+havaintopaikkojen asetuksiin. `observing/example-weather.json` säilyttää
+testiprofiilin valinnan ja normalisoidut synteettiset ennusteet erillään
+paikkaluettelosta. Käytössä ovat samat tiedoston tarkistukset ja atominen
+vaihto kuin [paikoilla](observing-places.md). Lukemisen tai tallentamisen
+epäonnistuessa asetuksen tila näytetään tuntemattomana. Paikat säilyvät
+käytettävinä. Käyttöversio ei lue testitiedostoa.
+
+Ensimmäinen luku päivittää esimerkin vain tallennetussa automaattitilassa
+ja aktiiviselle paikalle. Paikan vaihto, asetuksen muuttaminen, välimuistin
+tila ja uusintaluku eivät käynnistä päivitystä. Paikan poisto tai koordinaattien
+muutos poistaa vanhan esimerkin seuraavassa onnistuneessa tallennuksessa.
+Kattavuus ulottuu ensimmäisestä tunnetusta näytteestä viimeiseen.
+Esimerkissä noudon ikä lasketaan tarkasteluhetkellä ja jakson jo päätyttyä
+käyttäjää varoitetaan. Tästä ei päätellä käyttöversion tuoreusrajaa.
 
 ## Keskusteluhistoria ja mallin konteksti
 

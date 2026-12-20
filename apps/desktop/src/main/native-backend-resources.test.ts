@@ -67,7 +67,14 @@ beforeEach(() => {
 it("derives the fixed state root and original pinned broker solely from trusted composition", async () => {
   const runtime = await loadNativeBackendRuntime(config, signal());
   expect(runtime.stateRoot).toBe(userPath("backend-state")); expect(runtime.broker).toBe(runtimePath("bin/backend-broker.exe"));
-  expect(runtime.files).toHaveLength(41); expect(runtime.files.at(-1)?.path).toBe("runtime-manifest.json"); expect(mkdir).not.toHaveBeenCalled(); expect(launch).not.toHaveBeenCalled();
+  const paths = runtime.files.map(file => file.path);
+  expect(paths).toHaveLength(45); expect(paths.at(-1)).toBe("runtime-manifest.json");
+  expect(paths).toContain("backend/dist/modules/sky/application/evening-facts.js");
+  expect(paths).toContain("backend/dist/modules/sky/ports/sky-calculator.js");
+  expect(paths).toContain("node_modules/@tahtiapuri/domain/dist/sky/evening.js");
+  expect(paths).toContain("node_modules/@tahtiapuri/domain/dist/weather/cloud-forecast.js");
+  expect(paths).not.toContain("backend/dist/modules/weather/adapters/example-cloud-series.js");
+  expect(mkdir).not.toHaveBeenCalled(); expect(launch).not.toHaveBeenCalled();
   await runtime.verifyBroker(signal()); expectNoOwnershipChanges();
 });
 it.each([undefined, "process-witness-v0", "process-witness-v1", "PROCESS-WITNESS-OBSERVING-V1", null])("rejects descriptor safety policy %s before staging or launch", async policy => {

@@ -15,9 +15,12 @@ const clone = value => JSON.parse(JSON.stringify(value));
 test('closed runtime contains production entry/transport/resources and no probe, SDK or model worker', () => {
   const files = RUNTIME_PATHS;
   for (const path of ['backend/dist/runtime/stdio-backend.js', 'node_modules/@tahtiapuri/backend-transport/dist/index.js',
+    'backend/dist/modules/sky/application/evening-facts.js', 'backend/dist/modules/sky/ports/sky-calculator.js',
+    'node_modules/@tahtiapuri/domain/dist/sky/evening.js', 'node_modules/@tahtiapuri/domain/dist/weather/cloud-forecast.js',
     'node_modules/@tahtiapuri/backend-transport/package.json', 'node_modules/@tahtiapuri/validation/dist/development-framing.js',
     'resources/catalogs/stars.json', 'resources/catalogs/manifest.json', 'licenses/node-LICENSE.txt']) assert(files.includes(path));
   for (const path of files) assert(!/(?:tests\/|probe|backend-worker|backend-codec|allowed\.txt|code\.txt|node-llama-cpp|model-worker|native-engine|private\/|aap\/)/.test(path));
+  assert(!files.includes('backend/dist/modules/weather/adapters/example-cloud-series.js'));
   assert(!files.includes('runtime-manifest.json'));
   assert.deepEqual(validateRuntimeManifest(manifest()).files.map(file => file.path), files);
 });

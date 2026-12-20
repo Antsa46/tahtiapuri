@@ -14,8 +14,9 @@ const backend = ['runtime/stdio-backend', 'composition/create-backend', 'composi
   'modules/development/application/development-service', 'modules/observing/adapters/json-places-repository',
   'modules/observing/application/places-service', 'modules/observing/ports/places-repository',
   'modules/runtime/application/get-runtime-status', 'modules/sky/adapters/astronomy-calculator',
-  'modules/sky/adapters/local-star-catalog', 'modules/sky/application/sky-queries', 'modules/sky/application/sky-service'];
-const domain = ['index', 'observing/places', 'sky/horizon', 'sky/time', 'sky/types'];
+  'modules/sky/adapters/local-star-catalog', 'modules/sky/application/evening-facts',
+  'modules/sky/application/sky-queries', 'modules/sky/application/sky-service', 'modules/sky/ports/sky-calculator'];
+const domain = ['index', 'observing/places', 'sky/evening', 'sky/horizon', 'sky/time', 'sky/types', 'weather/cloud-forecast'];
 const validation = ['assistant', 'backend-protocol', 'development', 'development-framing', 'model-wire', 'observing', 'public-api', 'sky'];
 const fixed = [
   ...backend.map(name => [`backend/dist/${name}.js`, `apps/backend/dist/${name}.js`]),

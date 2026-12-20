@@ -8,6 +8,7 @@ const usesNativeBackend = scenario === "native-backend" || scenario === "native-
 const nativeBackendRoot = usesNativeBackend ? process.env.TAHTIAPURI_TEST_NATIVE_BACKEND_ROOT : undefined;
 if (usesNativeBackend && !nativeBackendRoot) throw new Error("Prepared native backend runtime required.");
 const backendEntry = scenario === "observing-save-fail" ? join(root, ".artifacts/tests/e2e-build/observing-save-fail.js")
+  : scenario === "example-weather" || scenario === "expired-weather" ? join(root, ".artifacts/tests/e2e-build/" + scenario + ".js")
   : scenario === "observing-sky-hold" ? join(root, ".artifacts/tests/e2e-build/observing-sky-hold.js")
   : scenario === "sky-no-catalog" ? join(root, ".artifacts/tests/e2e-build/sky-no-catalog.js")
   : scenario === "early-exit" ? join(root, ".artifacts/tests/e2e-build/early-exit.js")

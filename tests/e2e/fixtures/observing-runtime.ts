@@ -3,7 +3,7 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { access, writeFile } from "node:fs/promises";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const load = (path: string) => import(pathToFileURL(resolve(root, path)).href);
-export async function observingFixture(mode: "save-fail" | "sky-hold") {
+export async function observingFixture(mode: "save-fail" | "sky-hold" | "example-weather" | "expired-weather") {
   const [{ createBackend }, { PlacesService }, { JsonPlacesRepository }, { createSky }, { SkyQueries }] = await Promise.all([
     load("apps/backend/dist/composition/create-backend.js"), load("apps/backend/dist/modules/observing/application/places-service.js"),
     load("apps/backend/dist/modules/observing/adapters/json-places-repository.js"), load("apps/backend/dist/composition/create-sky.js"), load("apps/backend/dist/modules/sky/application/sky-queries.js"),
@@ -25,6 +25,29 @@ export async function observingFixture(mode: "save-fail" | "sky-hold") {
     }
   }
   const repository = mode === "save-fail" ? new JsonPlacesRepository(process.cwd(), async () => { throw new Error("synthetic rename failure"); }) : new JsonPlacesRepository(process.cwd());
-  const endpoint = createBackend({ observing: new PlacesService(repository), sky: new HeldSky(createSky(resolve(root, "resources/catalogs"))), send: (m: unknown) => port.postMessage(m), stop: () => process.exit(0), now: () => Date.now() });
+  const example = mode === "example-weather" || mode === "expired-weather" ? await exampleWeather(mode === "expired-weather") : undefined;
+  const endpoint = createBackend({ observing: new PlacesService(repository, Date.now, example), sky: new HeldSky(createSky(resolve(root, "resources/catalogs"))), send: (m: unknown) => port.postMessage(m), stop: () => process.exit(0), now: () => Date.now() });
   port.on("message", event => { endpoint.receive(event.data); });
+}
+
+async function exampleWeather(expired: boolean) {
+  const { ObservingDocument } = await load("apps/backend/dist/modules/observing/adapters/json-places-repository.js");
+  const { initialSettings, isExampleSettings, createExampleWeather } = await load("apps/backend/dist/modules/weather/application/example-weather.js");
+  const { readExampleSeries } = await load("apps/backend/dist/modules/weather/adapters/example-cloud-series.js");
+  const store = new ObservingDocument(process.cwd(), "example-weather", initialSettings, isExampleSettings);
+  const atUtc = "2024-03-31T18:00:00.000Z";
+  const throughUtc = "2024-03-31T19:00:00.000Z";
+  const saved = await store.load().catch(() => null);
+  const last = saved?.state.forecasts.map((item: { fetchedAtUtc: string }) => Date.parse(item.fetchedAtUtc)) ?? [];
+  let time = Math.max(Date.UTC(2024, 2, 31, 17), ...last);
+  const clock = () => ({ atUtc, nowUtc: expired ? "2024-03-31T21:00:00.000Z"
+    : new Date(time += 60_000).toISOString() });
+  return createExampleWeather(store, (site: { id: string; observer: { latitudeDeg: number } }, fetchedAtUtc: string) => {
+    const bytes = Buffer.from(JSON.stringify({
+      source: "synthetic", placeId: site.id, observer: site.observer, issuedAtUtc: "2024-03-31T16:00:00Z",
+      parameter: "TotalCloudCover", unit: "percent",
+      points: [{ atUtc, value: site.observer.latitudeDeg === 60 ? 0 : 80 }, { atUtc: throughUtc, value: 30 }],
+    }));
+    return readExampleSeries(bytes, { site, fromUtc: atUtc, throughUtc, fetchedAtUtc }, expired ? 0 : performance.now() + 50);
+  }, clock);
 }

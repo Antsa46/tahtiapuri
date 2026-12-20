@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Place } from "@tahtiapuri/validation/observing";
 import type { PlacesModel } from "./use-places.js";
+import { ExampleWeather } from "./ExampleWeather.js";
 import styles from "./ObservingSettings.module.css";
 type Form = { id: string | null; name: string; latitude: string; longitude: string; elevation: string; timeZone: string };
 const empty = (): Form => ({ id: null, name: "", latitude: "", longitude: "", elevation: "0", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
@@ -22,7 +23,7 @@ export function ObservingSettings({ model }: { model: PlacesModel }) {
   }
   return <section className={styles.panel} aria-labelledby="places-title">
     <div className={styles.heading}><div><p className={styles.eyebrow}>Asetukset · paikalliset tiedot</p><h2 id="places-title">Havaintopaikat</h2></div><span>{model.state?.places.length ?? 0} / 16</span></div>
-    <div role="status" aria-label="Paikkojen tila">{model.pending ? "Käsitellään paikkoja…" : model.locked ? "Paikkojen käyttö odottaa onnistunutta lukua." : active ? `Aktiivinen paikka: ${active.name}` : "Valitse havaintopaikka tai tallenna uusi."}</div>
+    <div role="status" aria-label="Paikkojen tila">{model.pending && !model.weatherPending ? "Käsitellään paikkoja…" : model.locked ? "Paikkojen käyttö odottaa onnistunutta lukua." : active ? `Aktiivinen paikka: ${active.name}` : "Valitse havaintopaikka tai tallenna uusi."}</div>
     {model.error && <p role="alert" className={styles.error}>{model.error}</p>}
     {model.error && <button type="button" disabled={model.pending} onClick={() => { void model.reload(); }}>Lataa paikat uudelleen</button>}
     <fieldset disabled={model.pending || model.locked}>
@@ -48,5 +49,7 @@ export function ObservingSettings({ model }: { model: PlacesModel }) {
       </div>}
     </fieldset>
     <p className={styles.note}>Paikat ja viimeksi käytetty valinta säilyvät vain tämän sovelluksen paikallisissa tiedoissa. Paikan muutos ei käynnistä säähakua.</p>
+    {model.weather && <ExampleWeather view={model.weather} placeName={active?.name ?? null}
+      pending={model.pending} locked={model.locked} onAction={model.updateWeather} />}
   </section>;
 }

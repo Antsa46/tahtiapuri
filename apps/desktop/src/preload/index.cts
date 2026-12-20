@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { RuntimeBridge } from "@tahtiapuri/validation/public" with { "resolution-mode": "import" };
 const bridge: RuntimeBridge = Object.freeze({
   observing: Object.freeze({
+    weather: (input: import("@tahtiapuri/validation/observing", { with: { "resolution-mode": "import" } }).WeatherChoice) => ipcRenderer.invoke("tahtiapuri:example-weather", input),
     read: () => ipcRenderer.invoke("tahtiapuri:places-read"),
     save: (input: import("@tahtiapuri/validation/observing", { with: { "resolution-mode": "import" } }).PlaceSave) => ipcRenderer.invoke("tahtiapuri:places-save", input),
     remove: (input: import("@tahtiapuri/validation/observing", { with: { "resolution-mode": "import" } }).PlaceChoice) => ipcRenderer.invoke("tahtiapuri:places-remove", input),

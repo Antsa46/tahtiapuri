@@ -140,6 +140,11 @@ asetus on manuaalinen. Tallennussopimuksen omistaa
 
 Hyväksymisehto: käyttäjän valinta vastaa todellista hakukäyttäytymistä.
 
+T10:n verkottomassa kokeessa UC-04 ja UC-05 käyttävät vain
+[testiprofiilin esimerkkisäätä](../architecture/data-lifecycle-plan.md#t10n-verkoton-testiprofiili).
+Esimerkin lähde, ennustehetki, kattavuus ja noudon ikä näkyvät asetuksissa.
+Varsinaista säätä ei näytetä illan katsauksessa ennen T11:tä.
+
 ## UC-06: havaintopaikkojen tallennus ja valinta
 
 Tavoite: käyttäjä määrittää asetuksissa muutaman nimetyn havaintopaikan ja

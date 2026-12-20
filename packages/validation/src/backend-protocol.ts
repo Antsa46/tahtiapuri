@@ -5,7 +5,7 @@ import { isObservationRequest, isSkySelectionRequest, isSkyResult, isSkySelectio
 import { isObservingInput, isObservingResult, type ObservingOperation, type ObservingResult } from "./observing.js";
 export const PROTOCOL_VERSION = 1;
 export const MAX_REQUEST_MS = 5000;
-export const OPERATIONS = ["observing.read", "observing.save", "observing.remove", "observing.activate", "sky.snapshot", "sky.select", "runtime.status", "runtime.ping", "runtime.shutdown", "assistant.evening", "assistant.submit", "assistant.get", "assistant.cancel", "development.status", "development.configure", "development.attach", "development.detach", "development.invoke"] as const;
+export const OPERATIONS = ["observing.read", "observing.save", "observing.remove", "observing.activate", "observing.weather", "sky.snapshot", "sky.select", "runtime.status", "runtime.ping", "runtime.shutdown", "assistant.evening", "assistant.submit", "assistant.get", "assistant.cancel", "development.status", "development.configure", "development.attach", "development.detach", "development.invoke"] as const;
 export type Operation = typeof OPERATIONS[number];
 export type Initialize = { type: "initialize"; protocol: 1; session: string };
 export type Ready = { type: "ready"; protocol: 1; session: string };

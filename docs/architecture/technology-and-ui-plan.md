@@ -127,6 +127,17 @@ DTD:n ja verkosta haettavien skeemojen käyttö estetään. Vastauksen URL-viitt
 ei seurata automaattisesti. Verkko- ja käyttöoikeuspolitiikan omistaa
 [perusarkkitehtuuri](base-architecture.md); avaimeton API tarvitsee samat rajat.
 
+T10:n [verkoton esimerkkisovitin](../../apps/backend/src/modules/weather/adapters/example-cloud-series.ts)
+lukee vain synteettistä tiivistä UTF-8-JSONia. Koe käyttää tuntikohtaista
+`TotalCloudCover`-sarjaa prosentteina. Puuttuva tunti ja `null` jäävät
+tuntemattomiksi. Nolla on kelvollinen mittaus. Paikka, koordinaatit,
+alku- ja loppuhetki sekä noutoaika tulevat pyynnön omistajalta.
+Rajana on 8 192 tavua ja enintään 48 tasatuntia UTC-ajassa. Sovitin tarkistaa
+kutsujan määräajan ja oman 50 ms:n aikarajansa ennen hyväksyntää. Synkronista
+JSON-lukua ei voi keskeyttää kesken jäsennyksen. Nämä ovat koeaineiston rajoja.
+Ne eivät vahvista FMI:n yksiköitä, XML-muotoa, lisenssitarkistusta tai
+ennustejakson riittävyyttä. Natiivikokeen kuitti ei sisällä ennustetta.
+
 - [FMI:n avaimeton käyttö](https://www.ilmatieteenlaitos.fi/ajankohtaista/963113497)
 - [FMI:n lisenssi ja palvelun käyttöehdot](https://www.ilmatieteenlaitos.fi/avoin-data-lisenssi)
 - [Open-Meteon nykyiset palveluehdot ja rajat](https://open-meteo.com/en/pricing)
