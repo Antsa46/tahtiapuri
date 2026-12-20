@@ -7,6 +7,7 @@ import { constants, promises as fs } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import timers, { setTimeout as delay } from "node:timers/promises";
 
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -164,8 +165,9 @@ export function offlineGuestOptions(args, root, account) {
     requireValue(first && extra.length === 0, "offline-guest-case");
     return guest;
   }
-  if (scenario === "isolated-cpu-retry") {
-    requireValue(first && extra.length === 1 && extra[0] === "--infer-retry", "offline-guest-case");
+  if (scenario === "isolated-cpu-retry" || scenario === "isolated-cpu-reopen") {
+    const reopen = scenario === "isolated-cpu-reopen" && mode === "--saved-reopen";
+    requireValue((first || reopen) && extra.length === 1 && extra[0] === "--infer-retry", "offline-guest-case");
     return guest;
   }
   const expected = scenario === "same-isolated-retry" ? ["--infer-retry"]
@@ -277,11 +279,15 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     manifestSha256: "da331bb9629a6aa0502e87dc8d8356d58535114e75714f20a4e0d6d4887870f1" }), "ordinary-cuda-sdk-receipt");
   const sdk = ordinaryCuda ? "combined" : ordinaryCpu ? "cpu" : undefined;
   const startClose = guest?.scenario === "isolated-start-close";
-  const cpuRetry = guest?.scenario === "isolated-cpu-retry";
+  const cpuReopen = guest?.scenario === "isolated-cpu-reopen";
+  const cpuRetry = guest?.scenario === "isolated-cpu-retry" || cpuReopen;
   const savedChoice = startClose || cpuRetry ? "isolated-cpu" : saved ? savedTestChoice(sdk, combinedRuntime, requestCuda) : undefined;
-  let firstInterruption;
+  let firstInterruption, firstCpuDigest;
   if (mode === "--saved-reopen") {
-    const first = readObject((await snapshot(join(build, "app-run-first/result.json"), 131072, "first-result")).bytes);
+    if (cpuReopen) await directory(join(build, "app-run-first"), "first-run-directory");
+    const result = await snapshot(join(build, "app-run-first/result.json"), 131072, "first-result");
+    const first = readObject(result.bytes);
+    if (cpuReopen) firstCpuDigest = result.sha256;
     if (guest) requireValue(exact(first.offlineGuest, guest), "offline-guest-first-run");
     requireValue(first.scope === (recoverOwner ? "packaged-saved-owner-eof" : "packaged-saved-first") && first.passed === true && first.savedChoice === savedChoice && (first.savedInference === true) === inferSaved
       && (first.savedInferenceRetry === true) === savedRetry && first.buildManifestSha256 === approvedDigest, "first-run-unproved");
@@ -333,7 +339,7 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
   requireValue(cpuModel || !Object.hasOwn(value, "model"), "unexpected-model-provision");
   return { build, launcher, data, weatherPin, cpuModel, retry, cuda, saved, ordinarySdk: Boolean(sdk), savedChoice, inferSaved, savedRetry, reopen: mode === "--saved-reopen", backendPackageDigest: descriptor.package.digest,
     startClose, cpuRetry, exerciseMcp: mode === "--mcp" || !!mcpModel || savedMcp, savedMcp, mcpModel, sourceApprovalSha256: value.sourceApprovalSha256, appPayloadSha256: value.appPayloadSha256,
-    firstInterruption, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
+    firstInterruption, cpuReopen, firstCpuDigest, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
 }
 
 function validateApp(hex, supervisorStop = false) {
@@ -617,7 +623,8 @@ export async function validateData(approved, mcpJobId) {
       const inference = approved.cpuRetry
         ? !approved.startClose && approved.inferSaved === true && approved.savedRetry === true
         : !approved.inferSaved && !approved.savedRetry;
-      requireValue(approved.savedChoice === "isolated-cpu" && !approved.reopen && inference &&
+      requireValue(approved.savedChoice === "isolated-cpu" && (!approved.reopen || approved.cpuReopen) &&
+        (!approved.cpuReopen || approved.cpuRetry) && inference &&
         !approved.exerciseMcp && !approved.savedMcp && !approved.mcpModel, "unexpected-start-close-mode");
       await directory(join(approved.build, "desktop-state"), "desktop-state-directory");
     }
@@ -645,6 +652,7 @@ export async function validateData(approved, mcpJobId) {
       for (const leaf of ["packaged-cpu-result.json", "packaged-cuda-result.json", mcpCloseMarker, mcpPeerClosed])
         await requireAbsent(join(data, leaf), "unexpected-start-close-output");
       await requireAbsent(join(approved.build, "app-run-first/ui-failed"), "start-close-ui-failed");
+      if (approved.reopen) await requireAbsent(join(approved.build, "app-run-reopen/ui-failed"), "reopen-ui-failed");
       return { ...closed, browserProfileRemoved: true, observingEmpty: true, ...model };
     }
     const observing = await snapshot(join(data, "backend-state/data/observing/places.json"), 32768, "saved-observing");
@@ -716,6 +724,40 @@ export function validateNative(result, approvedImageHash, processLimit, sdkCommi
     return { ownerEof: true, originalJobEmpty: true };
   }
   return validateApp(stdoutHex);
+}
+
+// The guest owner checks the UI and original runner process before dispatch.
+// Reconcile the first launcher's own proof against this launch and live state.
+export function validateCpuFirstRun(first, next, state) {
+  requireValue(first.schema === 1 && first.scope === "packaged-saved-first" &&
+    next.scope === "packaged-saved-reopen" && next.offlineGuest?.scenario === "isolated-cpu-reopen" &&
+    first.savedChoice === "isolated-cpu" && first.savedInference === true && first.savedInferenceRetry === true &&
+    first.operatorConfirmed === true && first.passed === true, "cpu-first-scope");
+  for (const key of ["offlineGuest", "buildManifestSha256", "launcherSha256", "packagePinsSha256",
+    "sourceApprovalSha256", "appPayloadSha256", "modelPin", "weatherPin"]) {
+    requireValue(Object.hasOwn(next, key) && isDeepStrictEqual(first[key], next[key]), "cpu-first-binding");
+  }
+  const completed = ["application", "data", "stdoutHex", "stderrHex", "nativeReceipt", "nativeFailure"];
+  requireValue(Object.keys(first).every(key => Object.hasOwn(next, key) || completed.includes(key)) &&
+    exact(first.data, state) && first.firstFailure === null && first.forced === false &&
+    first.killReturned === null && first.cleanupUnknown === false && first.jobCleanup === "empty-observed" &&
+    first.stdoutEof === true && first.stderrEof === true && first.firstStderrMs === null && first.stderrHex === "" &&
+    exact(first.nativeFailure, { stage: null, code: 0 }), "cpu-first-cleanup");
+  const times = [first.spawnedMs, first.firstStdoutMs, first.readyMs, first.nativeReceiptMs, first.close?.ms];
+  requireValue(times.every((ms, i) => Number.isSafeInteger(ms) && ms >= (i ? times[i - 1] : 0) && ms < cpuPilotDeadlineMs) &&
+    Number.isSafeInteger(first.exit?.ms) && first.exit.ms >= 0 && first.exit.ms <= first.close.ms &&
+    [first.exit, first.close].every(event => event.code === 0 && event.signal === null) &&
+    Array.isArray(first.frames) && first.frames.length >= 1 && first.frames.length <= 64 &&
+    first.frames.every((frame, i) => frame.sequence === i + 1 && frame.operation === (i ? 2 : 1) &&
+      frame.succeeded === true && Number.isSafeInteger(frame.sentMs) && Number.isSafeInteger(frame.callbackMs) &&
+      frame.sentMs >= (i ? first.frames[i - 1].sentMs : first.readyMs) && frame.sentMs <= first.nativeReceiptMs &&
+      frame.callbackMs >= frame.sentMs && frame.callbackMs <= first.close.ms), "cpu-first-close");
+  const app = validateNative(first.nativeReceipt, next.launcherSha256, 22, 2 * 1024 ** 3);
+  const ready = '{"type":"desktop-launcher-ready","protocol":1}\n';
+  const output = Buffer.from(ready + JSON.stringify(first.nativeReceipt) + "\n");
+  requireValue(isDeepStrictEqual(app, first.application) && output.length <= stdoutLimit &&
+    Buffer.from(JSON.stringify(app) + "\n").toString("hex") === first.nativeReceipt.stdoutHex &&
+    output.toString("hex") === first.stdoutHex, "cpu-first-output");
 }
 
 // A successful native stop is a failed application run, never an owner EOF.
@@ -957,8 +999,14 @@ async function execute(approved, evidence) {
     if (approved.firstInterruption) {
       evidence.recoveryBefore = await observeInterruptedData(approved);
       requireValue(exact(evidence.recoveryBefore, approved.firstInterruption), "interrupted-state-changed");
-    } else if (approved.reopen) await validateData(approved);
-    else requireValue((await fs.readdir(approved.data)).length === 0, "data-changed");
+    } else if (approved.reopen) {
+      const state = await validateData(approved);
+      if (approved.cpuReopen) {
+        const result = await snapshot(join(approved.build, "app-run-first/result.json"), 131072, "first-result");
+        requireValue(result.sha256 === approved.firstCpuDigest, "first-run-changed");
+        validateCpuFirstRun(readObject(result.bytes), evidence, state);
+      }
+    } else requireValue((await fs.readdir(approved.data)).length === 0, "data-changed");
     requireValue(approved.launcherIdentity(await fs.lstat(approved.launcher))
       && await fs.realpath(approved.launcher) === approved.launcher, "launcher-changed");
     child = spawn(approved.launcher, [approved.launcherSha256], {
@@ -1093,7 +1141,8 @@ async function main() {
   const ownerStop = guest?.scenario === "forced-stop";
   if (ownerEof || recoverOwner || ownerStop) extra.pop();
   // Only offlineGuestOptions admits the CPU-only retry, never the general saved CLI.
-  const inferenceKind = guest?.scenario === "isolated-cpu-retry" ? "retry" : savedInferenceKind(saved, extra, requestCuda);
+  const inferenceKind = guest?.scenario === "isolated-cpu-retry" || guest?.scenario === "isolated-cpu-reopen"
+    ? "retry" : savedInferenceKind(saved, extra, requestCuda);
   const inferSaved = inferenceKind !== undefined;
   const savedRetry = inferenceKind === "retry";
   const savedMcp = mode === "--saved-first" && extra.length === 1 && extra[0] === "--mcp-session";

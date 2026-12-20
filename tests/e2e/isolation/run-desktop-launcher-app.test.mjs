@@ -7,7 +7,7 @@ import test from "node:test";
 import timers from "node:timers/promises";
 import {
   assertCleanBackend, observeInterruptedData, validateForcedStop, validateForcedStopResidual,
-  verifyFirstPreference, validateData,
+  verifyFirstPreference, validateData, validateCpuFirstRun,
   checkGuestPackage, offlineGuestOptions, cancelAndRepeatProbe, inspectInterruptedModel,
   validateNative, savedInferenceKind, savedTestChoice, validateMcpTerminal, validateModelReply,
 } from "./run-desktop-launcher-app.mjs";
@@ -216,6 +216,62 @@ test("the CPU retry is exclusive to a pinned first offline guest run", () => {
   assert.throws(() => guestOptions([...args, "--infer-retry"]), /offline-guest-case/);
 });
 
+test("only the dedicated CPU reopen pair accepts two pinned CPU retries", () => {
+  for (const mode of ["--saved-first", "--saved-reopen"]) {
+    const args = guestArgs("isolated-cpu-reopen", mode, "--infer-retry").slice(0, -1);
+    assert.equal(guestOptions(args).scenario, "isolated-cpu-reopen");
+    assert.equal(savedInferenceKind(true, args.slice(11), undefined), undefined);
+    for (const invalid of [args.slice(0, -1), args.with(10, "--cpu-retry"), args.with(-1, "--infer"),
+      args.with(-1, "--mcp-session"), [...args, "--isolated-cuda"], [...args, "--infer-retry"]])
+      assert.throws(() => guestOptions(invalid), /offline-guest-case/);
+    assert.throws(() => guestOptions(args.with(9, "bad")), /offline-guest-pins/);
+  }
+});
+
+test("CPU reopen checks the first launcher's normal close, unaltered pins and live state", () => {
+  const offlineGuest = guestOptions(guestArgs("isolated-cpu-reopen", "--saved-first", "--infer-retry").slice(0, -1));
+  const end = { code: 0, signal: null };
+  const application = { type: "packaged-electron-owner", protocol: 1, ready: true, spawned: true, admitted: true,
+    stdoutEof: true, stderrEof: true, disconnected: true, stdoutBytes: 0, stderrBytes: 0,
+    exit: end, close: end, forced: false, stage: null };
+  const line = record => Buffer.from(JSON.stringify(record) + "\n").toString("hex");
+  const nativeReceipt = {
+    type: "desktop-launcher-receipt", protocol: 1, complete: true, normal: true, failure: 0,
+    creation: 3, nodeSignaled: true, nodeExitCode: 0, activeProcesses: 0, stdoutEof: true, stderrEof: true,
+    ownerReaderStopped: true, writerStopped: true, watchdogStopped: true, terminationRequested: false,
+    terminationSucceeded: false, stderrHex: "", nativeStageHex: "", nativeCode: 0, stdoutHex: line(application),
+    totalProcesses: 20, peakCommitBytes: 1024, imageLinks: 1, imageSha256: offlineGuest.launcher, jobCommitLimit: 2 * 1024 ** 3,
+  };
+  const state = { backendPhase: "CLEAN", backendSessionsEmpty: true, browserProfileRemoved: true,
+    mcpRootAbsent: true, observingEmpty: true, modelWorkEmpty: true };
+  const next = {
+    schema: 1, scope: "packaged-saved-reopen", offlineGuest, savedChoice: "isolated-cpu", savedInference: true,
+    savedInferenceRetry: true, operatorConfirmed: true, buildManifestSha256: offlineGuest.manifest,
+    launcherSha256: offlineGuest.launcher, packagePinsSha256: offlineGuest.packagePins,
+    sourceApprovalSha256: "1".repeat(64), appPayloadSha256: "2".repeat(64),
+    modelPin: { sha256: "3".repeat(64) }, weatherPin: { sha256: offlineGuest.weather },
+    spawnedMs: null, firstStdoutMs: null, firstStderrMs: null, readyMs: null, nativeReceiptMs: null,
+    firstFailure: null, frames: [], exit: null, close: null, stdoutEof: false, stderrEof: false,
+    forced: false, killReturned: null, cleanupUnknown: false, jobCleanup: "not-started", passed: false,
+  };
+  const first = { ...next, scope: "packaged-saved-first", passed: true, stdoutEof: true, stderrEof: true,
+    spawnedMs: 1, firstStdoutMs: 2, readyMs: 3, nativeReceiptMs: 6, jobCleanup: "empty-observed",
+    frames: [{ sequence: 1, operation: 1, sentMs: 4, callbackMs: 5, succeeded: true }],
+    exit: { ...end, ms: 7 }, close: { ...end, ms: 8 }, data: state, application, nativeReceipt,
+    nativeFailure: { stage: null, code: 0 }, stderrHex: "",
+    stdoutHex: line({ type: "desktop-launcher-ready", protocol: 1 }) + line(nativeReceipt) };
+  validateCpuFirstRun(first, next, state);
+  for (const change of [{ scope: next.scope }, { passed: false }, { savedInferenceRetry: false },
+    { savedChoice: "isolated-cuda" }, { savedMcpSession: false }, { forced: true }, { stdoutEof: false },
+    { jobCleanup: "unknown" }, { cleanupUnknown: true }, { close: { ...first.close, code: 1 } },
+    { frames: [{ ...first.frames[0], operation: 3 }] }, { nativeReceipt: { ...nativeReceipt, activeProcesses: 1 } },
+    { application: { ...application, forced: true } }, { stdoutHex: line(nativeReceipt) },
+    { offlineGuest: { ...offlineGuest, scenario: "isolated-cpu-retry" } }, { modelPin: {} }, { weatherPin: {} },
+    { sourceApprovalSha256: "4".repeat(64) }, { appPayloadSha256: "5".repeat(64) }])
+    assert.throws(() => validateCpuFirstRun({ ...first, ...change }, next, state));
+  assert.throws(() => validateCpuFirstRun(first, next, { ...state, modelWorkEmpty: false }), /cpu-first-cleanup/);
+});
+
 test("the first CPU lifecycle launch requires the exact legacy preference and no prior setting", async t => {
   const build = await realpath(await mkdtemp(join(tmpdir(), "tahtiapuri-cpu-preference-")));
   t.after(() => rm(build, { recursive: true, force: true }));
@@ -313,7 +369,7 @@ async function backendFixture(t) {
   return { approved, owner, sessions, marker, encoded, writeJournal };
 }
 
-async function checkCpuShutdown(t, cpuRetry) {
+async function checkCpuShutdown(t, cpuRetry, reopen = false) {
   const { approved, writeJournal } = await backendFixture(t);
   const { data } = approved;
   await writeJournal(["CLEAN", "-", "-", "-", "-", "NONE", "-", "NONE", "-", "-"]);
@@ -328,12 +384,12 @@ async function checkCpuShutdown(t, cpuRetry) {
     await mkdir(path, { recursive: true });
     await writeFile(join(path, "places.json"), empty);
   }
-  const request = { ...approved, saved: true, startClose: !cpuRetry, cpuRetry,
+  const request = { ...approved, saved: true, startClose: !cpuRetry, cpuRetry, reopen, cpuReopen: reopen,
     inferSaved: cpuRetry, savedRetry: cpuRetry, savedChoice: "isolated-cpu" };
   assert.deepEqual(await validateData(request), { backendPhase: "CLEAN", backendSessionsEmpty: true,
     mcpRootAbsent: true, browserProfileRemoved: true, observingEmpty: true,
     ...(cpuRetry ? { modelWorkEmpty: true } : { modelStageAbsent: true }) });
-  for (const flags of [{ inferSaved: !cpuRetry }, { savedRetry: !cpuRetry }, { reopen: true },
+  for (const flags of [{ inferSaved: !cpuRetry }, { savedRetry: !cpuRetry }, { reopen: true, cpuReopen: false },
     { savedMcp: true }, { startClose: true, cpuRetry: true }])
     await assert.rejects(validateData({ ...request, ...flags }), /unexpected-start-close-mode/);
   if (cpuRetry) {
@@ -356,6 +412,7 @@ async function checkCpuShutdown(t, cpuRetry) {
     ["mcp", /unexpected-mcp-state/], ["desktop-state/browser-session", /browser-profile-after-close/],
     ["desktop-state/desktop-session.lock", /session-lock-after-close/], ["packaged-mcp-close", /unexpected-start-close-output/],
     ["app-run-first/ui-failed", /start-close-ui-failed/],
+    ...(reopen ? [["app-run-reopen/ui-failed", /reopen-ui-failed/]] : []),
   ]) {
     await mkdir(join(data, path), { recursive: true });
     await assert.rejects(validateData(request), reason);
@@ -370,6 +427,8 @@ test("CPU start and close requires both untouched migration envelopes and no act
   t => checkCpuShutdown(t, false));
 test("CPU retry requires untouched migration envelopes and an empty model work directory",
   t => checkCpuShutdown(t, true));
+test("CPU reopen checks both UI failure markers and requires the same clean state",
+  t => checkCpuShutdown(t, true, true));
 
 test("CLEAN requires the original owner, empty fields and no sessions even after owner EOF", async t => {
   const { approved, owner, sessions, marker, encoded, writeJournal } = await backendFixture(t);

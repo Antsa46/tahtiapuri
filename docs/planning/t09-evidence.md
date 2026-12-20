@@ -2,7 +2,8 @@
 
 **S4 (#33) on kesken.** [Uusi yhteispaketti](#yhteispaketin-tarkistus)
 on koottu ja luettu takaisin. [Suojattu toimitus ja ikkunan omistajuus](#toimitus-ja-ikkunan-omistajuus)
-tarkistettiin erikseen. [Käynnistys, CPU-peruutus, jatkovastaus ja normaali sulku](#elinkaari-ja-cpu-peruutus)
+tarkistettiin erikseen. [Elinkaari ja CPU-peruutus](#elinkaari-ja-cpu-peruutus) sekä
+[uudelleenavaus ja virheestä palautuminen](#cpu-uudelleenavaus-ja-virheestä-palautuminen)
 läpäisivät verkottomat kokeet. Pakotetun sulun siivous on avoin.
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
@@ -115,9 +116,41 @@ Tulokset tarkistettiin riippumattomasti. Ajurin kolmessa Node-testisarjassa
 läpäistiin 34 testiä. Myös ikkunan, sulun, tulosteen ja kopion poiston
 PowerShell-testit läpäisivät.
 
-Virhepolku, uudelleenavaus, pakotettu sulku, CUDA ja osakohtaiset rajat
-tarvitsevat vielä näyttöä. MCP:n oletustila ei osoita avatun yhteyden
-sulkeutumista. Sääluvan vaihto ja peruutus arvioidaan erikseen.
+## CPU-uudelleenavaus ja virheestä palautuminen
+
+Sama toimitus avattiin kahdesti saman koetilin alla. Ennen toista
+avausta ajuri tarkisti ensimmäisen prosessin päättymisen, alkuperäiset
+tulosteet, paketin ja ajon tunnisteet, sulkukuitin sekä levytilan.
+Yhden avauksen kuitti ei kelpaa molempien avausten loppukuittaukseen.
+
+Ensimmäinen yritys **hylättiin**. Toisessa avauksessa tehtiin kolme
+mallipyyntöä. Käynnistin havaitsi yhteensä 22 prosessia, kun ajurin
+enimmäismäärä on 21 avausta kohti. Lopussa aktiivisia prosesseja oli
+nolla. Electronin virhevirtaan tuli 130 tavua, joiden sisältöä ei
+tallennettu. Lisäpyynnön osuutta prosessimäärään ei mitattu. Toisen
+avauksen tietojen lopputarkistus jäi tekemättä. Kopio ja profiili näkyivät
+edelleen vieraan sisällä ja koetilin poisto jäi vahvistamatta. Vieraan
+kuuntelijat ja sääntö poistuivat. Vieras ja ohjaus sulkeutuivat.
+
+Uusi kertavieras käytti samaa prosessirajaa ja samoja poiston ehtoja.
+Kummassakin avauksessa oli kaksi pyyntöä.
+
+| Avaus | Havainto | Sulku |
+| --- | --- | --- |
+| Ensimmäinen | Käynnissä oleva työ peruttiin. Uusi kysymys sai odotetun vastauksen. | 20 prosessia yhteensä, lopussa 0. |
+| Toinen | Vieraan oma mallikopio varattiin yksinomaiseen lukuun ensimmäisen pyynnön ajaksi. Käyttöliittymä ilmoitti käynnistysvirheestä. Kahvan vapautuksen ja sisällön tarkistuksen jälkeen virheilmoitus poistui ja uusi kysymys sai odotetun vastauksen. | 17 prosessia yhteensä, lopussa 0. |
+
+Molemmat vastaukset tulivat eristetyllä CPU:lla. Virheen tarkkaa
+natiivia syytä ei päätellä käyttöliittymästä. Molemmat sulut olivat
+normaaleja, backendin tila oli `CLEAN`, mallityötila tyhjä ja MCP kiinni.
+Kuuntelijat, sääntö, kopio, profiili ja koetili poistuivat. Kummankin
+yrityksen jälkeen isännällä varmistettiin vieraan, ohjauksen, ajolukon ja
+koetilin poissaolo. Node-testisarjoissa läpäistiin 37 testiä. PowerShellin
+sulkutarkistus hyväksyi 15 sallittua ja hylkäsi 199 virheellistä tapausta.
+
+Pakotettu sulku, CUDA ja osakohtaiset rajat tarvitsevat vielä näyttöä.
+MCP:n oletustila ei osoita avatun yhteyden sulkeutumista. Sääluvan
+vaihto ja peruutus arvioidaan erikseen.
 
 ## Koontiero illan katsauksen jälkeen
 
