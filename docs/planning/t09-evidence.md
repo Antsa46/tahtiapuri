@@ -1,8 +1,9 @@
 # T09 – verkottomien kokeiden näyttö
 
 **S4 (#33) on kesken.** [Uusi yhteispaketti](#yhteispaketin-tarkistus)
-on koottu ja luettu takaisin. [Toimitus täsmäsi molemmissa kokeissa](#toimitus-ja-ikkunan-omistajuus).
-Käynnistyksen ja normaalin sulun hyväksyntä jäi auki.
+on koottu ja luettu takaisin. [Suojattu toimitus ja ikkunan omistajuus](#toimitus-ja-ikkunan-omistajuus)
+tarkistettiin erikseen. [Käynnistys, CPU-peruutus, jatkovastaus ja normaali sulku](#elinkaari-ja-cpu-peruutus)
+läpäisivät verkottomat kokeet. Pakotetun sulun siivous on avoin.
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
@@ -74,13 +75,49 @@ omistaja ja tilapäinen sääntö poistuivat. Isäntä sulki vieraan ja
 ohjauksen. Jälkitarkistuksessa kummankaan ajon prosesseja, testitiliä
 tai ajolukkoa ei havaittu isännällä.
 
-**Koehaara pysäytetty.** Malli-, MCP- ja sääpyyntöjä ei tehty.
-Sovelluksen valmius, suljettu MCP-tila, hallittu sulku ja vieraan sisäinen
-siivous odottavat vahvistusta. Rajaa seuraavaksi omistajuusvertailun syy
-ilman uutta yhteisajoa. Erota havaintokerta, tunnisteiden tyypit ja
-vastaavuus paikallisesti. Arvioi keskeytyksen siivous erillään normaalista
-sulusta. Säilytä molemmat hylkäykset ja
-[pysähtymisehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
+Näissä kahdessa hylätyssä yrityksessä ei tehty malli-, MCP- tai sääpyyntöä.
+Koehaara pysäytettiin [työjärjestyksen](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
+mukaisesti. Pakotettu sulku vaatii oman näyttönsä ennen vieraskopion
+poistoa. Normaalin sulun ehtoja tai poisto-oikeuksia ei muutettu sen vuoksi.
+
+Kolmessa erillisessä verkottomassa kokeessa synteettisen Electron-ikkunan
+UI Automation -prosessitunniste oli toistuvasti kokonaisluku nolla.
+Win32 tunnisti samalle ikkunalle elävän omistajan. Aiemmista hylätyistä
+yrityksistä ei voi päätellä tunnisteen arvoa jälkikäteen.
+
+Uusi [ikkunatarkistus](../../tests/e2e/isolation/assert-pilot-window.ps1)
+edellyttää samaa Win32-pääikkunaa, omistajaa, säiettä, istuntoa,
+ohjelmatiedostoa ja käynnistysketjua. UI Automationia käytetään vain
+lukemiseen. Nolla merkitsee puuttuvaa omistajahavaintoa. Väärä tyyppi,
+ristiriitainen tunniste tai poikkeava ikkuna keskeyttää kokeen. Erillisessä
+vertailussa muuttunut säie ja ohjelmatiedosto hylättiin ja oma ikkuna
+suljettiin alkuperäisen prosessin kautta.
+
+## Elinkaari ja CPU-peruutus
+
+Kaksi uutta verkotonta kertavierasta käytti samaa tarkistettua toimitusta
+ja tavallista koetiliä. Mallipainot, käynnistin ja sovellus säilyivät
+ennallaan. MCP oli kiinni. Sääpyyntöä ei tehty.
+
+- `isolated-start-close` varmisti käyttöliittymän valmiuden, eristetyn
+  CPU-valinnan, tyhjän paikkaluettelon ja normaalin sulun ilman mallipyyntöä.
+- `isolated-cpu-retry` perui eristetyn 4B-mallin työn käyttöliittymän
+  ilmoittaessa mallin vastaavan. Peruutus näkyi käyttäjälle. Edellinen
+  tila poistui ja uusi kysymys tuotti odotetun vastauksen samassa istunnossa.
+  Käyttöliittymä ilmoitti CPU-ajon, nolla GPU-kerrosta ja 4 096 tokenin
+  kontekstin. Havainnolla ei yksilöidä natiivia laskentavaihetta tai työtunnisteita.
+
+Kummassakin ajossa sovellus sulkeutui ilman pakotusta, molemmat prosessiryhmät
+tyhjenivät ja backend vahvisti puhtaan sulun. Vieraan kuuntelijat, niiden
+omistaja, tilapäinen sääntö, kopio, profiili ja koetili poistuivat.
+Isännältä tarkistettiin vieraan, ohjauksen, ajolukon ja koetilin poissaolo.
+Tulokset tarkistettiin riippumattomasti. Ajurin kolmessa Node-testisarjassa
+läpäistiin 34 testiä. Myös ikkunan, sulun, tulosteen ja kopion poiston
+PowerShell-testit läpäisivät.
+
+Virhepolku, uudelleenavaus, pakotettu sulku, CUDA ja osakohtaiset rajat
+tarvitsevat vielä näyttöä. MCP:n oletustila ei osoita avatun yhteyden
+sulkeutumista. Sääluvan vaihto ja peruutus arvioidaan erikseen.
 
 ## Koontiero illan katsauksen jälkeen
 

@@ -195,6 +195,27 @@ test("isolated start and close accepts only a first guest launch without options
   assert.throws(() => guestOptions(args.with(1, "1" + jobId.slice(1))), /offline-guest-account/);
 });
 
+test("the CPU retry is exclusive to a pinned first offline guest run", () => {
+  const args = guestArgs("isolated-cpu-retry", "--saved-first", "--infer-retry").slice(0, -1);
+  assert.equal(guestOptions(args).scenario, "isolated-cpu-retry");
+  assert.equal(guestOptions(args.slice(8)), undefined);
+  assert.equal(savedInferenceKind(true, args.slice(11), undefined), undefined);
+  for (const index of [1, 3, 4, 5, 6, 7, 8, 9])
+    assert.throws(() => guestOptions(args.with(index, "invalid")), /offline-guest-pins/);
+  assert.throws(() => guestOptions(args.with(1, "1" + jobId.slice(1))), /offline-guest-account/);
+  for (const scenario of ["isolated-start-close", "same-isolated-retry", "missing-model", "owner-reopen", "mcp-session"])
+    assert.throws(() => guestOptions(args.with(2, scenario)), /offline-guest-case/);
+  for (const mode of ["--saved-reopen", "--cpu-retry", "--auto-close", "--operator-present"])
+    assert.throws(() => guestOptions(args.with(10, mode)), /offline-guest-case/);
+  assert.throws(() => guestOptions(args.slice(0, -1)), /offline-guest-case/);
+  for (const flag of ["--infer", "--isolated-cuda", "--ordinary-cuda", "--mcp-session", "--stop-owner",
+    "--disconnect-owner", "--after-disconnect", "--isolated-cpu", ""]) {
+    assert.throws(() => guestOptions(args.with(-1, flag)), /offline-guest-case/);
+    assert.throws(() => guestOptions([...args, flag]), /offline-guest-case/);
+  }
+  assert.throws(() => guestOptions([...args, "--infer-retry"]), /offline-guest-case/);
+});
+
 test("the first CPU lifecycle launch requires the exact legacy preference and no prior setting", async t => {
   const build = await realpath(await mkdtemp(join(tmpdir(), "tahtiapuri-cpu-preference-")));
   t.after(() => rm(build, { recursive: true, force: true }));
@@ -292,11 +313,11 @@ async function backendFixture(t) {
   return { approved, owner, sessions, marker, encoded, writeJournal };
 }
 
-test("CPU start and close requires both untouched migration envelopes and no active session or model", async t => {
+async function checkCpuShutdown(t, cpuRetry) {
   const { approved, writeJournal } = await backendFixture(t);
   const { data } = approved;
   await writeJournal(["CLEAN", "-", "-", "-", "-", "NONE", "-", "NONE", "-", "-"]);
-  await rm(join(data, "native-model"), { recursive: true });
+  if (!cpuRetry) await rm(join(data, "native-model"), { recursive: true });
   await mkdir(join(data, "desktop-state"));
   const mode = join(data, "desktop-state/model-execution.v1");
   await writeFile(mode, "isolated-cpu\n");
@@ -307,9 +328,19 @@ test("CPU start and close requires both untouched migration envelopes and no act
     await mkdir(path, { recursive: true });
     await writeFile(join(path, "places.json"), empty);
   }
-  const request = { ...approved, saved: true, startClose: true, savedChoice: "isolated-cpu" };
+  const request = { ...approved, saved: true, startClose: !cpuRetry, cpuRetry,
+    inferSaved: cpuRetry, savedRetry: cpuRetry, savedChoice: "isolated-cpu" };
   assert.deepEqual(await validateData(request), { backendPhase: "CLEAN", backendSessionsEmpty: true,
-    mcpRootAbsent: true, browserProfileRemoved: true, observingEmpty: true, modelStageAbsent: true });
+    mcpRootAbsent: true, browserProfileRemoved: true, observingEmpty: true,
+    ...(cpuRetry ? { modelWorkEmpty: true } : { modelStageAbsent: true }) });
+  for (const flags of [{ inferSaved: !cpuRetry }, { savedRetry: !cpuRetry }, { reopen: true },
+    { savedMcp: true }, { startClose: true, cpuRetry: true }])
+    await assert.rejects(validateData({ ...request, ...flags }), /unexpected-start-close-mode/);
+  if (cpuRetry) {
+    await rm(join(data, "native-model"), { recursive: true });
+    await assert.rejects(validateData(request), { code: "ENOENT" });
+    await mkdir(join(data, "native-model"));
+  }
   for (const path of paths) {
     const file = join(path, "places.json");
     await rm(file);
@@ -319,7 +350,9 @@ test("CPU start and close requires both untouched migration envelopes and no act
     await writeFile(file, empty);
   }
   for (const [path, reason] of [
-    ["native-backend/sessions/left", /backend-sessions-remain/], ["native-model", /unexpected-model-state/],
+    ["native-backend/sessions/left", /backend-sessions-remain/],
+    cpuRetry ? ["native-model/left", /model-work-remains/] : ["native-model", /unexpected-model-state/],
+    ["packaged-cpu-result.json", /unexpected-start-close-output/],
     ["mcp", /unexpected-mcp-state/], ["desktop-state/browser-session", /browser-profile-after-close/],
     ["desktop-state/desktop-session.lock", /session-lock-after-close/], ["packaged-mcp-close", /unexpected-start-close-output/],
     ["app-run-first/ui-failed", /start-close-ui-failed/],
@@ -331,7 +364,12 @@ test("CPU start and close requires both untouched migration envelopes and no act
   await writeFile(mode, "isolated-cuda\n");
   await assert.rejects(validateData(request), /saved-choice/);
   await assert.rejects(validateData({ ...request, savedChoice: "isolated-cuda" }), /unexpected-start-close-mode/);
-});
+}
+
+test("CPU start and close requires both untouched migration envelopes and no active session or model",
+  t => checkCpuShutdown(t, false));
+test("CPU retry requires untouched migration envelopes and an empty model work directory",
+  t => checkCpuShutdown(t, true));
 
 test("CLEAN requires the original owner, empty fields and no sessions even after owner EOF", async t => {
   const { approved, owner, sessions, marker, encoded, writeJournal } = await backendFixture(t);

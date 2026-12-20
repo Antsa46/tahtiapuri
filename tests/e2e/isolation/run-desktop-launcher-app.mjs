@@ -164,6 +164,10 @@ export function offlineGuestOptions(args, root, account) {
     requireValue(first && extra.length === 0, "offline-guest-case");
     return guest;
   }
+  if (scenario === "isolated-cpu-retry") {
+    requireValue(first && extra.length === 1 && extra[0] === "--infer-retry", "offline-guest-case");
+    return guest;
+  }
   const expected = scenario === "same-isolated-retry" ? ["--infer-retry"]
     : scenario === "owner-reopen" ? ["--infer", first ? "--disconnect-owner" : "--after-disconnect"]
     : scenario === "forced-stop" && first ? ["--infer", "--stop-owner"]
@@ -174,16 +178,16 @@ export function offlineGuestOptions(args, root, account) {
   return guest;
 }
 
-export async function verifyFirstPreference(build, startClose) {
+export async function verifyFirstPreference(build, requireCpu) {
   const state = join(build, "desktop-state");
-  if (startClose) await directory(state, "desktop-state-directory");
+  if (requireCpu) await directory(state, "desktop-state-directory");
   await requireAbsent(join(state, "model-execution.v1"), "unexpected-first-setting");
-  // Only the single CPU lifecycle case requires the legacy preference.
+  // Both CPU-only guest cases require the legacy preference.
   try {
     const legacy = await snapshot(join(build, "model-execution.v1"), 32, "legacy-test-choice");
     requireValue(legacy.bytes.equals(Buffer.from("isolated-cpu\n")), "legacy-test-choice");
   } catch (error) {
-    if (startClose || error.code !== "ENOENT") throw error;
+    if (requireCpu || error.code !== "ENOENT") throw error;
   }
 }
 
@@ -273,7 +277,8 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     manifestSha256: "da331bb9629a6aa0502e87dc8d8356d58535114e75714f20a4e0d6d4887870f1" }), "ordinary-cuda-sdk-receipt");
   const sdk = ordinaryCuda ? "combined" : ordinaryCpu ? "cpu" : undefined;
   const startClose = guest?.scenario === "isolated-start-close";
-  const savedChoice = startClose ? "isolated-cpu" : saved ? savedTestChoice(sdk, combinedRuntime, requestCuda) : undefined;
+  const cpuRetry = guest?.scenario === "isolated-cpu-retry";
+  const savedChoice = startClose || cpuRetry ? "isolated-cpu" : saved ? savedTestChoice(sdk, combinedRuntime, requestCuda) : undefined;
   let firstInterruption;
   if (mode === "--saved-reopen") {
     const first = readObject((await snapshot(join(build, "app-run-first/result.json"), 131072, "first-result")).bytes);
@@ -289,7 +294,7 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
     }
   } else requireValue((await fs.readdir(data)).length === 0, "data-not-empty");
   if (saved) {
-    if (mode === "--saved-first") await verifyFirstPreference(build, startClose);
+    if (mode === "--saved-first") await verifyFirstPreference(build, startClose || cpuRetry);
     await requireAbsent(join(build, "desktop-state", "browser-session"), "browser-profile-present");
     await requireAbsent(join(build, "desktop-state", "desktop-session.lock"), "session-owner-present");
   }
@@ -327,7 +332,7 @@ async function verifyBuild(root, leaf, approvedDigest, mode, inferSaved, request
   const cpuModel = (mode === "--cpu" || cuda || retry || mcpModel || saved) ? await verifyCpuWeights(build, value.model, approval.cpu?.profile) : undefined;
   requireValue(cpuModel || !Object.hasOwn(value, "model"), "unexpected-model-provision");
   return { build, launcher, data, weatherPin, cpuModel, retry, cuda, saved, ordinarySdk: Boolean(sdk), savedChoice, inferSaved, savedRetry, reopen: mode === "--saved-reopen", backendPackageDigest: descriptor.package.digest,
-    startClose, exerciseMcp: mode === "--mcp" || !!mcpModel || savedMcp, savedMcp, mcpModel, sourceApprovalSha256: value.sourceApprovalSha256, appPayloadSha256: value.appPayloadSha256,
+    startClose, cpuRetry, exerciseMcp: mode === "--mcp" || !!mcpModel || savedMcp, savedMcp, mcpModel, sourceApprovalSha256: value.sourceApprovalSha256, appPayloadSha256: value.appPayloadSha256,
     firstInterruption, launcherIdentity: executable.same, launcherSha256: executable.sha256, pinsSha256: pins.sha256 };
 }
 
@@ -576,6 +581,17 @@ export async function assertCleanBackend(approved, observed) {
   }
 }
 
+async function savedModelState(data, used) {
+  const work = join(data, "native-model");
+  if (used) {
+    await directory(work, "model-work-directory");
+    requireValue((await fs.readdir(work)).length === 0, "model-work-remains");
+    return { modelWorkEmpty: true };
+  }
+  await requireAbsent(work, "unexpected-model-state");
+  return { modelStageAbsent: true };
+}
+
 export async function validateData(approved, mcpJobId) {
   const data = approved.data;
   await assertCleanBackend(approved);
@@ -597,8 +613,11 @@ export async function validateData(approved, mcpJobId) {
   }
   const closed = { backendPhase: "CLEAN", backendSessionsEmpty: true, ...mcp };
   if (approved.saved) {
-    if (approved.startClose) {
-      requireValue(approved.savedChoice === "isolated-cpu" && !approved.reopen && !approved.inferSaved &&
+    if (approved.startClose || approved.cpuRetry) {
+      const inference = approved.cpuRetry
+        ? !approved.startClose && approved.inferSaved === true && approved.savedRetry === true
+        : !approved.inferSaved && !approved.savedRetry;
+      requireValue(approved.savedChoice === "isolated-cpu" && !approved.reopen && inference &&
         !approved.exerciseMcp && !approved.savedMcp && !approved.mcpModel, "unexpected-start-close-mode");
       await directory(join(approved.build, "desktop-state"), "desktop-state-directory");
     }
@@ -606,7 +625,7 @@ export async function validateData(approved, mcpJobId) {
     await requireAbsent(join(approved.build, "desktop-state", "desktop-session.lock"), "session-lock-after-close");
     const mode = await snapshot(join(approved.build, "desktop-state", "model-execution.v1"), 32, "saved-choice");
     requireValue(mode.bytes.equals(Buffer.from(approved.savedChoice + "\n")), "saved-choice");
-    if (approved.startClose) {
+    if (approved.startClose || approved.cpuRetry) {
       const backendData = join(data, "backend-state/data");
       await directory(backendData, "backend-data-directory");
       // Native migration reserves the legacy source and publishes its exact
@@ -622,11 +641,11 @@ export async function validateData(approved, mcpJobId) {
         const places = await snapshot(join(observing, "places.json"), 32768, "observing-envelope");
         requireValue(places.bytes.equals(empty), "unexpected-observing-state");
       }
-      await requireAbsent(join(data, "native-model"), "unexpected-model-state");
+      const model = await savedModelState(data, approved.cpuRetry);
       for (const leaf of ["packaged-cpu-result.json", "packaged-cuda-result.json", mcpCloseMarker, mcpPeerClosed])
         await requireAbsent(join(data, leaf), "unexpected-start-close-output");
       await requireAbsent(join(approved.build, "app-run-first/ui-failed"), "start-close-ui-failed");
-      return { ...closed, browserProfileRemoved: true, observingEmpty: true, modelStageAbsent: true };
+      return { ...closed, browserProfileRemoved: true, observingEmpty: true, ...model };
     }
     const observing = await snapshot(join(data, "backend-state/data/observing/places.json"), 32768, "saved-observing");
     const envelope = readObject(observing.bytes);
@@ -638,14 +657,7 @@ export async function validateData(approved, mcpJobId) {
       exact(site.observer, { latitudeDeg: 0, longitudeDeg: 0, elevationMeters: 0 }) &&
       envelope.sha256 === createHash("sha256").update(JSON.stringify(state)).digest("hex"), "saved-observing-content");
     const stateProof = { ...closed, browserProfileRemoved: true, observingSha256: observing.sha256 };
-    const work = join(data, "native-model");
-    if (approved.inferSaved || approved.savedMcp) {
-      await directory(work, "model-work-directory");
-      requireValue((await fs.readdir(work)).length === 0, "model-work-remains");
-      return { ...stateProof, modelWorkEmpty: true };
-    }
-    await requireAbsent(work, "unexpected-model-state");
-    return { ...stateProof, modelStageAbsent: true };
+    return { ...stateProof, ...await savedModelState(data, approved.inferSaved || approved.savedMcp) };
   }
   if (!approved.cpuModel) {
     await requireAbsent(join(data, "native-model"), "unexpected-model-state");
@@ -1080,7 +1092,8 @@ async function main() {
     extra.length === 2 && extra[0] === "--infer" && extra[1] === "--after-disconnect";
   const ownerStop = guest?.scenario === "forced-stop";
   if (ownerEof || recoverOwner || ownerStop) extra.pop();
-  const inferenceKind = savedInferenceKind(saved, extra, requestCuda);
+  // Only offlineGuestOptions admits the CPU-only retry, never the general saved CLI.
+  const inferenceKind = guest?.scenario === "isolated-cpu-retry" ? "retry" : savedInferenceKind(saved, extra, requestCuda);
   const inferSaved = inferenceKind !== undefined;
   const savedRetry = inferenceKind === "retry";
   const savedMcp = mode === "--saved-first" && extra.length === 1 && extra[0] === "--mcp-session";

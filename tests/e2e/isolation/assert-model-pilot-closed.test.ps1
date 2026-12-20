@@ -94,9 +94,10 @@ foreach ($mutate in @(
 
 # Independent expected metadata and synthetic JSON receipts. The UI failure
 # belongs to the case, even when both the application and its driver exited 0.
-function New-OfflineTrial([switch]$Single, [switch]$StartClose) {
+function New-OfflineTrial([switch]$Single, [switch]$StartClose, [switch]$CpuRetry) {
     $trial = New-Trial 'same-isolated-retry' -Single:$Single
     if ($StartClose) { $trial.Mode = 'isolated-start-close' }
+    if ($CpuRetry) { $trial.Mode = 'isolated-cpu-retry' }
     $trial.Remove('Source')
     $trial.SourceApproval = '1'*64
     $trial.AppPayload = '2'*64
@@ -150,6 +151,10 @@ function New-OfflineTrial([switch]$Single, [switch]$StartClose) {
             $runner.data.modelStageAbsent = $true
             $runner.data.observingEmpty = $true
             $runner.nativeReceipt.totalProcesses = 15
+        } elseif ($CpuRetry) {
+            $runner.savedChoice = 'isolated-cpu'
+            $runner.data.observingEmpty = $true
+            $runner.nativeReceipt.totalProcesses = 21
         }
         $case.runner = $runner | ConvertTo-Json -Depth 8 | ConvertFrom-Json
     }
@@ -278,5 +283,76 @@ foreach ($mutate in @(
         continue
     }
     throw ('Accepted inconsistent start-close receipt: ' + $mutate)
+}
+# Both UI interruptions ended in Stop with an empty Job and no data proof.
+# Also isolate the data check so an earlier exit-code rejection cannot mask it.
+$copy = @{calls=0}
+$removeCopy = { $copy.calls++ }
+foreach ($scenario in 'window-owner','window-uia-pid','missing-data','contradictory-data') {
+    $trial = New-OfflineTrial -Single -StartClose
+    $case = $trial.Cases[0]
+    $run = $case.runner
+    if ($scenario -ceq 'contradictory-data') {
+        $run.data.backendPhase = 'RUNNING'
+    } else {
+        $run.PSObject.Properties.Remove('data')
+    }
+    if ($scenario -clike 'window-*') {
+        $case.uiError = $scenario
+        $trial.Started[0].exit = $case.exit = $run.exit.code = $run.close.code = 1
+        $run.passed = $false
+        $run.firstFailure = @{stage='launcher-terminal-observation';ms=61}
+        $run.frames += @{sequence=3;operation=3;sentMs=40;callbackMs=41;succeeded=$true}
+        $run.PSObject.Properties.Remove('application')
+        $native = $run.nativeReceipt
+        $native.normal = $false
+        $native.failure = 6
+        $native.nodeExitCode = 42
+        $native.terminationRequested = $native.terminationSucceeded = $true
+    }
+    try {
+        Assert-ModelPilotClosed @trial
+        & $removeCopy
+    } catch {
+        if ($scenario -ceq 'missing-data') {
+            if ($_.FullyQualifiedErrorId -notlike 'PropertyNotFoundStrict*') { throw }
+        } elseif ($_.Exception.Message -cne 'pilot-copy-receipt') { throw }
+        $refused++
+    }
+    if ($copy.calls -ne 0) { throw ('Copy removal reached: ' + $scenario) }
+}
+$trial = New-OfflineTrial -Single -CpuRetry
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial = New-OfflineTrial -CpuRetry },
+    { $trial = New-Trial 'isolated-cpu-retry' -Single },
+    { $trial.Remove('SourceApproval') }, { $run.appPayloadSha256 = '1'*64 },
+    { $run.offlineGuest.scenario = 'same-isolated-retry' }, { $run.offlineGuest.entry = '1'*64 },
+    { $run.savedChoice = 'isolated-cuda' }, { $run.scope = 'packaged-saved-reopen' },
+    { $run.PSObject.Properties.Remove('savedInference') },
+    { $run.PSObject.Properties.Remove('savedInferenceRetry') },
+    { $run.savedInference = 'true' }, { $run.savedInferenceRetry = $false },
+    { $run | Add-Member -NotePropertyName weatherRequestMs -NotePropertyValue 0 },
+    { $run | Add-Member -NotePropertyName savedMcpSession -NotePropertyValue $false },
+    { $run.data.modelWorkEmpty = $false }, { $run.data.observingEmpty = $false },
+    { $run.data.mcpRootAbsent = $false }, { $run.data.browserProfileRemoved = $false },
+    { $run.data | Add-Member -NotePropertyName modelStageAbsent -NotePropertyValue $true },
+    { $run.data.PSObject.Properties.Remove('modelWorkEmpty')
+      $run.data | Add-Member -NotePropertyName modelStageAbsent -NotePropertyValue $true },
+    { $run.frames[1].operation = 3 }, { $run.nativeReceipt.terminationRequested = $true },
+    { $run.nativeReceipt.totalProcesses = 22 }
+)) {
+    $trial = New-OfflineTrial -Single -CpuRetry
+    $run = $trial.Cases[0].runner
+    . $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*' -and
+            $_.FullyQualifiedErrorId -notlike 'PropertyNotFoundStrict*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent CPU retry receipt: ' + $mutate)
 }
 [ordered]@{accepted=$accepted;refused=$refused} | ConvertTo-Json -Compress

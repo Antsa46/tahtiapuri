@@ -34,13 +34,15 @@ function Assert-ModelPilotClosed {
 
     $offline = $PSCmdlet.ParameterSetName -ceq 'OfflineRetry'
     $startClose = $offline -and $Mode -ceq 'isolated-start-close'
+    $cpuRetry = $offline -and $Mode -ceq 'isolated-cpu-retry'
+    $cpuFirst = $startClose -or $cpuRetry
     $pins = @($Manifest, $Launcher, $Catalog)
     if ($offline) {
         # Check completeness here instead of prompting for missing parameters.
         foreach ($name in 'SourceApproval','AppPayload','Attempt','GuestLeaf','Entry','Sdk','WeatherPin','ModelPin') {
             if (!$PSBoundParameters.ContainsKey($name)) { throw 'pilot-copy-binding' }
         }
-        if ((!$startClose -and $Mode -cne 'same-isolated-retry') -or
+        if ((!$cpuFirst -and $Mode -cne 'same-isolated-retry') -or
             $Attempt -cnotmatch '\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z' -or
             $GuestLeaf -cnotmatch '\Adesktop-app-[a-f0-9]{32}\z' -or
             $ModelPin.path -isnot [string] -or $ModelPin.path -cnotmatch '\Amodel/[a-zA-Z0-9_-]+\.gguf\z') {
@@ -55,11 +57,11 @@ function Assert-ModelPilotClosed {
     foreach ($pin in $pins) {
         if ($pin -isnot [string] -or $pin -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-digest' }
     }
-    if ((!$startClose -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
+    if ((!$cpuFirst -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
         $null -eq $Started -or $null -eq $Cases -or $Cases.Length -notin @(1,2) -or
-        ($startClose -and $Cases.Length -ne 1) -or
+        ($cpuFirst -and $Cases.Length -ne 1) -or
         $Cases.Length -ne $Started.Length) { throw 'pilot-copy-attempts' }
-    $choice = if ($startClose) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
+    $choice = if ($cpuFirst) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
     for ($i = 0; $i -lt $Started.Length; $i++) {
         $start = $Started[$i]
         $case = $Cases[$i]
@@ -109,7 +111,7 @@ function Assert-ModelPilotClosed {
                 Assert-ExactField $run.modelPin.$name $ModelPin.$name
             }
             Assert-ExactField $run.operatorConfirmed $true
-            if ($startClose) {
+            if ($cpuFirst) {
                 # Only first-launch evidence. A false or null feature flag still
                 # belongs to a different receipt shape.
                 $allowed = @(
@@ -120,10 +122,12 @@ function Assert-ModelPilotClosed {
                     'forced','killReturned','cleanupUnknown','jobCleanup','passed','application','data',
                     'stdoutHex','stderrHex','nativeReceipt','nativeFailure'
                 )
+                if ($cpuRetry) { $allowed += @('savedInference','savedInferenceRetry') }
                 foreach ($name in $names) {
                     if ($name -cnotin $allowed) { throw 'pilot-copy-scope' }
                 }
-            } else {
+            }
+            if (!$startClose) {
                 Assert-ExactField $run.savedInference $true
                 Assert-ExactField $run.savedInferenceRetry $true
             }
@@ -156,16 +160,15 @@ function Assert-ModelPilotClosed {
             }
             Assert-ExactField $run.data.backendPhase 'CLEAN'
             $clean = @('backendSessionsEmpty','mcpRootAbsent','browserProfileRemoved')
-            if ($startClose) {
-                $clean += @('modelStageAbsent','observingEmpty')
+            if ($startClose) { $clean += 'modelStageAbsent' } else { $clean += 'modelWorkEmpty' }
+            if ($cpuFirst) {
+                $clean += 'observingEmpty'
                 $data = $run.data
                 $fields = if ($data -is [Collections.IDictionary]) { $data.Keys } else { $data.PSObject.Properties.Name }
                 if (@($fields).Count -ne ($clean.Count + 1)) { throw 'pilot-copy-data' }
                 foreach ($name in ($clean + 'backendPhase')) {
                     if ($fields -cnotcontains $name) { throw 'pilot-copy-data' }
                 }
-            } else {
-                $clean += 'modelWorkEmpty'
             }
             foreach ($name in $clean) {
                 Assert-ExactField $run.data.$name $true
