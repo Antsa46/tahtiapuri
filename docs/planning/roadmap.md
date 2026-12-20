@@ -26,6 +26,22 @@ ja käytettävissä olevan ajan mukaan. Vaiheistus ei ole sovelluskoodin aloitus
 
 ## Eteneminen
 
+### Työpöytäversion työjärjestys
+
+1. T11-A (#36) tuo yhden paikallisen illan katsauksen tavalliseen karttaikkunaan.
+   Nykyhetken kartta toimii myös ilman mallia. Säätyöntekijä ja MCP pysyvät kiinni.
+2. T10:n (#11) verkoton osa lisää ennusteen tulkinnan, asetukset ja paikkakohtaisen
+   välimuistin. Käytä selvästi merkittyä synteettistä aineistoa erillisessä testiprofiilissa.
+3. Palaa T09-S4:ään (#33) näiden jälkeen. Tarkista muuttuneen sovelluspaketin vaikutukset
+   ja puuttuvat todisteet. Aiempi osanäyttö säilyy omassa laajuudessaan.
+4. T09-S5 (#34) on ehdollinen yhden FMI-haun koe. T09-S6 (#35) kokoaa päätöksen
+   tehtävästä #10. Vasta hyväksytyn #10:n jälkeen viimeistele #11:n verkkointegraatio.
+5. T11 (#12) liittää sään samaan katsaukseen. Käynnistyksessä tervehditään kerran.
+
+Työjärjestys ei muuta [hyväksymisehtoja](#p3-oikeusrajat-ja-ilmatieteen-laitoksen-sää).
+Valitse [koeympäristö](../ai/testing-rules.md#työpöytä-ja-kertakäyttöinen-koeympäristö)
+toiminnon perusteella. Kaavio kuvaa riippuvuuksia.
+
 ```mermaid
 flowchart LR
   P0["P0 Lähtötiedot"] --> P1["P1 4B/8B-pilotti"]

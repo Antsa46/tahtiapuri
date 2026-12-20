@@ -130,6 +130,11 @@ Muistiinpanot eivät muuta tehtävän valtuuksia tai kuulu sovelluksen AI-kontek
 
 ## Testit
 
+Toteuta [roadmapin työjärjestys](docs/planning/roadmap.md#työpöytäversion-työjärjestys)
+sovelluksen omassa käyttäjäpolussa. Perustele erillinen testiapuri puuttuvalla
+havainnolla. Valitse [koeympäristö](docs/ai/testing-rules.md#työpöytä-ja-kertakäyttöinen-koeympäristö)
+muutoksen vaikutusten mukaan ja tarkista siivous myös keskeytyksissä.
+
 Yksikkö- ja komponenttitestit sekä saman moduulin integraatiotestit ovat
 testattavan lähdekoodin vieressä. Usean moduulin integraatiotestit, E2E,
 malliarvioinnit sekä yhteiset fixturet ja testiapurit keskitetään tests/-puuhun.

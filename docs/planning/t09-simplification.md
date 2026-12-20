@@ -68,7 +68,11 @@ ajoa. Käytä [testausohjetta](../ai/testing-rules.md#tarkistusten-raportointi)
 ja [suunnan tarkistusta](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
 Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
-## Seuraavan työn valinta
+## Paluu T09:n verkottomaan näyttöön
+
+Jatka S4:ää [työpöytäversion työjärjestyksen](roadmap.md#työpöytäversion-työjärjestys)
+mukaan. Säilytä epäonnistumiset ja suojaukset. Älä rakenna uutta apuohjelmaa,
+jos sovelluksen oma polku antaa saman havainnon.
 
 [Yhteinen koonti 199](t09-evidence.md#yhteisen-koepaketin-työntekijät)
 sitoo työntekijöiden omat havainnot, mallikokeet ja

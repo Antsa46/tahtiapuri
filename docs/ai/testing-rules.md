@@ -25,6 +25,19 @@ erillinen kysymys, eikä sen käyttöönottoa tai poistamista päätetä tässä
 Testien paikallinen ajotapa ei poista todellisen mallin, prosessien tai
 verkkorajausten testaamista silloin, kun kyseinen toiminto toteutetaan.
 
+## Työpöytä ja kertakäyttöinen koeympäristö
+
+Testaa käyttäjän tavallinen polku ensisijaisesti sovelluksen omassa Electron-ikkunassa
+erillisellä paikallisella testiprofiililla. Käytä samoja laskenta-, viesti- ja
+peruutustoimintoja kuin käyttöversiossa. Erota synteettinen vastaus oikean paikallisen
+mallin näytöstä. Varmista, että kartta toimii ennen vastausta ja virheen jälkeen.
+Vaihda havaintoa kesken työn ja tarkista, ettei vanha tulos ilmesty uuteen näkymään.
+
+Pidä järjestelmän verkkolupia, koetiliä tai viimeisen valvojan menetystä koskevat
+häiriökokeet verkottomassa kertavieraassa. Vieraan poisto ei osoita isännän
+palautumista. Siirry oikeaan sääpyyntöön vain [T09:n ehtojen](../planning/t09-simplification.md)
+mukaisesti. Työpöytätesti ei oikeuta avaamaan ulkoyhteyttä, MCP:tä tai uutta kuuntelijaa.
+
 ## Testit lähteen vieressä ja yhteinen testipuu
 
 - Yksikkö- ja komponenttitestit ovat testattavan tiedoston vieressä.

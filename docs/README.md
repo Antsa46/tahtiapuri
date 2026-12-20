@@ -14,6 +14,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Julkisten tekstien yksityisyys ja paikallinen kehityskonteksti | [privacy/publication.md](privacy/publication.md) |
 | Suunnittelun lähtökohdat, päätösten tila ja avoimet valinnat | [planning/decisions.md](planning/decisions.md) |
 | Koko projektin vaiheet, työpaketit ja käyttötapausten jäljitettävyys | [planning/roadmap.md](planning/roadmap.md) |
+| Verkoton illan katsaus ja koeympäristön valinta | [Työjärjestys](planning/roadmap.md#työpöytäversion-työjärjestys), [UC-01](product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) ja [työpöytäkokeet](ai/testing-rules.md#työpöytä-ja-kertakäyttöinen-koeympäristö) |
 | T09:n työjärjestys ja hyväksymisnäyttö | [Suunnitelma](planning/t09-simplification.md), [näyttötaulukko](planning/t09-evidence.md), [sulkukokeet](planning/t09-evidence.md#saman-paketin-sulkukokeet), [palautuminen](planning/t09-evidence.md#palautuminen-välittömän-sulun-jälkeen), [sääluvan vaihto](planning/t09-evidence.md#sääluvan-vaihto-saman-paketin-kokeessa), [estot](planning/t09-evidence.md#osakohtaiset-estot) ja [kertakuitti](planning/t09-evidence.md#kertakuitin-vertailu) |
 | Kehityksen GPT-mallit, issuekohtaiset tokenit ja projektin kertymä | [ai/development-models.md](ai/development-models.md) |
 | Käyttäjä, paikallisen mallin oppimistavoite, illan katsaus, rajaus ja työmäärän reunaehdot | [product/project-definition.md](product/project-definition.md) |
