@@ -1378,6 +1378,28 @@ eikä se täydennä F:n alkuperäistä käännöskuittia. Uuden koonnin hyväksy
 edellyttää sen omia hyväksyttyjä lähteitä, molempia otsakkeita, varsinaisen
 käännöksen riippuvuusraporttia ja näihin sekä toimitukseen sidottua kuittia.
 
+### Koontikansion tunnistaminen uudessa prosessissa
+
+Paikallinen verkoton koontikoe tallentaa kansion viereen kuitin ennen
+pakettitiedostojen kopiointia. Se sitoo koonnin, juuren ja sen vanhemman
+tunnisteet hyväksyttyyn lähdeluetteloon ja sovelluksen sisältöön.
+Käynnistäjä saa odotetun polun ja tarkisteet erikseen. Se vertaa niitä
+avaamistaan hakemistokahvoista saatuihin tietoihin ja kuitin tavuihin.
+Epäselvä tai puuttuva tieto estää käynnistyksen.
+
+Kaksi tavallisen käyttäjän Windows-prosessia tarkisti tyhjän koekansion.
+Luoja sulki kahvansa ja päättyi. Lukija tunnisti saman kansion, hylkäsi
+sen tilalle tehdyn samannimisen kansion ja hyväksyi palautetun alkuperäisen.
+Kokeen omat tiedostot ja kansiot poistuivat. Erillinen komponenttitesti
+vahvisti, ettei kumpaakaan hakemistoa voinut nimetä uudelleen tarkistuksen
+aikana. Kuitin muuttaminen tai puuttuminen esti uudelleenavauksen.
+
+Tämä osanäyttö koskee koontityökalua ja tyhjää kansiota. Saman kansion
+tunnistaminen ei yksin oikeuta poistoon. Tarkista erikseen sulku,
+sisältö, viittaukset ja palautustarve. Täyden koonnin keskeytyksestä
+palautuminen ja [isännän siivous](#palautuminen-ilman-alkuperäisiä-kahvoja)
+ovat avoinna. Aiemman epäselvän työtilan omistajuus ei ratkea jälkikäteen.
+
 ### Mallin verkkokokeen rajat
 
 Sarjoissa 204 ja 206 käytettiin erillisiä mittauskoonteja. Kummassakin
@@ -1473,9 +1495,11 @@ keskeytys samaan pakettiin ennen päätöstä. Isännällä
 on vielä osoitettava hyväksynnän alkuperä, kertaluonteinen toimitus ja
 omistajuuden tarkistus alkuperäisten kahvojen menetyksen jälkeen.
 Vieraan hävittäminen ei ratkaise näitä ehtoja. S5 pysyy suljettuna.
-Uuden koonnin luettelo kattaa 995 tiedostoa ja 294 hakemistoa. Tunniste
-poikkeaa aiemmasta. Vanhan ja uuden paketin ristiin yhdistetyt koontitiedot
-ja tiedostoluettelot hylättiin molempiin suuntiin.
+Koontiin 199 perustuvissa sääkokeissa luettelo kattoi 995 tiedostoa ja
+294 hakemistoa. F:n luettelossa on 1 001 tiedostoa ja 297 hakemistoa.
+[Käytä kunkin toimituksen omaa luetteloa](#koontien-ja-tilin-tarkistus-ennen-yhteisajoa).
+Aiemmissa vertailuissa eri versioiden koontitietojen ja tiedostoluetteloiden
+yhdistäminen hylättiin molempiin suuntiin.
 
 [Omistajan koe 188b](#synteettinen-kertakuitti-ja-electron) pysähtyi kuitin
 kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
