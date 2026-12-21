@@ -8,7 +8,8 @@ sekä [vaihto CUDA-ajoon](#vaihto-eristetystä-cpusta-cuda-ajoon)
 läpäisivät verkottomat kokeet aiemmalla paketilla.
 [Pakkosulun palautus](#pakkosulun-palautus-yhteispaketissa) muuttaa
 käynnistintä, kahta Mainin tiedostoa ja CUDA-työntekijän käynnistystä.
-Katso samasta paketista [mallin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen).
+Katso samasta paketista [mallin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
+ja [kaksi tiedostoestoa](#mallityöntekijän-kaksi-tiedostoestoa).
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
@@ -58,6 +59,25 @@ osoittaa, että käyttöä voi jatkaa. Tavallinen paketti ei tallenna arvoa
 `decodeAborted`. Erillinen mittausversio
 voi vahvistaa laskentakutsun keskeytymisen omassa kokoonpanossaan.
 Saman käyttöliittymäkokeen toistaminen ei tuota tätä lisätietoa.
+
+## Mallityöntekijän kaksi tiedostoestoa
+
+Saman koepaketin kahden verkottoman ajon neljä onnistunutta vastausta
+kattoivat eristetyn CPU:n ja CUDA:n. Kummankin koonnin lähdeluettelosta
+tarkistettiin työntekijä, välittäjä ja latauksen kannalta olennaiset otsikot.
+Ohjelmatiedostojen tarkisteet täsmäsivät ajotapojen omiin toimitusluetteloihin
+ja sovelluspakettiin. Paketti yhdistettiin tarkistettuihin ajotuloksiin.
+Pelkkä samanniminen kehityshakemisto olisi johtanut eri ohjelmatiedostoihin.
+Julkinen lähdepuu yksin ei toista tätä paikallista koontia.
+
+Välittäjä tarkistaa synteettisen testitiedoston ja varmistaa omistajan
+kirjoitusavauksen merkkitiedostoon. Ennen mallin latausta työntekijän
+on saatava kummastakin omasta avausyrityksestään `ERROR_ACCESS_DENIED`.
+Näin varmistettiin [mallin työjuuren](../architecture/native-model-runtime.md#luottamus--ja-tiedostorajat)
+yksityisen testitiedoston lukuesto ja omistajamerkin kirjoitusesto.
+Näyttö perustuu näihin latausehtoihin ja onnistuneisiin vastauksiin.
+Erillistä tapahtumakohtaista lokia ei kerätty. Tulos rajautuu kahteen
+avaukseen eikä osoita mallin verkkorajaa tai muiden osien estoja.
 
 ## Pakkosulun palautus yhteispaketissa
 
