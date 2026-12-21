@@ -1400,6 +1400,21 @@ pysähtymisvaiheesta toimivien verrokkien välissä. Osanäyttö ei täytä
 työntekijän omien IPv4- ja IPv6-yhteysestojen vaatimusta. CUDA arvioidaan
 erikseen. Sarjan 206 hylkäys säilyy.
 
+**CPU:n alustusviestin tarkistus muistissa.** Paikallinen mittauskopio erotti
+työntekijän latausvaiheen virheen välittäjän lopputuloksesta. Yhdeksän
+JavaScript-moduulin lähtöversiot täsmäsivät F:n luetteloon. Seitsemästä
+C++-kokeen viestirungosta kaksi ilmoitti alustuksen virheen, neljä muun
+virheen ja yksi onnistuneen latauksen. Windows-kutsut ja mallin lataus
+korvattiin testivastauksilla.
+
+Isäntä välitti alustusvirheen tarkkailijalle vasta saman pyynnön siivouksen
+ja lopullisen vastauksen jälkeen. Peruutus, sulku kesken siivouksen,
+aikakatkaisu, siivousvirhe ja toinen sulkuilmoitus estivät havainnon.
+Tarkkailijan virhe ei muuttanut vastausta. Node-testit läpäisivät 5/5.
+Riippumaton katselmus koski mittauskopiota. Oikean työntekijän käynnistys,
+koetilin vertailu ja toimivat verrokit on vielä yhdistettävä samaan
+yritykseen. Mittauskopio ei muuta F:n hyväksyntää.
+
 Sarjan 206 virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
 ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
 onnistuivat molemmille käynnistyksille. Prosessiryhmät tyhjenivät. Kopio,
