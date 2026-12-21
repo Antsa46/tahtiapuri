@@ -89,12 +89,15 @@ function Assert-ModelPilotClosed {
     $stageField = if ($cudaStop) { 'originalCudaStage' } else { 'originalCpuStage' }
     $profileField = if ($cudaStop) { 'cudaProfileReceipt' } else { 'cpuProfileReceipt' }
     $startClose = $offline -and $Mode -ceq 'isolated-start-close'
+    # One attempted CPU load, without a successful reply or retry. This
+    # gate only proves closure. The independent startup sample is separate.
+    $cpuStartup = $offline -and $Mode -ceq 'isolated-cpu-startup'
     $cpuReopen = $offline -and $Mode -ceq 'isolated-cpu-reopen'
     $cudaReopen = $offline -and $Mode -ceq 'isolated-cpu-cuda-reopen'
     $stopReopen = $offline -and $Mode -ceq 'forced-stop-reopen'
     $reopen = $cpuReopen -or $cudaReopen -or $stopReopen
     $cpuRetry = $reopen -or ($offline -and $Mode -ceq 'isolated-cpu-retry')
-    $cpuFirst = $startClose -or $cpuRetry
+    $cpuFirst = $startClose -or $cpuStartup -or $cpuRetry
     $strictCase = $cpuFirst -or $ownerStop -or $mcpSession
     if (($PSBoundParameters.ContainsKey('BeforeCpuReopen') -and !$cpuReopen) -or
         ($PSBoundParameters.ContainsKey('BeforeCudaReopen') -and !$cudaReopen) -or
@@ -216,7 +219,7 @@ function Assert-ModelPilotClosed {
                     if ($name -cnotin $allowed) { throw 'pilot-copy-scope' }
                 }
             }
-            if (!$startClose -and !$mcpSession) {
+            if (!$startClose -and !$cpuStartup -and !$mcpSession) {
                 Assert-ExactField $run.savedInference $true
                 if (!$ownerStop) { Assert-ExactField $run.savedInferenceRetry $true }
             }
@@ -334,7 +337,7 @@ function Assert-ModelPilotClosed {
             Assert-ExactField $run.nativeReceipt.stderrHex ''
             Assert-ExactField $run.nativeReceipt.jobCommitLimit 2147483648L
             # validateNative requires totalProcesses strictly below the Job limit.
-            $processLimit = if ($mcpSession) { 40 } elseif ($startClose -or $ownerStop) { 16 } else { 22 }
+            $processLimit = if ($mcpSession) { 40 } elseif ($startClose -or $cpuStartup -or $ownerStop) { 16 } else { 22 }
             Assert-Count $run.nativeReceipt.totalProcesses 1 ($processLimit - 1)
             Assert-Count $run.nativeReceipt.peakCommitBytes 1 1610612735
         } else {

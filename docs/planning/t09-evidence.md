@@ -1415,6 +1415,18 @@ Riippumaton katselmus koski mittauskopiota. Oikean työntekijän käynnistys,
 koetilin vertailu ja toimivat verrokit on vielä yhdistettävä samaan
 yritykseen. Mittauskopio ei muuta F:n hyväksyntää.
 
+**Yhden CPU-alustusyrityksen sulku.** [Sulkutarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
+erottaa verkottoman `isolated-cpu-startup`-kokeen sekä käyttämättömästä
+mallista että onnistuneesta uusinnasta. Se vaatii yhden hallitusti suljetun
+ajon, käytetyn ja tyhjentyneen mallityötilan sekä suljetun MCP:n.
+[Synteettinen testi](../../tests/e2e/isolation/assert-model-pilot-closed.test.ps1)
+hyväksyi yhden uuden sulkukuitin ja hylkäsi 17 ristiriitaista tapausta.
+
+Arvioi alustus erikseen. Sulku voi onnistua, vaikka mittaus puuttuisi.
+Hyväksy vasta saman työn lopulliseen vastaukseen, tuoreeseen kuittiin
+ja koevalvojan omaan otokseen sidottu vaihehavainto. Epäselvä havainto
+jättää mittauksen avoimeksi. Uutta Windows-malliajoa ei ole tehty.
+
 Sarjan 206 virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
 ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
 onnistuivat molemmille käynnistyksille. Prosessiryhmät tyhjenivät. Kopio,

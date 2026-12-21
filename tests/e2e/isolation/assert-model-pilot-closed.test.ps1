@@ -239,6 +239,49 @@ $trial = New-OfflineTrial -Single -StartClose
 Assert-ModelPilotClosed @trial
 $accepted++
 
+# A single failed initialization still used the model workspace. It must
+# close cleanly, but it is neither an unused workspace nor a retry.
+function New-StartupTrial {
+    $trial = New-OfflineTrial -Single -StartClose
+    $trial.Mode = 'isolated-cpu-startup'
+    $run = $trial.Cases[0].runner
+    $run.offlineGuest.scenario = $trial.Mode
+    $run.data.PSObject.Properties.Remove('modelStageAbsent')
+    $run.data | Add-Member -NotePropertyName modelWorkEmpty -NotePropertyValue $true
+    return $trial
+}
+$trial = New-StartupTrial
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial.Mode = 'isolated-start-close' },
+    { $trial.Mode = 'isolated-cpu-retry'; $run.offlineGuest.scenario = $trial.Mode },
+    { $trial.Cases += $trial.Cases[0]; $trial.Started += $trial.Started[0] },
+    { $trial.Attempt = '00000000-2222-4333-8444-555555555555' },
+    { $run.offlineGuest.scenario = 'isolated-start-close' },
+    { $run.savedChoice = 'isolated-cuda' }, { $run.jobCleanup = 'unknown' },
+    { $run.nativeReceipt.totalProcesses = 16 }, { $run.nativeReceipt.activeProcesses = 1 },
+    { $run.data.modelWorkEmpty = $false }, { $run.data.observingEmpty = $false },
+    { $run.data.mcpRootAbsent = $false }, { $run.data.backendPhase = 'RUNNING' },
+    { $run.data.PSObject.Properties.Remove('modelWorkEmpty')
+      $run.data | Add-Member -NotePropertyName modelStageAbsent -NotePropertyValue $true },
+    { $run | Add-Member -NotePropertyName savedInference -NotePropertyValue $true },
+    { $run | Add-Member -NotePropertyName savedInferenceRetry -NotePropertyValue $false },
+    { $run | Add-Member -NotePropertyName startup -NotePropertyValue $null }
+)) {
+    $trial = New-StartupTrial
+    $run = $trial.Cases[0].runner
+    & $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*' -and
+            $_.FullyQualifiedErrorId -notlike 'PropertyNotFoundStrict*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent startup closure: ' + $mutate)
+}
+
 # Both receipts are internally consistent. This mode permits only the first.
 $trial = New-OfflineTrial -StartClose
 try { Assert-ModelPilotClosed @trial; throw 'Reopen accepted' }
