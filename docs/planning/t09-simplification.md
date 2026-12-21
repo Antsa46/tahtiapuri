@@ -83,6 +83,11 @@ todella muuttui. Tarkista siivous jokaisen ajon jälkeen.
 | 3. Oikeusrajat (ehto 2) | Osoita osien omat tiedosto- ja verkkoestot sekä sääpyynnön luvanvaihto ja peruutus verkottomasti. Varmista erillisessä MCP-kokeessa myös käynnistimen sulku. | Toisen prosessin esto, mittausversio tai pelkkä aikakatkaisu jättää alkuperäisen osan tuloksen auki. |
 | 4. Kokonaisuus (ehto 3) | Tarkastaja vertaa koontia, suojattua toimitusta, S2–S3:n soveltuvuutta, siivousta ja isännän palautumista. Työnjohtaja tarkistaa kaikki kolme ehtoa. | Vieraan sulkeminen yksin jättää isännän tilanteen auki. Selvittämätön jäännös estää jatkon. |
 
+Ehdossa 1 hyväksytään [sovelluksesta tehty peruutus ja seuraava vastaus](t09-evidence.md#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
+samassa istunnossa. Säilytä yhteispaketti muuttumattomana. Tarkista
+yksittäisen laskentakutsun keskeytys erillisessä mittausversiossa ja
+rajaa tulos siihen versioon. Ehdot 2 ja 3 arvioidaan edelleen erikseen.
+
 Käytä [työjärjestystä](roadmap.md#työpöytäversion-työjärjestys) ja
 [koontieroa](t09-evidence.md#koontiero-illan-katsauksen-jälkeen) uusintojen
 rajaamiseen. Pidä häiriökokeet verkottomassa kertakäyttöympäristössä.

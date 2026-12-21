@@ -60,6 +60,17 @@ osoittaa, että käyttöä voi jatkaa. Tavallinen paketti ei tallenna arvoa
 voi vahvistaa laskentakutsun keskeytymisen omassa kokoonpanossaan.
 Saman käyttöliittymäkokeen toistaminen ei tuota tätä lisätietoa.
 
+Riippumaton katselmus yhdisti saman paketin viisi ajoa ja kahdeksan
+käynnistystä. Kaikki 94 tarkistetta täsmäsivät. Yhdessä pakkosulun
+palautuksen kanssa tulokset täyttävät [käyttäjäpolun ehdon](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
+
+**Erillinen laskentamittaus.** Kahden aiemman mittausversion kuiteista
+tarkistettiin uudelleen keskeytynyt laskentakutsu, seuraava onnistunut
+vastaus samassa istunnossa ja kummankin prosessiryhmän tyhjeneminen.
+CPU-kokeessa loppukuitit yhdistyvät pyyntöihin järjestyksen perusteella,
+CUDA-kokeessa myös työtunnisteella. Molempien työntekijöiden tarkisteet
+poikkeavat yhteispaketista. Sen omasta laskentakutsusta ei ole kuittia.
+
 ## Mallityöntekijän kaksi tiedostoestoa
 
 Saman koepaketin kahden verkottoman ajon neljä onnistunutta vastausta
@@ -383,7 +394,7 @@ sisällä koko koepaketin koostajaa. Tässä vertailussa ei käynnistetty sovell
 
 | Aiempi näyttö | Uuden yhteisen paketin tarkistus |
 | --- | --- |
-| #36:n työpöydässä eristetty CPU vastasi ja valmistelun peruutus onnistui. | [Mallivälittäjän](../../apps/model-runtime/native/broker.cpp) suojausjärjestys muuttui. Sido CPU ja CUDA omiin toimituksiinsa. Tarkista tiedostorajat, virhe, peruutus kesken laskennan, jatkopyyntö, uudelleenavaus sekä hallittu ja pakotettu sulku jälkitiloineen. |
+| #36:n työpöydässä eristetty CPU vastasi ja valmistelun peruutus onnistui. | [Mallivälittäjän](../../apps/model-runtime/native/broker.cpp) suojausjärjestys muuttui. Sido CPU ja CUDA omiin toimituksiinsa. Tarkista tiedostorajat, virhe, käyttäjän peruutus, jatkopyyntö, uudelleenavaus sekä hallittu ja pakotettu sulku jälkitiloineen. Mittaa laskentakutsun keskeytys erikseen. |
 | Koonti 199 osoitti backendin ja MCP:n rajattuja estoja ja erillisen MCP-istunnon sulun. | Viestisopimus ja MCP:n koontisyöte muuttuivat. Tarkista samasta toimituksesta käynnistys MCP suljettuna, osakohtaiset estot ja erillisen istunnon sekä käynnistimen sulku. |
 | Säätyöntekijän ohjelma ja sen 34 koontisyötettä vastasivat vertailua. | Tarkista uudesta Electron-ketjusta verkoton luvanvaihto ja alkuperäisen pyynnön peruutus. Säilytä aiemmat erilliset osakokeet rajauksineen. |
 | [Koonnin 206 hylkäys](#mallin-verkkokokeen-rajat) ja [pakkosulun epäonnistuminen](#omistajan-sulku-ja-pakkosulun-palautuminen) säilyvät. | Mallityöntekijän omasta yhteysestosta puuttuu näyttö. Erota koetili, työntekijä ja todellinen estotapahtuma. [Toimituksen alkuperä ja isännän palautuminen](#toimitus-ja-isännän-palautuminen) arvioidaan erikseen ennen #34:ää. |
