@@ -60,10 +60,9 @@ flowchart TD
    kattaa ennusteen tulkinnan, asetukset ja välimuistin erillisessä
    testiprofiilissa synteettisellä aineistolla.
 2. **Yhteinen näyttö.** Aloita [#33:ssa](https://github.com/Antsa46/tahtiapuri/issues/33)
-   [CUDA-profiilin arvioinnista](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys).
-   Rajaa selvitys ja sen katselmus yhteensä neljään aktiiviseen työtuntiin.
-   Tuo suositus päätettäväksi ennen profiilin vaihtamista. Vertaa valitun
-   koonnin muutoksia aiempaan näyttöön ja varmista [puuttuvat ehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
+   [CUDA-profiilin valinnasta](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys).
+   Omistaja päättää profiilista suosituksen perusteella ennen uutta koontia.
+   Vertaa valitun koonnin muutoksia aiempaan näyttöön ja varmista [puuttuvat ehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
    verkottomasti. [CPU-osanäyttö](t09-evidence.md#mallin-verkkokokeen-rajat) ei korvaa työntekijän omia yhteysestoja.
    [#34:ssä](https://github.com/Antsa46/tahtiapuri/issues/34) yksi oikea FMI-haku
    hyväksytyn VPN:n kautta edellyttää hyväksyttyjä S2–S4-tuloksia ja voimassa

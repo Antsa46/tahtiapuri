@@ -67,6 +67,24 @@ CPU-kokeessa loppukuitit yhdistyvät pyyntöihin järjestyksen perusteella,
 CUDA-kokeessa myös työtunnisteella. Molempien työntekijöiden tarkisteet
 poikkeavat yhteispaketista. Sen omasta laskentakutsusta ei ole kuittia.
 
+## CUDA-profiilin vertailun näyttö
+
+[Profiilisuositus](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
+perustuu aiempiin ajoihin ja niiden lähteisiin. F:n viiden ajon 94 tarkistetta
+täsmäsivät uudelleen. Tarkistimme myös CUDA-koonnin 14 lähdetiedostoa
+koontiluetteloa vasten. Uutta malliajoa tai eristysprofiilin muutosta ei tehty.
+
+| Havainto | Mitä siitä voi päätellä |
+| --- | --- |
+| Ajuriverrokki | Laitteen löytyminen osoittaa alustuksen ja laitehaun. LPAC:ksi pyydetyissä ajoissa ei saatu varmennettua LPAC-tilaa eikä onnistunutta laskentaa. |
+| F:n eristetty CUDA-vastaus | Kahden GPU-kerroksen asetus yksin ei riitä. Tämän koonnin jokainen onnistunut dekoodaus edellytti havaitun matriisitulon valmistumista, paino- ja tulospuskureita valitulla GPU:lla, synkronointia ja kontekstin tarkistusta. Vastaus ja lähde yhdessä tukevat osittaista GPU-laskentaa. Kerroskohtaista osuutta ei mitattu. |
+| [Kaksi tiedostoestoa](#mallityöntekijän-kaksi-tiedostoestoa) | Testitiedoston luku ja omistajamerkin kirjoitus estyivät latausehtojen perusteella. Muut käyttäjätiedostot ja koko sovelluspaketin kirjoitussuoja vaativat oman näyttönsä. |
+| [Mallin verkkoraja](#mallin-verkkokokeen-rajat) | Koetilin havainnot eivät osoita työntekijän omia IPv4- ja IPv6-estoja. Suora ja välillinen verkkoraja ovat auki. Mittausversion 206 käynnistysvirhettä ei voi yhdistää ajuriverrokin kaatumiseen. |
+
+Koonti F sisältää myös kehitysvertailun aineistoa. Ennen käyttöpakettia
+tarkista [sallitut ajotavat](../architecture/model-execution-profiles.md#sovitut-valinnat)
+sekä se, että valikko, tallennettu asetus ja käynnistin noudattavat samaa rajausta.
+
 ## Mallityöntekijän kaksi tiedostoestoa
 
 Saman koepaketin kahden verkottoman ajon neljä onnistunutta vastausta

@@ -135,29 +135,41 @@ Koko paketin oikeusnäyttö on avoin.
 
 ## CUDA-ajon LPAC-selvitys
 
-**Suunnitelma hyväksytty, selvitys tekemättä.** Aloita vasta yhteisen
-katselmusraportin käsittelyn ja jatkopäätöksen jälkeen. Tavoite on
-perusteltu suositus CUDA-työntekijän eristysprofiilista.
+**Suositus #33:een.** Arvioi seuraavassa verkottomassa yhteiskokeessa
+nykyistä CUDA-työntekijän AppContainer-profiilia ilman lisäkyvykkyyksiä.
+Profiilin valinta odottaa omistajan päätöstä. Käyttöön hyväksyminen vaatii
+edelleen [oikeusrajat](security-and-permissions-plan.md#eristetyn-ajotavan-oikeusmatriisin-tavoite)
+ja [saman paketin näytön](../planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
+Pidä F vertailuna. Epävarmassa tilanteessa CUDA jää pois käytöstä.
 
-- Käytä enintään **4 tuntia aktiivista työaikaa** selvitykseen ja tulosten
-  arviointiin yhteensä. Noudata [ajan laskentaa](../ai/development-models.md#vertailukelpoinen-työpakettiraportti)
-  ja [työn pysähtymisehtoja](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
-- Aloita aiemman ajurivertailun tuloksista. Erota CUDA-alustuksen kaatuminen
-  ja epäselvä LPAC-tilan tarkistus. Vertaa Chromiumin mallipalvelun
-  oikeuksia omiin. Chromiumin WebGPU-ratkaisu ei osoita CUDA-yhteensopivuutta.
-- Rajaa mahdollinen lisäkoe yhteen avoimeen kysymykseen verkottomassa
-  koeympäristössä. Käytä nykyisiä välineitä ensisijaisesti. Uudet oikeudet
-  vaativat erillisen päätöksen. Pidä yhteispaketti muuttumattomana.
-- Kirjaa, mitä eristystasosta, todellisesta GPU-laskennasta sekä tiedosto- ja
-  verkkorajoista voitiin osoittaa ja mikä jäi avoimeksi. Tarkastuta näyttö
-  riippumattomasti. Pelkkä ajurin alustuksen onnistuminen ei hyväksy profiilia.
+- **Ajurin käynnistys.** Tavallinen verrokki ja AppContainer löysivät
+  CUDA-laitteen. Kolmessa vaiheittain kirjatussa LPAC-yrityksessä viimeinen
+  havainto oli vaihe 3 ennen laitehakua. Paikallinen koeraportti liittää sen
+  [ajurin alustukseen](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__INITIALIZE.html).
+  Myös esilatauksen poiskytkentää pyytänyt koe päättyi samaan
+  [muistinkäyttöpoikkeukseen](https://learn.microsoft.com/en-us/shows/inside/c0000005).
+  Vanhojen koetyöntekijöiden lähdetarkisteet poikkeavat nykyisestä.
+  Kaatumisen syy ja LPAC:n yleinen soveltuvuus jäivät avoimiksi.
+- **Toteutunut eristys.** Molemmissa eristetyissä ajuriverrokeissa havaittiin
+  matalan eheystason AppContainer ja nolla kyvykkyyttä.
+  [LPAC-tilan](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ne-winnt-token_information_class)
+  kysely palautti virheen 87. Käynnistyspyyntö ei yksin vahvista tilaa.
+  [Tavallisen AppContainerin](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)
+  laajemmat oletusoikeudet on huomioitava myös ilman lisäkyvykkyyksiä.
+- **Vertailu Chromiumiin.** [Windowsin mallipalvelun käytäntö](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/sandbox/policy/win/sandbox_win.cc#398)
+  lisää asennustiedostojen ja rekisterin lukuun liittyviä kyvykkyyksiä.
+  Mallipalvelun oma haara ottaa käyttöön LPAC:n ja laiteilmoitukset sekä
+  kutsuu asennustiedostoille erikseen menetelmää `AddImpersonationCapability`.
+  [Dawnin ja WebGPU:n käyttö](https://chromium.googlesource.com/chromium/src/+/refs/tags/122.0.6261.63/services/on_device_model/pre_sandbox_init.cc#23)
+  on esimerkki eri laskentapolusta. Se ei osoita CUDA-ajurin toimivuutta
+  eikä perustele uusien oikeuksien myöntämistä Tähtiapurille.
 
-Lopeta heti, kun valintaa varten on riittävästi tietoa, tai viimeistään
-aikarajalla. Jos LPAC:n soveltuvuus jää avoimeksi, jatkosuositus on
-nykyisen AppContainer-profiilin arviointi
-samoilla turvallisuusehdoilla. Selvitys ei hyväksy ajotapaa käyttöön,
-korvaa [yhteispaketin näyttöä](../planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
-eikä oikeuta vaihtamaan profiilia automaattisesti.
+[Vertailupaketin laskenta ja oikeudet](../planning/t09-evidence.md#cuda-profiilin-vertailun-näyttö)
+riittivät jatkosuositukseen neljän aktiivisen tunnin rajan sisällä.
+Uutta ajurikoetta ei tehty. Palaa LPAC-vaihtoehtoon vain, jos uusi koe
+voi varmistaa saman työntekijän todellisen LPAC-tilan ja paikantaa, kuinka
+pitkälle ajurin alustus etenee. Älä lisää oikeuksia tai vaihda ajotapaa
+automaattisesti.
 
 ## Toteutusjärjestys ja näyttö
 
