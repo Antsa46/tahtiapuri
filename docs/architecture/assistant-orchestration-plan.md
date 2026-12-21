@@ -98,9 +98,10 @@ Mallin tuloste ei luo mielivaltaisia uusia agentteja tai uusia oikeuksia.
 
 Jokainen tehtävä sidotaan alkuperäiseen paikkaan, aikaan ja pyyntöön.
 Paikanvaihto tai peruutus estää vanhan työn tulosta muuttamasta uutta
-näkymää. Mallin ehdottama säätyökalu noudattaa samoja sovittuja
-käynnistystapoja kuin muu sovellus; roolin nimi ei anna verkkolupaa.
-Säätyöntekijä ja tähtilaskenta voivat olla kokonaan determinististä koodia.
+näkymää. Koordinaattori käsittelee avustajan sääpäivitysehdotuksen
+[UC-04:n mukaisena ehdotuksena käyttäjälle](../product/observing-session-use-cases.md#uc-04-sääpäivitys).
+Se ei välitä ehdotusta suoritettavaksi säätyöntekijälle. Roolin vaihtaminen
+tai delegointi ei anna lupaa käynnistää hakua.
 
 ## Ensimmäinen harjoiteltava työnkulku
 

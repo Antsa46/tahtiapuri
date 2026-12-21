@@ -15,7 +15,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Suunnittelun lähtökohdat, päätösten tila ja avoimet valinnat | [planning/decisions.md](planning/decisions.md) |
 | Koko projektin vaiheet, työpaketit ja käyttötapausten jäljitettävyys | [planning/roadmap.md](planning/roadmap.md) |
 | Verkoton illan katsaus ja koeympäristön valinta | [Työjärjestys](planning/roadmap.md#työpöytäversion-työjärjestys), [UC-01](product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) ja [työpöytäkokeet](ai/testing-rules.md#työpöytä-ja-kertakäyttöinen-koeympäristö) |
-| T09:n työjärjestys ja hyväksymisnäyttö | [Suunnitelma](planning/t09-simplification.md), [näyttötaulukko](planning/t09-evidence.md), [sulkukokeet](planning/t09-evidence.md#saman-paketin-sulkukokeet), [palautuminen](planning/t09-evidence.md#palautuminen-välittömän-sulun-jälkeen), [sääluvan vaihto](planning/t09-evidence.md#sääluvan-vaihto-saman-paketin-kokeessa), [estot](planning/t09-evidence.md#osakohtaiset-estot) ja [kertakuitti](planning/t09-evidence.md#kertakuitin-vertailu) |
+| T09:n työjärjestys ja hyväksymisnäyttö | [Seitsemän päätöstä](planning/decisions.md#seitsemän-päätöstä-käyttöversiosta), [jatko](planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön), [F-paketin tulos](planning/t09-evidence.md#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen), [CPU-osanäyttö](planning/t09-evidence.md#mallin-verkkokokeen-rajat), [CUDA-selvitys](architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys) ja [näytön rajat](planning/t09-evidence.md) |
 | Kehityksen GPT-mallit, issuekohtaiset tokenit ja projektin kertymä | [ai/development-models.md](ai/development-models.md) |
 | Käyttäjä, paikallisen mallin oppimistavoite, illan katsaus, rajaus ja työmäärän reunaehdot | [product/project-definition.md](product/project-definition.md) |
 | Nykyhetken kartta, katsaus, keskustelun karttaohjaus, sääasetukset ja poikkeukset | [product/observing-session-use-cases.md](product/observing-session-use-cases.md) |
@@ -36,7 +36,8 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Natiivin CPU-sovittimen toteutus, rakentaminen, viestirajat ja sulkuportti | [architecture/native-model-runtime.md](architecture/native-model-runtime.md) |
 | Natiivin CPU-runtimen rajattu viestiyhteys ilman mallia | [experiments/native-transport-probe.md](experiments/native-transport-probe.md) |
 | Oikea 4B-malli natiivissa CPU-työntekijässä: alkuperä, lukot ja elinkaari | [experiments/native-cpu-model-probe.md](experiments/native-cpu-model-probe.md) |
-| Malli- ja ajotapavalinta, eristetty CPU/CUDA ja tietoisesti valittu tavallinen ajo | [architecture/model-execution-profiles.md](architecture/model-execution-profiles.md) |
+| Käyttöversion eristetyt CPU- ja CUDA-ajot sekä kehitysvertailut | [Mallien ajotavat](architecture/model-execution-profiles.md) ja [CUDA-ajon LPAC-selvitys](architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys) |
+| Eristyksen tarkistukset kehityksessä, asennuksessa, päivityksissä ja käytön aikana | [Kolme tarkistusvaihetta](ai/testing-rules.md#eristyksen-kolme-tarkistusvaihetta) ja [ajurimuutoksen arviointi](architecture/model-execution-profiles.md#ajurimuutoksen-arviointi) |
 | Natiivin AppContainer/LPAC-kokeen rajaus, toistaminen, verkkodiagnostiikka ja vain lukeva WFP-tilaus | [experiments/windows-isolation-probe.md](experiments/windows-isolation-probe.md) |
 | LPAC:n lapsenluonnin ja Winsock-alustuksen erotettu diagnoosi | [experiments/lpac-startup-probe.md](experiments/lpac-startup-probe.md) |
 | ETW-keruu, AC:n pakettipudotukset, LPAC:n socket-käyttöestot ja natiivikokeen hyväksyntänäyttö | [experiments/etw-network-probe.md](experiments/etw-network-probe.md) |
@@ -64,7 +65,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Ensimmäisen 4B/8B-kokeen lukitut versiot, syötteet, ajotapa ja tulosmuoto | [experiments/model-pilot.md](experiments/model-pilot.md) |
 | 4B/8B-laatuvertailun menetelmä, mittarien rajat ja tulkinta | [experiments/model-comparison.md](experiments/model-comparison.md) |
 | Toteutuneen 4B-moottorikokeen kokoonpano, tulokset ja avoimet toimitusehdot | [experiments/model-runtime-probe.md](experiments/model-runtime-probe.md) |
-| Ensimmäinen rajattu mallikoe, paikalliset testiajot, lähteen vieressä olevat testit, keskitetty E2E ja raportointi | [ai/testing-rules.md](ai/testing-rules.md) |
+| Paikalliset testit, keskitetty E2E, hyväksymisehdot, aiemman näytön käyttö ja testiapurit | [Testausohje](ai/testing-rules.md), [testin tai apurin tarve](ai/testing-rules.md#testin-tai-apurin-tarve) ja [kokeen rajaus ja raportointi](ai/testing-rules.md#tarkistusten-raportointi) |
 
 product/-kansio kuvaa käyttäjätarpeen ja tavoitellun tuloksen.
 architecture/-kansio kuvaa miten sovellus rakennetaan. ai/-kansio ohjaa

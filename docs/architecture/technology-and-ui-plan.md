@@ -81,13 +81,13 @@ Yksi rivi voi sisältää useita paketteja ja transitiivisia riippuvuuksia.
 | Paikallinen backend | Node/TypeScript ja rajattu IPC-adapteri | Node Electronin hallitsemassa prosessissa. Main–backend-kuljetus on sovittu IPC:ksi, joten Honoa tai @hono/node-serveriä ei tarvita tähän yhteyteen. Sovelluksen käyttäjältä ei edellytetä Node-asennusta. |
 | Taivaan laskenta | Astronomy Engine 2.1.19 (T06) | Backendin sky-laskentasovitin; toteutetun sopimuksen omistaa [tähtilaskenta](sky-calculation.md). |
 | Kartan piirto | Canvas 2D -sovitin (T07) | Käyttää backendin korkeuksia/atsimuutteja, ei uusia riippuvuuksia tai CDN-resursseja. D3-Celestialin vaihtoehdon perustelut ja koe omistetaan [tähtikartassa](sky-map.md). |
-| Mallimoottori | node-llama-cpp / llama.cpp | T03:n UtilityProcess-toteutus. Oma mallisovitin; llama-server säilyy vaihtoehtona. |
+| Mallimoottori | llama.cpp | [Eristetty CPU tai CUDA](model-execution-profiles.md#sovitut-valinnat). T03:n node-llama-cpp ja UtilityProcess kuuluvat kehitysvertailuun. |
 | Mallin painot | Vaihdettavia GGUF-malleja erillisessä paikallisessa kansiossa; yksi muistissa kerrallaan | Mallikansio ja 4B/8B/14B-vertailu kuvataan [mallisuunnitelmassa](local-model-plan.md). Painot eivät kuulu tavalliseen sovellusbuildiin. |
 | Sääpalvelu | Ilmatieteen laitoksen avoin data; tarjoaja on sovittu | Yksi tarjoajasovitin rajatussa säätyöntekijässä. HTTP:n perustoteutukseen arvioidaan ensin runtimen valmiit API:t; SDK ei ole oletustarve. |
 | Rajapintojen validointi | Omat pienet validaattorit tai erikseen perusteltu skeemakirjasto | packages/validation ja käyttötapauksen omat tarkistukset. TypeScript-tyyppi ei validoi ulkoista JSONia ajossa. |
 | Testaus | Vitest; Playwright tarvittaville UI-/desktop-poluille | Kehitysriippuvuuksia. Playwrightin Electron-tuki on kokeellinen; paketoidun sovelluksen hyväksyntä ei nojaa vain siihen. |
 | Työtila ja rakennus | pnpm-workspace | Lukittu työkaluketju, vain tarpeelliset paketit. Linttaus, formatointi ja tarkat komennot täsmennetään. |
-| Paketointi ja jakelu | Electronin paketointi- ja suojaustyökalut arvioidaan toimituskokeessa | Arvioidaan muun muassa @electron/packager, @electron/asar ja @electron/fuses tarpeen mukaan. Asennin ja päivitysratkaisu päätetään erikseen. |
+| Paketointi ja jakelu | [Windows-asennuksen oikeudet](security-and-permissions-plan.md#suositus-samaan-asennuspakettiin) ohjaavat toimituskoetta | Arvioidaan muun muassa @electron/packager, @electron/asar ja @electron/fuses tarpeen mukaan. Asennintyökalu ja päivitystapa päätetään erikseen. |
 
 Sovelluksen mukana toimitettava koodi ja resurssit erotetaan vain
 kehityksessä tarvittavista työkaluista. Electron kuuluu toimitettavaan

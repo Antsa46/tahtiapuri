@@ -95,6 +95,41 @@ Paketoidun sovelluksen käynnistys-, sammutus- ja uudelleenkäynnistyskoe
 suunnitellaan erilliseksi toimituksen tarkistukseksi. Se ei korvaudu
 lähdekoodin E2E-ajolla eikä vaadi tuotannon suojausten löysentämistä.
 
+## Testin tai apurin tarve
+
+Tarkista tarve muutoksen yhteydessä. Valitse yksi seuraavista ja perustele
+valinta lyhyesti kyseisen työn tuloksessa.
+
+- **Säilytä**, kun osa osoittaa erillisen ehdon, esimerkiksi riippumattoman
+  sulkutarkistuksen, hylkäyksen tai keskeytyksestä palautumisen.
+- **Yhdistä**, kun vaatimukset, oikeudet ja virhepolut ovat samat ja yhteinen
+  toteutus vähentää ylläpitoa. Älä yhdistä käyttöversion ja kokeen oikeuksia.
+- **Poista** vasta, kun viittaukset ja paketointi on tarkistettu ja korvaava
+  näyttö kattaa myös virhe-, peruutus- ja siivouspolut tai vaatimus on
+  erikseen poistunut. Säilytä tulosviitteet ja tarvittava palautusmahdollisuus.
+
+Noudata [siivousrajaa](../../AGENTS.md#siivous-katselmuksessa).
+Suunnittelussa kirjataan ehdokas. Kriittinen poisto katselmoidaan erikseen.
+
+## Eristyksen kolme tarkistusvaihetta
+
+Sovittu käyttöversion tarkistusmalli koskee [osien oikeusrajoja](../architecture/security-and-permissions-plan.md#eristetyn-ajotavan-oikeusmatriisin-tavoite).
+Vaiheet määrittävät, milloin tarkistukset tarvitaan. Ne eivät ole uusia testiperheitä.
+
+1. **Kehityksessä** osoita sallitut toiminnot ja estot kunkin osan omalla
+   prosessilla. Erota sovelluksen hylkäys Windowsin estosta. T09 kokoaa
+   [yhteispaketin näytön](../planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
+   T16 varmentaa myös lopullisen toimitusversion.
+2. **Asennuksessa ja päivityksessä** tarkista tiedostojen eheys, oikeudet,
+   eristysprofiilit ja ympäristön yhteensopivuus. Rajaa uusinnat muutoksen
+   vaikutuksiin. Noudata [ajurimuutoksen ehtoja](../architecture/model-execution-profiles.md#ajurimuutoksen-arviointi)
+   myös silloin, kun ajuri vaihtui sovelluspäivitysten välillä.
+3. **Tavallisessa käytössä** tarkista jokaisessa käynnistyksessä ja ennen
+   toimintoa sen edellyttämät oikeudet ja voimassa oleva kokoonpano.
+   Pidä tarkistus paikallisena ja kevyenä. Älä käynnistä koko koesarjaa,
+   MCP-yhteyttä tai sääpyyntöä tarkistusta varten. Estä epävarma toiminto
+   [virherajauksen](../product/observing-session-use-cases.md#sovittu-toiminta-ilman-paikallista-mallia) mukaisesti.
+
 ## Natiivikomponenttien testien ajaminen Nodesta
 
 Node/Vitest omistaa kokeen ohjauksen ja rajatut tiedostohavainnot. Kun
@@ -176,7 +211,24 @@ Muiden testitasojen jako ja koko havaintopolun riskit säilyvät alla.
 - Kohde nousee tai laskee kesken aikavälin.
 - Riittävä pimeys puuttuu; korkean leveysasteen yö ei ole aina pimeä.
 - Paikallinen keskiyö, aikavyöhyke ja kesäajan vaihtuminen.
-- Sää puuttuu, on vanhentunut, virheellinen tai saapuu aikakatkaisun jälkeen.
+- Tarkista puuttuva, vanhentunut, virheellinen ja myöhäinen sää. Jätä
+  [osittaisen ennusteen](../product/observing-session-use-cases.md#osittainen-ennuste-katsauksessa)
+  aukkotunti tuntemattomaksi sekä näkymässä että mallin aineistossa.
+  Varmista, ettei palvelun vapaata tekstiä välitetä mallille.
+- Tarkista [säähaun käynnistäjät](../product/observing-session-use-cases.md#uc-04-sääpäivitys)
+  verkottomasti laskemalla sääsovittimelle välitetyt haut. Tavallinen
+  automaattikäynnistys tuottaa yhden haun, manuaalinen nolla. Tarkista
+  kummassakin tilassa käynnistyksen jälkeen, että keskustelun ehdotus ei lisää
+  hakuja ja käyttäjän painallus lisää yhden muuttamatta käynnistysasetusta.
+  Vanhentunut tai jo käytetty ehdotus, mallin väite hyväksynnästä, historian
+  avaaminen ja MCP-pyyntö eivät tuota hakuja. Tarkista myös suora painallus
+  ilman mallia. Paikanvaihto mitätöi ehdotuksen. Päällekkäinen pyyntö ei
+  käynnisty eikä jää jonoon. Tarkista työntekijän sulku jokaisen haun jälkeen.
+- [Keskeytyneen säähaun](../product/observing-session-use-cases.md#kaatuminen-kesken-säähaun)
+  jälkeen epävarma siivous estää myös painikkeesta tehdyn haun. Varmistetun
+  palautumisen jälkeen vanha pyyntö ei jatku, uusi painallus toimii ja
+  automaattihaku jää väliin vain kerran. Tarkista asetuksen säilyminen
+  ja seuraavan normaalin käynnistyksen hakumäärä.
 - Tuntematon välineen ominaisuus ei muutu keksityksi tarkaksi arvoksi.
 - Malli keksii kohdetunnisteen, väärän ajan tai aineiston vastaisen väitteen.
 - Malli tai muistiinpanoteksti yrittää ohjata luvattomaan työkalukutsuun.
@@ -207,7 +259,9 @@ Muiden testitasojen jako ja koko havaintopolun riskit säilyvät alla.
 - Mainin tai backendin pakotettu päättyminen, osittain epäonnistunut käynnistys
   ja uusi käynnistys eivät jätä mallia tai säätyöntekijää orpoprosessiksi.
   Tarkistus koskee omistettuja prosesseja; muiden sovellusten prosesseihin
-  ei kosketa. Moottorin kaatuminen ei estä karttaa tai laskentakortteja.
+  ei kosketa. Varmennetun mallisulun jälkeen tarkista kartta, laskentakortit,
+  paikallinen aikasiirto ja sääpainike niiden omien ehtojen mukaan.
+  Jos koko sovelluksen suojaus jää epävarmaksi, varmista hallittu pysähdys.
 - Kehityskokeen koko-, aika- ja jonorajat sekä oman pyynnön peruutus toimivat.
   Mallin työkalupyyntö ei tee sää-, tiedosto- tai käyttöliittymätoimintoa.
   Tuloste tai loki ei sisällä automaattisesti käyttäjäaineistoa tai salaisuuksia.
@@ -221,6 +275,10 @@ Tallennusmuutoksen hyväksymisehdot johdetaan
 [tiedon elinkaaren sopimuksesta](../architecture/data-lifecycle-plan.md).
 Säilyminen, historian rajattu käyttö, poistamisen vaikutus mallikontekstiin
 ja keskeytyksestä palautuminen todennetaan synteettisellä aineistolla.
+Tarkista T13:ssa mallille annettu aineisto. Aiemman keskustelun kysymykseen
+liittyvä havainto löytyy lähteineen ja aikoineen. Asiaan kuulumaton viesti
+ja poistettu keskustelu jäävät pois. Varmista erikseen, ettei malliprosessi
+pääse itse lukemaan historiatallennetta.
 
 Mallinvaihdon toteutuessa varmennetaan erikseen:
 
@@ -283,10 +341,17 @@ varmennetaan aina käyttötapauksen ja tuettujen laitteiden perusteella.
 Prosessikokeessa erotetaan toimintakyky ja oikeuksien rajaus.
 Varmennetaan todellinen CPU/GPU-ajotapa, kaatuneen lapsen käsittely,
 OOM-virhe, peruutus, toistuva mallinvaihto ja sulku. VRAM:n palautuminen
-mitataan; sitä ei luvata täydelliseksi tai välittömäksi. CPU-varatilaan
-siirtyminen näkyy, eikä käytetyn GPU-taustan toteaminen perustu pelkkään
-tiedostonimeen. Koeympäristö ja oikeudet sovitaan ennen mahdollista ajoa
-ilman varsinaista sandboxia. Tällainen tulos ei hyväksy verkkokieltoa.
+mitataan. Täydellistä tai välitöntä palautumista ei oleteta. Varmenna
+käytetty laskentatausta ajosta. CUDA-virheessä varmista, että siirtyminen
+eristettyyn CPU-ajoon vaatii käyttäjän valinnan ja hyväksytyt CPU-ehdot.
+
+Tarkista [käyttöversion ajotavat](../architecture/model-execution-profiles.md#sovitut-valinnat)
+myös päivityksessä. Tarkista käyttöpaketin sisällöstä, että tavallisen
+ajon käynnistyspolut puuttuvat. Tavallinen ajo ei saa käynnistyä vanhalla
+asetuksella, IPC-pyynnöllä tai virheestä palautuessa. Varmista, että
+käynnistin torjuu tukemattoman valinnan myös käyttöliittymän ulkopuolelta.
+Sovi ympäristö ja oikeudet ennen erillistä kehitysvertailua ilman
+eristystä. Vertailu ei todista käyttöversion verkkokieltoa.
 
 Ennen offline- tai verkkorajauksen valmiiksi toteamista testataan
 [turvallisuussuunnitelman oikeudet](../architecture/security-and-permissions-plan.md)
@@ -336,15 +401,21 @@ Muutos ajetaan ensin sen vastuuseen kohdistuvilla testeillä. E2E ja oikean
 mallin mittaukset tehdään, kun muuttunut käyttäjäpolku tai riski niitä tarvitsee.
 Laajaa matriisia ei ajeta pelkän dokumentaatiomuutoksen vuoksi.
 
-Nimeä ennen ajoa avoin hyväksymisehto, mitä uutta kokeella voi oppia ja miten
-onnistuminen, hylkäys tai epäselvä tulos vaikuttaa seuraavaan päätökseen.
-Valitse pienin ratkaiseva testijoukko. Erota valmistelun, sovelluksen ja ulkoisen
-palvelun tulokset. Kirjaa viimeinen todella saavutettu vaihe.
+1. **Määritä hyväksymisehto ennen ajoa.** Nimeä ratkaistava kysymys ja havainto,
+   joka osoittaa ehdon täyttyvän. Kerro, miten onnistuminen, hylkäys tai
+   epäselvä tulos vaikuttaa seuraavaan päätökseen.
+2. **Hyödynnä edelleen pätevä näyttö.** Vertaa aiemman kokeen versiota,
+   ympäristöä ja kattavuutta ehtoon. Uusi vain muutoksen vaikutusalueeseen,
+   uuteen hypoteesiin tai puuttuvaan näyttöön liittyvät kokeet. Kirjaa syy.
+   Jos ehto vaatii saman paketin, eri koontien tuloksia ei voi yhdistää sen näytöksi.
+3. **Perustele uusi testiapuri ennen toteutusta.** Nimeä puuttuva havainto ja
+   selitä, miksi sitä ei saada sovelluksen omalla käyttäjäpolulla tai nykyisillä
+   testeillä. Käytä [samoja perusteita](#testin-tai-apurin-tarve)
+   muuttaessasi aiempaa apuria. Valitse pienin ratkaiseva testijoukko.
 
-Uusi koe vain, kun muutos, uusi hypoteesi tai puuttuva näyttö sitä edellyttää.
-Kirjaa uusinnan syy ja vaikutusalue. Laajenna muuttuneen vastuurajan tai
-havainnon perusteella. Noudata [työnjohtajan pysähtymisehtoa](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
-Se ei anna lupaa uusia kertakoetta. Osakoe ei korvaa oikean runtimen, eristyksen
+Erota valmistelun, sovelluksen ja ulkoisen palvelun tulokset. Kirjaa viimeinen
+todella saavutettu vaihe. Noudata [suunnan tarkistuksia ja pysähtymisehtoja](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
+Tarkistus ei anna lupaa uusia kertakoetta. Osakoe ei korvaa oikean runtimen, eristyksen
 tai paketin hyväksyntää. Katselmoi muutos vaikutuksineen riippumattomasti
 työohjeen mukaisesti.
 

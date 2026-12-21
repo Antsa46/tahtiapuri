@@ -115,23 +115,21 @@ sidotaan siihen. Profiili tarkoittaa havaintopaikkaa, ei uutta käyttäjätiliä
 Sääpalveluksi on valittu Ilmatieteen laitoksen avoin data. Sääpäivityksen
 automaattinen tai manuaalinen tapa on samassa asetusvalikossa.
 Kohdassa 5 sovittiin viimeksi käytetyn paikan muistaminen käynnistyksessä.
-Havaintopaikkojen tallennusmuoto, poistaminen ja mahdollinen paikanvaihdon
-säähaku täsmennetään tiedon elinkaaressa ja käyttöliittymän suunnittelussa.
-Paikat ovat yksityistä käyttäjädataa.
+[Tallennetut paikat](../architecture/observing-places.md) ovat yksityistä
+käyttäjädataa. Paikanvaihto ei käynnistä säähakua.
 
 ## Kohta 3: käyttötapaukset ja poikkeukset
 
-Sovittu sääpäivitys tarjoaa käyttäjälle kaksi valittavaa tapaa:
-automaattinen päivitys heti käynnistyksessä tai päivitys käyttäjän pyynnöstä.
-Molemmat käyttävät samaa valvottua säätoimintoa. Kohdassa 5 sovittiin,
-että hakutavan valinta säilyy ja ensimmäisen käynnistyksen oletus on manuaalinen.
+[Sääpäivityksen](observing-session-use-cases.md#uc-04-sääpäivitys) voi käynnistää
+sovelluksen painikkeella tai valita asetuksista automaattihaun tavalliseen
+käynnistykseen. Valinta säilyy. Aluksi käytössä on manuaalitila.
 
 Käyttäjä painotti tietoturvallista backendin kautta kulkevaa sääpyyntöä
 ja muun ulosmenevän liikenteen estämistä. Tekninen eristysmekanismi
 arvioidaan arkkitehtuuri- ja turvallisuuskohdissa.
 
 Käyttäjä valitsi yhden yhteisen käynnistyskatsauksen. Automaattitilassa
-säähaun tulos otetaan mukaan ennen ensimmäisen katsauksen muodostamista.
+ajoissa saatu sää otetaan mukaan samaan katsaukseen. Puuttuvat tunnit näytetään.
 Käyttäjä täsmensi käynnistyksen: kartta avautuu nykyhetkeen ja paikallinen
 malli antaa illan katsauksen. Tarkentavalla pyynnöllä voidaan näyttää kohde
 kartalta nykyhetkessä tai tulevassa ajankohdassa. Asetuksista valitaan

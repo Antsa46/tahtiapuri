@@ -26,6 +26,10 @@ säilyvät voimassa.
 
 ## Mitä yksinkertaistetaan
 
+Arvioi tarve aina kyseisen osan muuttuessa. Käytä [testin tai apurin
+säilytysperusteita](../ai/testing-rules.md#testin-tai-apurin-tarve).
+Muutos ei edellytä erillistä siivousprojektia.
+
 | Kohde | Ehdotus ja päätösraja |
 | --- | --- |
 | Toistuvat ajot | Yksi taulukko yhdistää pääehdon, paketin ja sen osien tunnisteet, ympäristön, havainnon, puutteen ja seuraavan päätöksen. Käytä muuttumaton havainto vain sen kattamassa osassa. Kohdista uusinta muuttuneeseen kohtaan ja sen vaikutuksiin. |
@@ -39,8 +43,8 @@ suunnitelman hyväksyntä ei velvoita tekemään uudelleenkirjoitusta.
 
 ## Mitä pidetään erillään
 
-Säilytä kolme apuohjelmaa
-yhdessä poistettavassa koepaketissa. Käynnistyksen vahvistus
+Pidä kolme apuohjelmaa yhdessä poistettavassa kenttäkoepaketissa.
+Käyttöversion asennukseen ei siirretä niitä eikä väliaikaista koetiliä. Käynnistyksen vahvistus
 (`weather-consent.exe`), tilin ja työpöydän valvonta (`weather-field-host.exe`)
 sekä lupien hallinta ja erillinen tarkkailu (`account-field.exe`) säilyttävät
 omat tarkistuksensa. Vain säätyöntekijä saa avata sovitut ulkoiset yhteydet.
@@ -70,11 +74,19 @@ Osatehtävien tokenit lasketaan projektisummaan vain kerran.
 
 ## Paluu T09:n verkottomaan näyttöön
 
-Pidä [tarkistettu yhteispaketti](t09-evidence.md#yhteispaketin-tarkistus)
-lähtökohtana. Vertaa lähteitä, toimitettavaa sisältöä ja ajotapaa ennen
-ajoa. Koontitulos ei osoita toimitusta tai käynnistymistä. Kirjaa
-[#33:een](https://github.com/Antsa46/tahtiapuri/issues/33) vain se, mikä
-todella muuttui. Tarkista siivous jokaisen ajon jälkeen.
+Pidä [F-paketin käyttäjäpolku](t09-evidence.md#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
+vertailuna. Tehtävän #33 ehdosta 1 on näyttö F:llä. Ehtojen 2 ja 3 ratkaisu puuttuu.
+Vertailukoonnin 199 tulokset ja myöhempi työpuu eivät kuulu F:ään.
+
+1. Arvioi [CUDA-ajon LPAC-vaihtoehto](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
+   muuttamatta F:ää. Lopeta suositukseen tai aikarajaan.
+2. Ennen uutta koontia nimeä valittu profiili, muuttuneet osat ja
+   säilyvä näyttö. Erota [hyväksytty CPU-osanäytön toteutussuunnitelma](t09-evidence.md#mallin-verkkokokeen-rajat)
+   puuttuvasta mittauksesta ja kummankin työntekijän omista IPv4- ja IPv6-estoista.
+3. Tarkista [alkuperäisen pyynnön kuitti](t09-evidence.md#kertakuitin-kulutus-alkuperäiselle-pyynnölle),
+   luvanvaihto, peruutuksen kuittaus ja [isännän palautuminen](t09-evidence.md#toimitus-ja-isännän-palautuminen).
+   Varmenna omien resurssien sulku joka polulla. Käytä alla olevaa taulukkoa
+   kattavuuden tarkistukseen. Uusi vain puuttuva tai muuttunut näyttö.
 
 | Järjestys | Tulos ja yhteys #33:n ehtoihin | Milloin palataan arvioon |
 | --- | --- | --- |
@@ -108,7 +120,6 @@ aiempia havaintoja. Ne koskevat mitattua versiota.
    tätä näyttöä vieraan osalta. [Mallin mittauskokeessa](t09-evidence.md#mallin-verkkokokeen-rajat)
    CPU ei edennyt yhteysyritykseen ja CUDA-virheen vaihe jäi avoimeksi.
    Älä toista samaa ajoa tai lisää mallin oikeuksia tuloksen saamiseksi.
-   Selvitä ensin, minkä erillisen havainnon työntekijästä voi saada.
    Koetilin esto tai onnistunut siivous ei osoita mallin verkkokieltoa.
 3. [Synteettinen kertakuitti ja Electron](t09-evidence.md#synteettinen-kertakuitti-ja-electron)
    yhdistyivät koonnilla 199. Arvioi vielä [alkuperäisen hyväksynnän

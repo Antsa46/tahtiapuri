@@ -38,7 +38,8 @@ käyttöversioon. Taulukoissa ovat kaikki edellytykset.
 flowchart TD
   A["#36 Paikallinen katsaus"] --> Q["#13 Keskustelu ja kartta"]
   A --> G["#12 Yksi yhteinen katsaus"]
-  S["#33 Sama paketti verkottomasti"] --> V["#34 Ehdollinen FMI-koe"]
+  L["#33 CUDA-profiilin arvio ja valinta"] --> S["#33 Sama paketti verkottomasti"]
+  S --> V["#34 Ehdollinen FMI-koe"]
   V --> R["#35 Hyväksymisehdotus"]
   R --> H["#10 Oikeusrajojen hyväksyntä"]
   H --> W["#11 Sään verkkointegraatio"]
@@ -58,13 +59,19 @@ flowchart TD
    yhdistää kartan ja illan katsauksen. Tehtävän #11 paikallinen osa
    kattaa ennusteen tulkinnan, asetukset ja välimuistin erillisessä
    testiprofiilissa synteettisellä aineistolla.
-2. **Yhteinen näyttö.** Pidä [#33:n](https://github.com/Antsa46/tahtiapuri/issues/33)
-   koepaketti samana. Etene [tulos kerrallaan](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
-   [#34](https://github.com/Antsa46/tahtiapuri/issues/34) edellyttää hyväksyttyjä
-   S2–S4-tuloksia ja voimassa olevaa päätöstä yhdestä VPN-hausta.
+2. **Yhteinen näyttö.** Aloita [#33:ssa](https://github.com/Antsa46/tahtiapuri/issues/33)
+   [CUDA-profiilin arvioinnista](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys).
+   Rajaa selvitys ja sen katselmus yhteensä neljään aktiiviseen työtuntiin.
+   Tuo suositus päätettäväksi ennen profiilin vaihtamista. Vertaa valitun
+   koonnin muutoksia aiempaan näyttöön ja varmista [puuttuvat ehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
+   verkottomasti. [CPU-osanäyttö](t09-evidence.md#mallin-verkkokokeen-rajat) ei korvaa työntekijän omia yhteysestoja.
+   [#34:ssä](https://github.com/Antsa46/tahtiapuri/issues/34) yksi oikea FMI-haku
+   hyväksytyn VPN:n kautta edellyttää hyväksyttyjä S2–S4-tuloksia ja voimassa
+   olevaa päätöstä kertakokeesta. Hakua ei uusita automaattisesti.
    [#35](https://github.com/Antsa46/tahtiapuri/issues/35) vertaa näyttöä
    [#10:n](https://github.com/Antsa46/tahtiapuri/issues/10) alkuperäisiin ehtoihin.
-   Sulje #10 vasta riippumattoman tarkistuksen ja hyväksytyn toteutuksen julkaisun jälkeen.
+   Sulje #10 vasta, kun riippumaton tarkistus vahvistaa kaikkien ehtojen
+   täyttyvän ja hyväksytty toteutus on julkaistu.
 3. **Pidä karttamuutokset erillään yhteispaketista.** Jos yhteiskoe
    pysähtyy, varmista sen siivous ja säilytä tutkittava koonti.
    [#13:n](https://github.com/Antsa46/tahtiapuri/issues/13) jatkokysymys
@@ -78,6 +85,7 @@ flowchart TD
    yhdistää kaikki kahdeksan käyttötapausta, virhepolut ja oikeusrajat. Viimeistele
    [#18:ssa](https://github.com/Antsa46/tahtiapuri/issues/18) ohjeet,
    aineistojen ja ohjelmistojen lisenssit sekä koetulosten rajat.
+   Omistaja käynnistää valmiin paketin erillisen Codex Security -tarkistuksen.
    Projects-näkymä (#1) ja lisämallien tutkimus (#19) eivät estä käyttöversiota.
 
 ### Milloin suunnitelmaa korjataan
@@ -164,6 +172,10 @@ käyttökelpoisen osanäytön puuttuvasta. Suunnitelma ei valtuuta ajoa.
 | T09-S6 (#35) | Hyväksymispäätöksen valmistelu | S4, S5 |
 
 T09 kokeilee Windowsin AppContainer- ja LPAC-rajoja rooleittain.
+[Seitsemän päätöstä](decisions.md#seitsemän-päätöstä-käyttöversiosta)
+yhdistää käyttäjäpolut niitä koskeviin tehtäviin. Selvitys ja yhteispaketin
+hyväksyntä arvioidaan erikseen.
+
 Varhainen koepaketti yhdistää desktop-rungon, backendin, mallimoottorin,
 rajatun sääkoetoiminnon ja käytössä olevan MCP-sovittimen. Se ei odota T14:n valmista
 mallivalikkoa tai T15:n käyttöversion asenninta. Rajat osoitetaan tässä
@@ -188,9 +200,9 @@ sääkoe jatkuu fixtureilla. Omistaja on [turvallisuussuunnitelma](../architectu
 | Työ | Rajattu tulos | Edeltävä näyttö |
 | --- | --- | --- |
 | T11-A (#36) — Verkoton illan katsaus | Kartta ensin, yksi paikkaan ja aikaan sidottu katsaus. Ilmoita sään puuttumisesta. | T04, T07, T08 |
-| T11 (#12) — Yhdistä käynnistyskartta ja yhteinen illan katsaus | Liitä sää samaan katsaukseen ja tarkista molemmat hakutavat sekä aikakatkaisu. | T11-A, T10 |
+| T11 (#12) — Yhdistä käynnistyskartta ja yhteinen illan katsaus | Liitä sää yhteen katsaukseen. Tarkista molemmat hakutavat, ennusteen aukot, aikakatkaisu ja toiminta ilman mallia. | T11-A, T10 |
 | T12 (#13) — Ohjaa karttaa keskustelusta ja käsittele jatkokysymykset | Yhdistä keskustelu, kohteen valinta ja tulevan ajan tarkastelu paikallisesti. | T04, T07, T11-A |
-| T13 (#14) — Tallenna keskusteluhistoria ja rajaa mallin konteksti | Erota tallennus ja uudelleenavaus, rajattu konteksti sekä poisto kesken työn. | T09, T11 |
+| T13 (#14) — Tallenna keskusteluhistoria ja rajaa mallin konteksti | Erota tallennus ja uudelleenavaus, [rajattu konteksti nykyisestä ja aiemmista keskusteluista](../architecture/data-lifecycle-plan.md#keskusteluhistoria-ja-mallin-konteksti) sekä poisto kesken työn. | T09, T11 |
 | T14 (#15) — Vaihda paikallismallia asetuksista ja hallitse mallikansiota | Erota ehdokkaan hyväksyntä ja hallittu vaihto. Yksi malli muistissa. | T03, T09 |
 
 T11-A ja T12 voidaan kehittää erillään säästä synteettisellä havaintopaikalla
@@ -209,8 +221,11 @@ kaikki edellä mainitut tulokset yhdessä. T16 todentaa ne toimitusversiossa.
 
 **Vaiheen hyväksyminen:** Ohjelma toimii ilman kehitystyökaluja, hyväksytyillä ulkoisilla mallipainoilla. Koko käyttökokonaisuuden ja todellisten oikeusrajojen näyttö on olemassa.
 
-Ohjelma ja moottori voidaan toimittaa yhdessä; koko GGUF-kirjastoa ei
-paketoida. Mallit pidetään erillisessä paikallisessa kansiossa ja yksi
+T15 toimittaa ohjelman ja moottorin yhdessä [Windows-asennuksen oikeusrajauksella](../architecture/security-and-permissions-plan.md#suositus-samaan-asennuspakettiin).
+T16 tarkistaa päivittäisen käytön ilman korotusta sekä [eristetyt ajotavat](../architecture/model-execution-profiles.md#sovitut-valinnat)
+myös päivityksen jälkeen. Varmista [kolmen tarkistusvaiheen](../ai/testing-rules.md#eristyksen-kolme-tarkistusvaihetta)
+mukaisesti sekä tuettu ajurimuutos että CUDA:n estyminen epäselvässä tilanteessa.
+Mallit pidetään erillisessä paikallisessa kansiossa ja yksi
 ladattuna kerrallaan. Päivitystapaa ei tulkita uudeksi ajonaikaiseksi
 verkkoluvaksi. Aluksi riittää paikallinen, erikseen tehtävä jakelu.
 
@@ -232,13 +247,13 @@ jos mitattu hyöty perustelee sen. Tämä ei lisää mallille verkkotyökaluja.
 
 | Käyttötapaus | Ensisijaiset työpaketit | Valmistumisen näyttö |
 | --- | --- | --- |
-| [UC-01: käynnistys ja katsaus](../product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) | T06, T07, T07-A, T08, T11-A, T10, T11 | Kartta ensin, yksi yhteinen katsaus, sää puuttuvana tai ajantasaisena. |
+| [UC-01: käynnistys ja katsaus](../product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) | T06, T07, T07-A, T08, T11-A, T10, T11 | Kartta ensin. Yksi katsaus käytettävissä olevilla tiedoilla, ennusteen ikä ja aukot näkyvissä. Varmista myös turvallinen käyttö ilman mallia. |
 | [UC-02: jatkokysymys](../product/observing-session-use-cases.md#uc-02-jatkokysymys-ja-kartan-ohjaaminen) | T04, T06, T12 | Oikea konteksti, validoidut työkalut, ajan ja kartan hallittu muutos. |
 | [UC-03: karttavalinta](../product/observing-session-use-cases.md#uc-03-kohteen-valinta-kartalta) | T07, T07-A, T12 | Valittu kohde ja keskustelukonteksti vastaavat toisiaan. |
-| [UC-04: sääpäivitys](../product/observing-session-use-cases.md#uc-04-sääpäivitys) | T09, T10 | Sallittu FMI-haku toimii; ikä, virhe ja aikakatkaisu näkyvät. |
-| [UC-05: sääasetus](../product/observing-session-use-cases.md#uc-05-sääasetuksen-valinta) | T08, T10 | Valinta säilyy; ensimmäinen käynnistys on manuaalinen. |
+| [UC-04: sääpäivitys](../product/observing-session-use-cases.md#uc-04-sääpäivitys) | T09, T10 | Enintään yksi haku sallittua käynnistystä tai painallusta kohti. Näytä ikä, virhe ja aikakatkaisu. Epävarma sulku estää uuden haun. Palautuminen ohittaa automaattihaun kerran. |
+| [UC-05: sääasetus](../product/observing-session-use-cases.md#uc-05-sääasetuksen-valinta) | T08, T10 | Aluksi manuaalinen. Valinta säilyy myös palautumisessa. |
 | [UC-06: havaintopaikat](../product/observing-session-use-cases.md#uc-06-havaintopaikkojen-tallennus-ja-valinta) | T08 | Paikat säilyvät ja viimeksi käytetty palautuu näkyvästi. |
-| [UC-07: keskusteluhistoria](../product/observing-session-use-cases.md#uc-07-keskusteluhistorian-käyttö-ja-poistaminen) | T13 | Säilyminen, rajattu konteksti ja poisto ilman palautumista. |
+| [UC-07: keskusteluhistoria](../product/observing-session-use-cases.md#uc-07-keskusteluhistorian-käyttö-ja-poistaminen) | T13 | Backend valitsee tarpeelliset otteet. Poistettu tieto ei palaa keskeneräisestä työstä. |
 | [UC-08: mallivalinta](../product/observing-session-use-cases.md#uc-08-paikallisen-mallin-valinta) | T14, T15 | Hyväksytty ulkoinen malli vaihtuu hallitusti; yksi muistissa. |
 
 T16 kokoaa käyttöversion hyväksymisnäytön. MCP, prosessioikeudet ja

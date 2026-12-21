@@ -154,8 +154,8 @@ Taulukot kuvaavat omistajuutta; jokainen vastuu ei tarvitse omaa pakettia,
 prosessia, palvelua tai ennakkoon luotua kansiota.
 
 Alkuun riittävät käyttöliittymä, Electron-main ja pieni backend sekä
-ensimmäisessä mallikokeessa erillinen mallimoottori. Säätyöntekijä tulee
-verkkokokeeseen. Yksi ladattu malli ja yksi opastajarooli luovat lähtötason.
+ensimmäisessä mallikokeessa erillinen mallimoottori. Säätyöntekijä on mukana
+jo verkottomissa kokeissa. Yksi ladattu malli ja yksi opastajarooli luovat lähtötason.
 Yhteistä sovelluskehystä, yleistä agenttialustaa, pilveä, yritysrooleja,
 synkronointia tai laajaa tallennusta ei rakenneta etukäteen.
 
@@ -187,8 +187,9 @@ sitä ei importoida domainista tai käyttötapauksista.
 
 ## Prosessit ja kulkureitti
 
-Käyttäjän päätös 3.11.2026: sovelluksen oma backend, mallimoottori ja
-säätyöntekijä sulkeutuvat Tähtiapurin mukana. Ensimmäiseen versioon ei
+Sovelluksen oma backend ja mallimoottori sulkeutuvat Tähtiapurin mukana.
+Sovelluksen sulkeminen keskeyttää myös keskeneräisen
+[säähaun](#säätoiminnon-valvottu-kulkureitti). Ensimmäiseen versioon ei
 lisätä erillistä taustatilaa. Codexin MCP-yhteys ei pidä sovellusta käynnissä.
 
 ~~~mermaid
@@ -221,8 +222,8 @@ ei kuulu Electronin suljettaviin lapsiprosesseihin.
 Backend toteutetaan Node/TypeScript-prosessina. Electronin utilityProcess
 on arvioitava ajotapa backendille; natiivi mallimoottori on oma apuprosessinsa.
 Main välittää käynnistystiedot ja sulkukäskyt yksityisellä prosessikanavalla.
-Säätyöntekijä lisätään vasta verkkokokeessa. Prosessijako ei itsessään
-toteuta käyttöjärjestelmäeristystä.
+Säätyöntekijän ulkoyhteys edellyttää [verkkokäytön näyttöä](security-and-permissions-plan.md#hyväksymisnäyttö-ennen-verkkokäyttöä).
+Prosessijako yksin ei osoita käyttöjärjestelmäeristystä.
 
 Käyttäjä valitsi 3.11.2026 mainin ja backendin yhteydeksi suoran IPC:n.
 Omat erilliset prosessit viestivät rajattujen kanavien kautta; saman prosessin
@@ -422,11 +423,19 @@ sovelluskohtainen sopimus; verkkoluvan valvonta kuuluu turvallisuussuunnitelmaan
 
 Käynnistyksen illan katsaus kootaan yhtenäiseksi taivas- ja sääaineistosta;
 säähaun valmistelua voidaan ajaa rinnakkain paikallisten laskentojen kanssa.
-Käyttäjälle näkyvän toiminnan ja aikakatkaisun poikkeuspolun omistaa
-[käyttötapauskuvaus](../product/observing-session-use-cases.md).
+Käyttäjälle näkyvän toiminnan ja päällekkäisten pyyntöjen käsittelyn omistaa
+[UC-04](../product/observing-session-use-cases.md#uc-04-sääpäivitys).
+
+**Sovittu elinkaari.** Käynnistä säätyöntekijä vain yhtä hyväksyttyä
+hakua varten. Mahdollinen nimikysely ja ennustepyyntö kuuluvat samaan
+hakuun ja tarvitsevat [omat peräkkäiset verkkoluvat](security-and-permissions-plan.md#säähaun-yhteys-käyttöversiossa).
+Sulje yhteydet, poista tilapäiset luvat ja lopeta haun työntekijät myös
+virheessä, peruutuksessa ja aikakatkaisussa. Hyväksy uusi haku vasta, kun
+edellisen haun sulku ja lupien poistuminen on varmistettu. Työntekijää
+ei jätetä odottamaan seuraavaa hakua.
 
 ~~~text
-Käynnistysasetus tai käyttäjän sääpäivityspyyntö
+Tallennettu automaattihaku käynnistyksessä tai käyttäjän painallus
   -> desktopin valvottu paikallinen sovellusrajapinta
     -> backendin sääkäyttötapaus ja työkalupolitiikka
       -> rajattu säätyöntekijä
@@ -435,11 +444,13 @@ Käynnistysasetus tai käyttäjän sääpäivityspyyntö
     -> katsaus, kohdekortti tai paikallisen mallin rajattu konteksti
 ~~~
 
-Tämä on tekninen toteutusehdotus. Säärooli saa pyytää vain nimettyä
-ennustetyökalua; se ei saa yleistä fetch-, URL-, tiedosto- tai shell-työkalua.
-Säärooli ei tarvitse omaa kielimallia. Automaattinen haku voidaan käynnistää
-ohjelmakoodista ilman mallin päätöstä. Muiden agenttiroolien mahdolliset
-sääpyynnöt välitetään saman omistavan säätoiminnon kautta.
+Sovellus muodostaa päivityspainikkeen erillään mallin tekstistä.
+Luotettu sovelluskerros tarkistaa käynnistyksen perusteen ja pyynnön
+voimassaolon ennen työntekijän käynnistämistä. Rendereriltä tai mallilta
+saatu väite hyväksynnästä ei riitä. Keskustelun ehdotusta ei voi käyttää
+uudelleen hyväksymisen, paikanvaihdon, peruutuksen tai istunnon päättymisen jälkeen.
+Säärooli on ohjelmakoodia. Sille kuuluu vain nimetty ennustetoiminto.
+Yleiset verkko-, tiedosto- ja komentotyökalut eivät kuulu sille.
 
 Backend johtaa paikan, aikavälin ja sallitun käynnistystavan luotetusta
 sovelluskontekstista. Työkalu ei ota mallilta URL:ia, palveluntarjoajaa,
@@ -447,9 +458,11 @@ otsakkeita tai mielivaltaista hakutekstiä. Säätyöntekijällä ei ole tarvett
 lukea keskustelua, havaintopäiväkirjaa tai koko käyttäjäprofiilia.
 
 Säätyöntekijä hyväksyy vain valitun tarjoajan ja rajatut ennustekentät.
-HTTP-uudelleenohjaukset, kohdeosoitteet ja vastausten rakenne tarkistetaan;
-koko, kesto, uusinnat ja kutsutiheys rajataan. Ulkoinen aineisto on dataa,
-ei ohjelma- tai agenttiohje. Ennuste palautetaan omana tietomallina, jossa on
+Tarkista HTTP-uudelleenohjaukset, kohdeosoitteet ja vastausten rakenne.
+Rajaa koko, kesto ja kutsutiheys. Älä uusi epäonnistunutta hakua
+automaattisesti. Välitä mallille vain tarkistetut arvot ja tieto
+[ennusteen aukoista](../product/observing-session-use-cases.md#osittainen-ennuste-katsauksessa).
+Ennuste palautetaan omana tietomallina, jossa on
 lähde, noutoaika ja voimassaolo. Puuttuva tieto pysyy puuttuvana.
 
 Vain säätyöntekijän ulkoisen verkkoluvan toteutuksen, alustavaihtoehdot

@@ -41,10 +41,10 @@ Tavallinen kulku:
 2. Backend laskee nykyhetken taivaskartan tiedot ja kartta tulee näkyviin
    paikallisten tietojen valmistuttua. Mallin käynnistys, illan laskenta ja
    automaattitilan säähaku voivat valmistua rinnakkain.
-3. Automaattitilassa backend odottaa säähaun tulosta rajatun ajan.
-   Pyyntötilassa käynnistys ei tee ulkoista säähakua.
+3. Kun [UC-04](#uc-04-sääpäivitys) sallii automaattihaun, backend odottaa
+   tulosta rajatun ajan. Muulloin käynnistys ei tee ulkoista säähakua.
 4. Backend kokoaa tarkistetuista taivas- ja säätiedoista yhden katsauksen
-   aineiston. Jos sää puuttuu, tämä tila sisältyy aineistoon.
+   aineiston ja kertoo mallille [ennusteen puutteista](#osittainen-ennuste-katsauksessa).
 5. Paikallinen malli muodostaa yhden yhteisen tervehdyksen ja illan katsauksen.
    Nykyhetken kartan ja illan katsauksen ajankohdat näkyvät erikseen.
    Kartan avaaminen ei odota mallin vastausta tai sääpalvelua.
@@ -104,13 +104,26 @@ kohteeseen ja ajankohtaan. Kartan valinta ei anna tiedosto- tai verkko-oikeutta.
 
 Tavoite: käyttäjä saa pilvisyysennusteen valitulle havaintopaikalle ja illalle.
 
-Automaattinen päivitys käynnistyy sovelluksen käynnistyksessä vain, jos
-käyttäjä on valinnut automaattitilan. Pyyntötilassa päivitys käynnistyy
-käyttäjän sääpäivityspyynnöstä. Pelkkä mallin tuottama teksti ei muuta asetusta.
+Säähaun saa käynnistää kahdella tavalla.
 
-Molemmat käynnistäjät kutsuvat samaa backendin sääkäyttötapausta.
-Sääroolilla on vain nimetty ennustetyökalu; ulkoisen HTTPS-pyynnön tekee
-rajattu säätyöntekijä. Teknistä kutsusopimusta ei päätetä tässä dokumentissa.
+- **Käynnistyksessä** sovellus päivittää sään ilman lisävahvistusta vain,
+  jos käyttäjä on valinnut automaattihaun [asetuksista](#uc-05-sääasetuksen-valinta).
+  [Kaatumisesta palautuminen](#kaatuminen-kesken-säähaun) on poikkeus.
+- **Käytön aikana** käyttäjä käynnistää yhden haun sovelluksen omasta
+  **Päivitä sääennuste** -painikkeesta kummassakin asetustilassa. Painike
+  toimii myös ilman mallia. Avustaja voi ehdottaa päivitystä keskustelussa.
+  Sovellus näyttää ehdotuksen yhteydessä saman toiminnon ja havaintopaikan.
+  Vasta painallus hyväksyy haun. Se ei muuta käynnistysasetusta.
+
+Pelkkä keskusteluviesti, mallin tai agentin ehdotus, historian avaaminen tai
+MCP-kehitysyhteys ei käynnistä hakua. Paikanvaihto tai peruutus mitätöi
+aiemman ehdotuksen. Molemmat käynnistystavat käyttävät samaa
+[backendin valvomaa säätoimintoa](../architecture/base-architecture.md#säätoiminnon-valvottu-kulkureitti).
+
+Sovellus käsittelee yhden säähaun kerrallaan. Jos käyttäjä pyytää uutta
+päivitystä automaattisen tai käsin käynnistetyn haun aikana, näytä, että
+haku on jo käynnissä. Älä käynnistä tai jonota toista hakua. Ennusteesta
+voi keskustella haun päätyttyä ilman uutta verkkoyhteyttä.
 
 Uusi haku voi käyttää Windowsin valitsemaa yhteyttä myös ilman VPN:ää.
 Käyttäjän ei tarvitse valita verkkosovitinta paikan vaihtuessa. Jos
@@ -123,9 +136,39 @@ vanhaa ennustetta ei esitetä tuoreena. Välimuistin puute tai vanheneminen
 ei itsessään käynnistä säähakua. Tallennussopimuksen omistaa
 [tiedon elinkaari](../architecture/data-lifecycle-plan.md).
 
-Hyväksymisehto: käyttäjä näkee ennusteen lähteen, ennusteajankohdan ja
-noutoajan. Pyyntötilan tavallinen käynnistys ei tee sää-API-kutsua.
-Asetuksen oletusarvo ja säilyminen on sovittu UC-05:ssä.
+Hyväksymisehto on, että vain sallittu käynnistys tai käyttäjän painallus
+voi johtaa hakuun. Käyttäjä näkee ennusteen lähteen, ennusteajankohdan
+ja noutoajan. Pyyntötilan tavallinen käynnistys ei tee sää-API-kutsua.
+
+### Osittainen ennuste katsauksessa
+
+Jos muuten hyväksytystä ennusteesta puuttuu yksittäisiä tunteja, käytä
+valitun havaintopaikan tarkistettuja tietoja niiltä tunneilta, jotka
+ennuste kattaa. Näytä aukot käyttäjälle. Puuttuva tieto ei tarkoita
+nollan prosentin pilvisyyttä. Älä arvioi puuttuvia arvoja viereisistä
+tunneista tai täytä aukkoja toisesta ennusteesta.
+
+Backend antaa mallille vain tarkistetut sääarvot aikoineen ja tiedon
+puuttuvista tunneista sovitussa rakenteessa. Jätä palvelun alkuperäinen
+vastaus ja vapaat tekstit mallin aineiston ulkopuolelle. Jos kysytyltä
+tunnilta ei ole tietoa, kerro se myös katsauksessa. Älä anna sen tunnin
+säähän perustuvaa havaintosuositusta.
+
+Esimerkiksi jos klo 21 pilvisyysennuste on 50 % ja klo 23 se on 10 %,
+mutta klo 22 tieto puuttuu, katsaus voi verrata klo 21 ja 23 ennusteita.
+Klo 22 pilvisyys jää tuntemattomaksi.
+
+### Kaatuminen kesken säähaun
+
+Jos sovellus kaatui kesken säähaun, tarkista edellisen istunnon tila ja
+siivoa automaattisesti vain varmasti sille kuuluvat väliaikaiset resurssit.
+Älä jatka keskeytynyttä pyyntöä. Jos siivousta tai verkkolupien poistumista
+ei voida varmistaa, pidä myös käyttäjän pyytämä uusi haku estettynä.
+
+Kun palautuminen onnistuu, ohita automaattihaku vain tällä käynnistyskerralla.
+Kerro keskeytyksestä ja tarjoa käyttäjälle mahdollisuus aloittaa uusi
+sääpäivitys. Tämä vähentää toistuvien kaatumisten riskiä.
+Säilytä käyttäjän sääasetus. Seuraava normaali käynnistys noudattaa sitä.
 
 ## UC-05: sääasetuksen valinta
 
@@ -138,7 +181,8 @@ että valinta säilyy käynnistysten yli ja ensimmäisen käynnistyksen
 asetus on manuaalinen. Tallennussopimuksen omistaa
 [tiedon elinkaari](../architecture/data-lifecycle-plan.md).
 
-Hyväksymisehto: käyttäjän valinta vastaa todellista hakukäyttäytymistä.
+Hyväksymisehto: tavallinen käynnistys noudattaa käyttäjän valintaa.
+[Kaatumisesta palautuminen](#kaatuminen-kesken-säähaun) ei muuta valintaa.
 
 T10:n verkottomassa kokeessa UC-04 ja UC-05 käyttävät vain
 [testiprofiilin esimerkkisäätä](../architecture/data-lifecycle-plan.md#t10n-verkoton-testiprofiili).
@@ -162,8 +206,9 @@ tai säähaun tulos ei saa paikanvaihdon jälkeen muuttaa uuden paikan näkymä�
 Käyttäjän valinta kohdassa 5: käynnistys muistaa viimeksi käytetyn paikan,
 ja sen nimi näkyy heti kartan yhteydessä. Jos kelvollista paikkaa ei ole,
 käyttäjä valitsee sen ennen paikkasidonnaista katsausta.
-Tallennusmuoto ja paikanvaihdon mahdollinen automaattinen säähaku ovat
-avoimia; olemassa olevia säähakujen käynnistystapoja ei laajenneta.
+[Paikkojen tallennus](../architecture/observing-places.md) kuuluu backendille.
+Paikanvaihto mitätöi aiemman sääehdotuksen. Se ei käynnistä uutta hakua.
+Käyttäjä voi päivittää valitun paikan sään [painikkeella](#uc-04-sääpäivitys).
 
 ## UC-07: keskusteluhistorian käyttö ja poistaminen
 
@@ -173,8 +218,10 @@ historian voi poistaa. Paikallinen malli voi käyttää säilytettyä historiaa
 keskustelun kontekstina.
 
 Tavoite: käyttäjä voi palata aiempaan keskusteluun ja keskustella sen
-pohjalta. Ohjelma antaa mallille tarpeellisen rajatun historian.
-Historia ei vaihda aktiivista havaintopaikkaa tai aikaa huomaamatta.
+pohjalta. Backend antaa mallille nykyisen keskustelun rajatun kontekstin
+ja tarpeelliset otteet aiemmista keskusteluista lähteineen ja aikoineen.
+Malli ei lue tietokantaa itse. Historia ei vaihda aktiivista paikkaa
+tai aikaa eikä käynnistä säähakua.
 
 Hyväksymisehto: keskustelu löytyy uudelleenkäynnistyksen jälkeen eikä
 poistu automaattisesti ajan perusteella. Yhden keskustelun poisto säilyttää
@@ -196,7 +243,7 @@ ja ottaa tarkistetun mallin käyttöön. Käyttäjä näkee hyväksytyt mallit
 ja valitsee niistä yhden. Ohjelma näyttää vaihdon tilan sekä aktiivisen mallin.
 Vaihto ei muuta tallennettuja keskusteluja, havaintopaikkaa tai
 avustajan käyttöoikeuksia. Virheessä ohjelma kertoo, ettei valittu malli
-ole käytettävissä; karttaa ja laskentaa voi silti käyttää.
+ole käytettävissä. Noudata [turvallisen jatkamisen ehtoja](#sovittu-toiminta-ilman-paikallista-mallia).
 
 Vaihdon ja kesken olevan vastauksen tarkka yhteensovitus on vielä ehdotus.
 [Luettelo, lataus ja vaihtosopimus](../architecture/local-model-plan.md#mallien-valinta-asetuksista)
@@ -220,14 +267,25 @@ Tarkka työkalurakenne suunnitellaan arkkitehtuurikohdassa.
 
 ## Puuttuvat tiedot, virheet ja keskeytys
 
-Suositeltu käyttäytyminen jatkokäsittelyyn:
+### Sovittu toiminta ilman paikallista mallia
+
+Jos malli ei käynnisty, lakkaa toimimasta tai sen eristystä ei voida
+varmistaa, keskeytä mallin käyttö. Varmista, ettei malliprosessia ole
+käynnissä ja että muiden toimintojen turvallisuusrajat pitävät.
+Tällöin kartta, laskentakortit ja [sääpäivitys](#uc-04-sääpäivitys)
+ovat käytettävissä normaalien ehtojensa mukaan. Kerro käyttäjälle,
+että mallikeskustelu on poissa käytöstä. Paikallinen karttapyyntö
+”Entä kahden tunnin päästä?” toimii edelleen. Mallivirhe ei käynnistä
+säähakua eikä muuta [mallin ajotapaa](../architecture/model-execution-profiles.md).
+
+Pidä toiminto suljettuna, jos sen turvallisuutta ei voi varmistaa.
+Jos epäselvyys koskee koko sovelluksen suojausta, keskeytä käynnistys
+tai sulje käynnissä oleva sovellus hallitusti.
+
+### Ehdotukset muihin poikkeustilanteisiin
 
 - Ilman verkkoa tai säähaun epäonnistuessa paikallinen kartta ja taivastiedot
   toimivat edelleen. Sään tila näkyy puuttuvana tai virheellisenä.
-- Jos ennustevälimuisti päätetään toteuttaa, vanha ennuste näytetään vain
-  selvästi merkittynä. Välimuistin säilytys ja tuoreusrajat sovitaan erikseen.
-- Jos paikallinen malli ei käynnisty, laskentakortit ja kartta säilyvät
-  käytettävinä ja keskustelun puuttuminen kerrotaan.
 - Peruutus ja sulkeminen keskeyttävät omistetut työt hallitusti.
   Uusia sää- tai mallitehtäviä ei käynnistetä piilossa peruutuksen jälkeen.
 - Sääpalvelun teksti tai mallivastaus ei avaa uusia työkaluja tai yhteyksiä.

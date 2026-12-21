@@ -26,8 +26,8 @@ Pääprosessille jäävät tavallisen käyttäjän tiedostooikeudet.
 Ohjelmakohtainen verkkokielto ei yksin estä kaapatun pääprosessin
 muiden ohjelmien kautta tekemää liikennettä. Tätä poikkeusta ei kuvata
 koko sovelluksen täydellisenä käyttöjärjestelmäeristyksenä.
-[Mallien ajotavat](model-execution-profiles.md) erottelee eristetyn CPU-perustan,
-eristetyn CUDA-tavoitteen ja erikseen hyväksytyt tavalliset ajotavat.
+[Ajotapasopimus](model-execution-profiles.md#sovitut-valinnat) rajaa
+käyttöversion eristettyihin CPU- ja CUDA-ajoihin.
 T05:n rajattu stdio-MCP-yhteys
 käyttää Windowsin capability-todennettua named pipe -sovitinta;
 [mallisuunnitelma](local-model-plan.md#kehitys--ja-diagnostiikkarajapinta-paikalliseen-malliin)
@@ -57,8 +57,9 @@ Node.js kuvaa omaa Permission Modeliaan luotetun koodin virheitä rajaavaksi
 mekanismiksi, ei haitallista koodia kestäväksi hiekkalaatikoksi
 ([Node.js:n ohje](https://nodejs.org/api/permissions.html)).
 
-Ilmaisu vain säätyöntekijä nettiin on eristetyn ajotavan tavoite.
-Erikseen valittu tavallinen malliprosessi ei toteuta tätä OS-takuuta.
+Käyttöversiossa vain säätyöntekijä saa käyttää ulkoista verkkoa.
+Kehitysvertailun tavallinen malliprosessi toimii käyttäjän oikeuksilla
+eikä osoita tämän vaatimuksen toteutumista.
 Ohjelmien ja mallien hankinta sekä Codexin palvelu- ja GitHub-yhteydet ovat
 erillisiä kehitys- ja ylläpitokanavia. Ne eivät kuulu ajonaikaiselle mallille.
 MCP-koetuloksen palauttaminen Codexille on erikseen avattava tiedon kulkureitti;
@@ -71,7 +72,7 @@ koko kehitysistuntoa ei väitetä täysin paikalliseksi.
 | Renderer ja preload | Näyttödata sekä nimetyt sovelluspyynnöt. Ei raakaa IPC-, Node-, levy-, prosessi- tai mallimoottori-APIa rendererille. | Ei. Myös ulkoiset kuvat, fontit, navigointi ja sivun käynnistämät yhteydet estetään. |
 | Electron main | Luotettu käynnistäjä: ikkunat, lähettäjän tarkistus, nimetyt kanavat ja omien prosessien elinkaari. Ei liiketoimintaa tai vapaata komentovälitystä. Tavallisen käyttäjän tiedostooikeudet jäävät luottamusrajan sisään. | Sovelluksen oma verkkokäyttö kielletään; mainin kaappausta ja delegoitua liikennettä ei väitetä tämän avulla eristetyksi. |
 | Backend | Validoidut käyttötapaukset, laskenta, mallijono ja sovelluksen oma datajuuri. Antaa mallille rajatun kontekstin ja säätyöntekijälle vain kyselytiedot. | Ei. Pyytää ennusteen sääportin kautta. |
-| Mallimoottori ja malliroolit | Hyväksytyt mallipainot luettavina, rajattu työtila sekä kyseiseen pyyntöön annettu konteksti. Ei suoraa käyttäjätietokantaa, kotihakemistoa, shelliä tai työkaluvaltuuksia. | Ei. Vain välttämätön, rajattu paikallinen mallikanava. |
+| Mallimoottori ja malliroolit | Hyväksytyt mallipainot vain lukuun, rajattu työtila ja backendin kyseistä pyyntöä varten kokoama rajattu konteksti, myös [tarpeelliset otteet aiemmista keskusteluista](data-lifecycle-plan.md#keskusteluhistoria-ja-mallin-konteksti). Ei suoraa pääsyä historiatallenteeseen, käyttäjätietokantaan, kotihakemistoon tai komentotulkkiin. Ei omia työkaluvaltuuksia. | Ei. Vain välttämätön, rajattu paikallinen mallikanava. |
 | Säätyöntekijä | Yksi rajattu FMI-ennustekysely ja pieni tilapäinen työtila. Ei keskusteluja, tietokantaa, yleistä käyttäjäprofiilia tai kehitystunnuksia. | Kyllä, vain sovittu sääyhteys ja sen välttämätön nimenselvitys. Ei yleistä URL-välitystä. |
 | Kehityksen stdio-MCP-sovitin | Tila, nimenomaisesti annettu mallikoe ja oman kokeen peruutus. Vain rajattu kehitys-IPC ja protokollan edellyttämä aineisto; ei käyttäjän datakansion lukuoikeutta. | Ei omaa verkkokäyttöä. Tulos kulkee stdiolla Codexille. |
 
@@ -150,17 +151,13 @@ Omistavat moduulit validoivat muutoksen. Malli ei saa suoraa tiedosto- tai
 tietokantakirjoitusta. Tämä ei muuta sovittua keskustelujen tallennusta,
 kartan ohjausta tai sääpäivityksen käynnistystapoja.
 
-Tavallisen CPU/CUDA-malliajon erikseen hyväksytyn poikkeuksen omistaa
-[ajotapasopimus](model-execution-profiles.md). Se ei kevennä muiden
-työntekijöiden tavoiteoikeuksia eikä anna MCP:lle asetusten muutosoikeutta.
-
 ## Verkon ja tiedostojen todellinen eristys
 
 Käyttäjä hyväksyi erillisen käyttöjärjestelmätasolla rajatun malliprosessin
 ja yhteisen asentimen suunnittelupäälinjan 3.11.2026.
-Windowsin AppContainer/LPAC on arvioitava toteutusmekanismi; sen tarkkaa
-käyttöä, paikallista viestintää ja GPU-yhteensopivuutta ei ole valittu tai
-todistettu. Modulaarinen toteutus ja yksi sovellusasennus säilyvät
+Windowsin koepaketissa eristetyt malliprosessit toimivat sekä CPU:lla että
+CUDA:lla. Roolikohtaiset AppContainer/LPAC-oikeudet ja niiden näyttö kuvataan
+alla. Lopullisen asennuspaketin rajat tarkistetaan T16:ssa. Modulaarinen toteutus ja yksi sovellusasennus säilyvät
 tavoitteina. Kontti ja virtuaalikone säilyvät vertailu- ja mahdollisina
 koeympäristöinä. Aiemmin arvioidut vaihtoehdot:
 
@@ -175,7 +172,9 @@ sille sopiviin tiedosto- ja verkkosääntöihin. Microsoft kuvaa
 AppContainerin erottelevan sovellusidentiteetin ja rajaavan tiedostoja,
 prosesseja ja verkkoa
 ([Microsoftin kuvaus](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation)).
-Tämä ei ole vielä valittu tai testattu Electron-/llama.cpp-toteutus.
+Taulukko kuvaa alkuperäistä alustavertailua. [F-paketin käyttäjäpolku](../planning/t09-evidence.md#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
+on osoitettu Windowsissa. Työntekijöiden [omat verkkoestot](../planning/t09-evidence.md#mallin-verkkokokeen-rajat)
+ja koko paketin hyväksyntä vaativat vielä erillistä näyttöä.
 
 Pelkkä ohjelmapolkuun kohdistuva palomuurisääntö ei erottele samalla
 electron.exe- tai Node-ohjelmalla ajettuja rooleja. Prosessien erottelulle
@@ -284,6 +283,23 @@ eristyskokeessa. Käyttäjäpolun ja malliprofiilin omistaa
 
 ### Suositus samaan asennuspakettiin
 
+**Sovittu Windows-asennuksen ensisijainen ratkaisu B.** Valmistele
+konekohtaiset suojaukset asennuksessa ilman erillistä Windows-palvelua.
+Ylläpitäjän vahvistusta voidaan tarvita asennukseen, päivitykseen ja
+poistoon. Päivittäinen käyttö, myös automaattinen säähaku, tapahtuu
+tavallisilla tai rajatummilla oikeuksilla. Älä anna käyttäjälle tai
+sovellusprosesseille yleistä oikeutta muuttaa Windowsin verkkosääntöjä.
+
+**Varavaihtoehto C.** Jos B ei mahdollista [hakukohtaisia verkkolupia](#säähaun-yhteys-käyttöversiossa)
+ja niiden varmistettua poistoa näillä ehdoilla, arvioi erikseen
+tarvittaessa käynnistyvä Windows-palvelu. Rajaa se verkkolupien hallintaan.
+Palvelun käyttöönotosta päätetään erikseen. Mallin eristysvaatimukset
+pysyvät samoina. Epävarma verkkoraja estää säähaun.
+
+Tämä on suunnittelupäätös. Ratkaisun toimivuus on osoitettava
+toimitettavalla paketilla. [Kenttäkokeen apuohjelmat](../planning/t09-simplification.md#mitä-pidetään-erillään)
+ja koetili kuuluvat vain kokeeseen.
+
 Sovittu päälinja on erillinen käyttöjärjestelmätasolla rajattu malliprosessi
 sekä ohjelman ja moottorin yhteinen asennus. Vertailupainot pysyvät
 erillisessä mallikansiossa. Windowsin AppContainer/LPAC jää arvioitavaksi
@@ -304,8 +320,8 @@ Ehdotus on luoda tai varmentaa se todellisen käyttäjän ensimmäisessä
 käynnistyksessä. Konekohtaisen asentimen ylläpitäjätilille luotu profiili ei
 hoida muiden käyttäjien profiileja. Jokainen malliprosessi on käynnistettävä
 oikealla suojauskontekstilla; pelkkä profiilin luonti asennuksessa ei riitä.
-Natiivin käynnistyksen toteutustapa ja mahdolliset konetason sääntöjen
-oikeustarpeet selvitetään ennen valintaa
+Natiivin käynnistyksen ja konetason sääntöjen tarvitsemat täsmälliset
+oikeudet ovat vielä auki
 ([Microsoftin käynnistysohje](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)).
 
 Työmääräarvio on suunnitteluarvio, ei toteutuskokeesta saatu tulos:
@@ -482,7 +498,6 @@ Ennen havaintokäytön hyväksymistä T16 toistaa näytön juuri lopullisella
 toimitettavalla kokoonpanolla. Vaiheet omistaa
 [roadmap](../planning/roadmap.md).
 
-Avoinna ovat natiivin Windows-eristyksen, kontin ja virtuaalikoneen vertailu,
-kehitys-IPC:n kutsujan todentaminen, mallikanavan/GPU:n yhteensopivuus,
-FMI-kyselyn tarkka sopimus sekä riippuvuuksien versiot. Mikään näistä
-ei ole tämän suunnittelutekstin perusteella toteutettu tai hyväksytysti testattu.
+[Näyttötaulukko](../planning/t09-evidence.md) erottaa Windows-koepaketin
+hyväksytyt osat avoimista oikeusrajoista. T09:n verkoton vaihe ei hyväksy
+kenttäkoetta, FMI-kyselyn sisältöä tai lopullista asenninta.

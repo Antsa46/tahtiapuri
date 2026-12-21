@@ -174,8 +174,15 @@ erillään sovelluksen paikallisista malleista.
 ## Suunnan tarkistus ja raportointi
 
 Tarkista suunta **jokaisessa tilanneraportissa** ja ennen uutta työpakettia.
-Pitkässä työssä tee kevyt tarkistus neljän aktiivisen työtunnin välein ja
-laajempi joka kahdeksas tunti seuraavassa turvallisessa työvaiheen vaihdossa.
+Pitkässä työssä laske [aktiivista työaikaa](docs/ai/development-models.md#vertailukelpoinen-työpakettiraportti).
+Tarkista suunta seuraavassa turvallisessa työvaiheen vaihdossa.
+
+- **4 h välein** tarkista, mikä hyväksymisehto eteni, mikä aiempi näyttö
+  pätee edelleen ja minkä päätöksen seuraava koe ratkaisee.
+- **8 h välein** tee samalla laajempi katselmus. Käy läpi koko käyttäjäpolku,
+  sen turvallisuusrajat ja jäljellä oleva työ. Arvioi, pääseekö samaan
+  tavoitteeseen yksinkertaisemmin hyväksymisehtoja säilyttäen.
+
 Tee tarkistukset oma-aloitteisesti aktiivisen työn aikana. Ne eivät keskeytä
 työtä tai edellytä käyttäjän kuittausta. Jatka hyväksytyissä rajoissa, ellei
 pysähtymisehto täyty. Käytä nykyistä ajanseurantaa ja yhdistä päällekkäiset
@@ -192,8 +199,10 @@ edelliseen käyttäjälle annettuun raporttiin myös välitarkistusten yli.
    Valitsisitko tämän keinon nyt alusta aloittaen?
 3. Kahden peräkkäisen samaan kohtaan päätyvän kierroksen jälkeen ilman uutta
    tietoa pysäytä kyseinen haara. Varmista siivous ja selvitä syy. Jatka vasta
-   uudella perustellulla hypoteesilla tai muuttuneella ratkaisulla. Jos tarvitaan
-   uusi omistajapäätös, esittele vaihtoehdot vaikutuksineen. Muut valtuutetut,
+   uudella perustellulla hypoteesilla tai muuttuneella ratkaisulla. Jos
+   koejärjestely kasvaa ilman edistystä tai työtapa vaatii yhteistä päätöstä,
+   pidä kyseinen haara tauolla ja ehdota lyhyttä palaveria heti. Kerro havainto,
+   vaihtoehdot, vaikutukset ja suositus. Älä odota tuntirajaa. Muut valtuutetut,
    riippumattomat työt voivat jatkua. Kertakokeen tiukempi raja on aina voimassa.
 4. Arvioi myös siivoustarve. Tarkista työn jäljet ja laajassa katselmuksessa
    lisäksi käyttämätön koodi, kokeiluhaarat, päällekkäiset testiapurit ja
@@ -204,6 +213,11 @@ edelliseen käyttäjälle annettuun raporttiin myös välitarkistusten yli.
    [mittausohjeen](docs/ai/development-models.md#vertailukelpoinen-työpakettiraportti) mukaan.
 
 ## Siivous katselmuksessa
+
+Arvioi myös olemassa olevan testin, apurin tai kerroksen tarve aina, kun
+muutat sitä. Nimeä sen osoittama ehto ja tarkista, kattaako sovelluksen oma
+polku sen jo. Käytä [testien säilytysperusteita](docs/ai/testing-rules.md#testin-tai-apurin-tarve)
+myös 4 ja 8 tunnin tarkistuksissa. Kirjaa päätös samaan työpakettiin.
 
 - Poista omat tarpeettomat väliaikaistiedostot heti turvallisessa kohdassa.
   Säilytä tarvittava näyttö ja uudelleen käytettävät kalliit koonnit.

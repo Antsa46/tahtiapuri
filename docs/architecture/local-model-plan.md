@@ -45,11 +45,11 @@ Ehdotettu toteutussopimus:
 - Uusi malli käyttää samaa rajapintaa, työkaluja ja käyttöoikeuksia.
   Keskustelun rajattu tekstikonteksti kootaan sen omalla chat-templatella;
   toisen mallin KV-välimuistia tai MCP:n kontekstia ei siirretä sille.
-- Latausvirhe näkyy käyttäjälle. Kartta ja laskenta pysyvät käytettävissä;
-  virhe ei käynnistä mallilatausta verkosta tai pilvimalliin siirtymistä.
+- Latausvirhe näkyy käyttäjälle. Noudata [turvallisen jatkamisen ehtoja](../product/observing-session-use-cases.md#sovittu-toiminta-ilman-paikallista-mallia).
+  Virhe ei käynnistä mallilatausta verkosta tai pilvimalliin siirtymistä.
 
-Viimeksi valitun mallin muistaminen, käynnistyksen oletusmalli ja puuttuvan
-mallipaketin käsittely ovat avoimia. Mallinvaihdon keskeytyskäytös
+Viimeksi valitun mallin muistaminen, käynnistyksen oletusmalli ja uuden
+tiedoston valinta puuttuvan tilalle ovat avoimia. Mallinvaihdon keskeytyskäytös
 täsmennetään ennen toteutusta. Malliperheen vaihto ei itsessään lisää
 agenttirooleja: aluksi käytetään yhtä opastajaroolia ja yhteistä työjonoa.
 Sovelluksen mallivalinta kuuluu aloituskierroksen kohtaan 7; kehityksessä
@@ -175,9 +175,10 @@ erillisessä testiajurissa. T05:n kehitys-MCP käyttää samaa jonoa ja malliraj
 ## Malli ja ajotapa ovat eri valintoja
 
 Hyväksytty jatkosopimus on [mallien ajotavat](model-execution-profiles.md).
-Se omistaa CPU-perustan, CUDA-kokeen, erikseen valittavan tavallisen ajon
-ja asetusten vaihtumisen. Alla oleva T03 kuvaa nykyistä toteutusta;
-se ei vielä toteuta mainin omistamaa pysyvää ajotapavalintaa.
+Se erottaa käyttöversion eristetyt CPU- ja CUDA-ajot kehitysvertailuista
+ja määrittää ajotavan vaihtumisen. T03 kuvaa kehityskäynnistystä. T09:n
+Windows-koepaketissa main omistaa pysyvän ajotapavalinnan. Käyttöversion
+mallivalikko ja asennin kuuluvat myöhempiin työpaketteihin.
 
 ## T03:n toteutettu malliraja
 
@@ -406,7 +407,7 @@ Arviointiaineistojen ja tulosten raportoinnin omistaa [testausohje](../ai/testin
 Valinta perustuu samaan pieneen arviointijoukkoon: suomen kieli, annetussa
 aineistossa pysyminen, epävarmuuden kertominen, vastaussopimus, työkalurajat,
 viive ja muistinkulutus. Ajolaitteella mitataan myös kontekstin vaikutus,
-ensimmäinen lataus, CPU-varatila ja mallin vapautuminen.
+ensimmäinen lataus, eristetyn CPU-ajon toiminta ja mallin vapautuminen.
 
 Ensimmäinen rooli on opastaja. Usean roolin hyöty tutkitaan vasta toimivan
 lähtötason jälkeen. Usea agentti ei edellytä useita eri malleja.
@@ -416,7 +417,7 @@ sidotaan tulokseen; pelkkä mallin nimi ei tee vertailusta toistettavaa.
 ## Mallimoottorin ja painojen toimitus
 
 Tähtiapuri on paikallinen vertailulaboratorio. Ohjelma, valittu moottori,
-tarvittavat DLL:t ja mahdollinen eristyskäynnistäjä voidaan toimittaa
+tarvittavat DLL:t ja eristyksen vaatimat käynnistysosat toimitetaan
 samassa asennuksessa. Vertailumallien GGUF-painot säilyvät
 [erillisessä paikallisessa kansiossa](#paikallinen-mallikansio).
 Ollama, Python tai virtuaalikone eivät ole loppukäyttäjän asennusvaatimuksia.

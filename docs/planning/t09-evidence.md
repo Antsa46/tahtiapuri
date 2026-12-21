@@ -1,30 +1,23 @@
 # T09 – verkottomien kokeiden näyttö
 
-**S4 (#33) on kesken.** [Uusi yhteispaketti](#yhteispaketin-tarkistus)
-on koottu ja luettu takaisin. [Suojattu toimitus ja ikkunan omistajuus](#toimitus-ja-ikkunan-omistajuus)
-tarkistettiin erikseen. [Elinkaari ja CPU-peruutus](#elinkaari-ja-cpu-peruutus),
-[uudelleenavaus ja virheestä palautuminen](#cpu-uudelleenavaus-ja-virheestä-palautuminen)
-sekä [vaihto CUDA-ajoon](#vaihto-eristetystä-cpusta-cuda-ajoon)
-läpäisivät verkottomat kokeet aiemmalla paketilla.
-[Pakkosulun palautus](#pakkosulun-palautus-yhteispaketissa) muuttaa
-käynnistintä, kahta Mainin tiedostoa ja CUDA-työntekijän käynnistystä.
-Katso samasta paketista [mallin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen),
-[kaksi tiedostoestoa](#mallityöntekijän-kaksi-tiedostoestoa) ja
-[erillisen MCP-istunnon sulku](#mcp-istunnon-sulku-yhteispaketissa).
-[Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
-[Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
-[Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
-backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
-Tarkista erikseen [koonnin 199 sääkokeet](#koonnin-199-sääpyynnöt),
-[osakohtaiset estot](#osakohtaiset-estot), [kertakuitti ja Electron](#synteettinen-kertakuitti-ja-electron),
-[siivouksen jälkitarkistus](#siivouksen-jälkitarkistus) ja
-[mallin verkkokokeen rajat](#mallin-verkkokokeen-rajat). Ennen uutta koontia
-vertaa [kertakuitin käyttöjärjestystä](#kertakuitin-ja-verkkolupien-järjestys)
-ja [isännän palautumisedellytyksiä](#palautuminen-ilman-alkuperäisiä-kahvoja).
-Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
-[S2:n käynnistyskokeet](#verkoton-käynnistys).
-Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
-Verkkoyhteys ja minimipaketin yhteinen näyttö ovat avoinna.
+**S4 (#33) on kesken.** [F-paketin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
+täyttää ensimmäisen ehdon. [Kaksi tiedostoestoa](#mallityöntekijän-kaksi-tiedostoestoa)
+ja [MCP-istunnon sulku](#mcp-istunnon-sulku-yhteispaketissa) ovat osatuloksia.
+#10:ssä hyväksytty ehto koskee mallipainojen tiedostorajaa. Koko paketin
+yhteinen näyttö ja verkkoraja ovat avoinna.
+
+- **Oikeudet.** [CPU-osanäytön toteutussuunnitelma on hyväksytty](#mallin-verkkokokeen-rajat).
+  Mittaus sekä CPU:n ja CUDA:n omat IPv4- ja IPv6-estot puuttuvat.
+- **Sää ja sulku.** Tarkista [kertakuitin käyttöjärjestys](#kertakuitin-ja-verkkolupien-järjestys),
+  [alkuperäinen pyyntö](#kertakuitin-kulutus-alkuperäiselle-pyynnölle),
+  [isännän palautuminen](#palautuminen-ilman-alkuperäisiä-kahvoja) sekä
+  [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus).
+- **Vertailut.** [Koonti 199](#yhteisen-koepaketin-työntekijät),
+  [sen sääkokeet](#koonnin-199-sääpyynnöt), [S2](#verkoton-käynnistys)
+  ja [S3](#omistajan-menetys) säilyvät oman rajauksensa näyttönä.
+  Käytä [koontieroa](#koontiero-illan-katsauksen-jälkeen) uusintojen
+  rajaamiseen. [Työjärjestys](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
+  erottaa profiilin arvioinnin yhteispaketin hyväksynnästä.
 
 ## Mallin käyttäjäpolku palautusmuutoksen jälkeen
 
@@ -460,6 +453,10 @@ Tarkat lähtötiedot, tarkisteet ja ajokohtaiset todisteet pysyvät paikallisina
 | --- | --- |
 | `packaged-electron-attempt-main.mjs` ja `packaged-electron-forecast-main.mjs` | Säilytä erillään. Tyhjän merkin tarkistus ja odotusrytmi toistuvat. Kertakoe vaatii varmennetun vastauksen ja tarkistaa ikkunan, yhteyden ja määräajan uudelleen sulkumerkin jälkeen. Kiinteä vieraskoe hyväksyy myös puuttuvan ennusteen. Yhteinen sulku vaatisi eri ehdot ja molempien pakettien uusintanäytön. |
 | `native/weather-role-support.h` ja `native/weather-wfp-worker-job-test.cpp` | `GuestProfile`-luokissa vain kuvausteksti poikkeaa. Harkitse yhteistä pientä testiotsaketta, kun molempia muutenkin muutetaan. Nykyinen otsake edellyttää erillistä protokollavalintaa. Säilytä luojan vastuu, törmäyksen hylkäys, nimenomainen sulkuvirhe ja riippumaton poissaolon tarkistus. Yhden lyhyen kopion poistaminen yksin aiheuttaisi kahden koonnin ja niiden virhepolkujen uusintatyön. |
+
+Säilytä myös `packaged-electron-auto-close-main.mjs` toistaiseksi.
+Koonti ja ajonaikaisten tiedostojen keräys viittaavat siihen edelleen.
+Tarkista korvaavan käynnistys-, virhe- ja sulkunäytön kattavuus ennen poistoa.
 
 Muuttumattomien merkkien, laskentamoottorien tai vieraan onnistuneen
 kuittikokeen uusinta ei selvitä käynnistyksen puutetta. Säilytä vertailut
@@ -1256,13 +1253,13 @@ epäselvä vaihe ei riitä. Erillinen tapahtumien kohdistus ja socketin
 luontikiellon todentaminen säilyvät erillisinä. Koettimen tulosta ei
 siirretä mallityöntekijään.
 
-**Avoin päätös ennen yhteiskoontia.** CPU:lle arvioidaan erikseen
-mahdollisuutta osoittaa käytössä olevat rajoitukset ja varhainen pysähdys
-ilman oikeuksien lisäämistä. Tämä edellyttäisi saman paketin työntekijän
-ja sääntöjen kohteen tunnistamista, rajoitusten riippumatonta tarkistusta
-sekä suoraa havaintoa pysähtymisvaiheesta toimivien verrokkien välissä.
-Tällöinkin IPv4- ja IPv6-yhteysestot jäisivät mittaamatta. Nykyinen
-yhteysestovaatimus on voimassa. CUDA arvioidaan erikseen.
+**CPU-osanäytön toteutussuunnitelma on hyväksytty. Mittaus puuttuu.** Osoita
+käytössä olevat rajoitukset ja varhainen pysähdys lisäämättä oikeuksia.
+Varmista saman paketin samassa yrityksessä työntekijän ja sääntöjen kohteen
+vastaavuus. Tarkista rajoitukset riippumattomasti ja kirjaa suora havainto
+pysähtymisvaiheesta toimivien verrokkien välissä. Osanäyttö ei täytä
+työntekijän omien IPv4- ja IPv6-yhteysestojen vaatimusta. CUDA arvioidaan
+erikseen. Sarjan 206 hylkäys säilyy.
 
 Sarjan 206 virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
 ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)

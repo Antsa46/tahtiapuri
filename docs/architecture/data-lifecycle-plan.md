@@ -32,9 +32,9 @@ Paikan palauttaminen ei lisää uusia säähaun käynnistystapoja.
 ## Sääasetuksen säilyminen
 
 Käyttäjä valitsi 3.11.2026 hakutavan muistamisen ja ensimmäiselle
-käynnistykselle manuaalitilan. Automaattihaku alkaa vain käyttäjän
-valitseman ja tallennetun automaattitilan perusteella tai säähaku
-käynnistyy erillisestä käyttäjän pyynnöstä. Malli ei muuta asetusta.
+käynnistykselle manuaalitilan. [Käynnistyshaku ja päivityspainike](../product/observing-session-use-cases.md#uc-04-sääpäivitys)
+noudattavat samaa sääsopimusta. Keskeytyksestä palautuminen, painikkeen
+käyttö tai mallin ehdotus ei muuta tallennettua asetusta.
 Tuntematon tai lukematta jäänyt asetus ei saa käynnistää automaattihakua.
 Näkyvän toiminnan omistaa [UC-05](../product/observing-session-use-cases.md#uc-05-sääasetuksen-valinta).
 

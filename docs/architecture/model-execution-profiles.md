@@ -1,7 +1,6 @@
 # Mallien ajotavat ja toimitettava runtime
 
-Tila: toteutussuunta hyväksytty 4.11.2026. Tämä dokumentti omistaa
-malli- ja ajotapavalinnan erottelun sekä niiden toteutusjärjestyksen.
+Tämä dokumentti kuvaa mallin ja ajotavan valinnat sekä niiden toteutusjärjestyksen.
 Mallikirjaston ja profiilien sopimuksen omistaa
 [paikallisen mallin suunnitelma](local-model-plan.md).
 Oikeusmatriisin ja luottamusrajat omistaa
@@ -10,28 +9,40 @@ Issue #10 pysyy avoimena, kunnes sen ajonaikainen näyttö on olemassa.
 
 ## Sovitut valinnat
 
-Malliprofiili (esimerkiksi hyväksytty 4B tai 8B), laskentatausta ja
-käyttöjärjestelmän oikeusprofiili ovat eri asioita. Asetusten tavoite on:
+**Käyttöversio sallii vain käyttöjärjestelmätasolla eristetyn malliajon.**
+Malliprofiilin (esimerkiksi 4B tai 8B) tai laskentataustan vaihtaminen
+säilyttää oikeusrajat. Kumpikin ajotapa tarvitsee oman hyväksymisnäytön.
 
 | Ajotapa | Tarkoitus | Hyväksymisehto |
 | --- | --- | --- |
 | Eristetty CPU | Ensimmäinen toimitettava perusta ilman GPU-vaatimusta. | Rajattu malliprosessi, tiedosto- ja verkkokiellot sekä oikea vastaus, peruutus ja sulku. |
 | Eristetty CUDA | GPU-kiihdytys samoilla tiedon ja verkon rajoilla. | Oma näyttö täsmällisestä moottori-, CUDA- ja käyttöjärjestelmäkokoonpanosta. |
-| Tavallinen CPU | Käyttäjän erikseen valitsema vaihtoehto. | Näkyvä tieto Windows-eristyksen puuttumisesta ja toimiva elinkaari. |
-| Tavallinen CUDA | Käyttäjän erikseen valitsema GPU-vaihtoehto. | Sama tieto eristyksen puuttumisesta sekä todellinen GPU-ajo. |
 
-Käyttäjä hyväksyi tavallisissa ajotavoissa myös Tähtiapurin omien
-keskustelujen ja havaintopaikkojen käyttämisen, kun hän valitsee ajotavan
-itse. Tämä ei anna mallille uusia sovellustyökaluja, suoraa historiarajapintaa
-tai asetusten muutosoikeutta. Mallille välitettävän kontekstin rajaus säilyy.
-Tavallinen prosessi toimii kuitenkin käyttäjän OS-oikeuksilla:
-sovelluksen rajapinnat eivät estä kaapattua natiiviprosessia käyttämästä
-käyttäjän muita tiedostoja tai verkkoa. Sitä ei merkitä eristetyksi.
+Tavallinen CPU- tai CUDA-ajo kuuluu vain erilliseen kehitysvertailuun.
+Tämä rajaus korvaa aiemman mahdollisuuden valita tavallinen ajo
+käyttöversiossa vahvistuksella. Jätä sen käynnistyspolut pois
+käyttöpaketista. Myös käynnistimen on hylättävä tällainen valinta,
+vaikka se löytyisi vanhasta asetuksesta tai tulisi IPC-viestissä.
 
-Eristys-, lataus-, muisti- tai CUDA-virhe ei vaihda tavalliseen ajotapaan.
-Puuttuva runtime estää malliajon, mutta kartta voi jatkaa toimintaansa.
-Eristetty CUDA pysyy kokeella ratkaistavana; tavallinen CUDA ei täytä
-sen hyväksymisehtoa.
+Jos eristystä ei voida vahvistaa, pidä malliajo estettynä. Eristys-,
+lataus-, muisti- tai CUDA-virhe ei koskaan oikeuta heikompaan suojaukseen.
+Kerro käyttäjälle syy ja tarjoa vain hyväksyttyjä eristettyjä vaihtoehtoja.
+Muut toiminnot noudattavat [käyttötapausten virherajausta](../product/observing-session-use-cases.md#sovittu-toiminta-ilman-paikallista-mallia).
+
+## Ajurimuutoksen arviointi
+
+Kun sovellus havaitsee GPU-ajurin vaihtuneen, sovelletaan sovittua
+vaihtoehtoa B osana [kolmea tarkistusvaihetta](../ai/testing-rules.md#eristyksen-kolme-tarkistusvaihetta).
+Ennen CUDA:n käyttöönottoa arvioi, mitkä aiemmat tulokset pätevät edelleen.
+Salli CUDA vain, jos ennalta määritellyt paikalliset yhteensopivuus- ja
+turvallisuustarkistukset kattavat muutoksen vaikutukset ja kaikki ajotavan
+ehdot täyttyvät. Onnistunut GPU-laskenta yksin ei osoita eristystä.
+
+Jos vaikutusta ei tunneta tai tarkistus jää puutteelliseksi, pidä CUDA
+pois käytöstä laajempaan tarkistukseen asti. Kerro syy ja tarjoa eristettyä
+CPU-ajoa vain, jos sen omat ehdot täyttyvät. Älä vaihda ajotapaa käyttäjän
+puolesta. Määrittele ennen toteutusta tuetut muutokset ja niihin riittävät
+tarkistukset. Menettely ei korvaa ensimmäistä hyväksymisnäyttöä.
 
 ## Valinnan omistaja ja vaihtuminen
 
@@ -46,11 +57,7 @@ valinnan erikseen. Puuttuva tai virheellinen asetus ei aktivoi tavallista
 ajoa. Tiedostopolun ja mallivalinnan tallennuksen tarkka sopimus sekä
 puuttuvan painon käsittely kuuluvat T14:ään ennen sen toteutusta.
 
-Nykyinen submit/probe sisältää cpu/cuda-kentän. Kun mainin ajotapavalinta
-otetaan käyttöön, kenttä poistetaan tai siitä tulee vaatimus, jonka on
-vastattava aktiivista valintaa. Se ei saa valita eristysprofiilia.
-Nykyisen sovelluksen pyyntökohtainen CPU/CUDA-valinta ei vielä toteuta
-tätä uutta asetussopimusta.
+### Ajotavan vaihtaminen kesken istunnon
 
 Välitön vaihto ilman uudelleenkäynnistystä on erillinen myöhempi työ:
 uudet UI/MCP-työt estetään, vanhat työt perutaan, omistettujen prosessien
@@ -81,13 +88,23 @@ Näin yhden suorittimen koerajaus huomioidaan myös SDK:n kontekstin
 laskennassa. Asetus ei rajoita kaikkia Node- tai kirjaston apusäikeitä,
 eikä se ole lämpötila- tai kokonaismuistiraja.
 
-## Toimitusruntimen ratkaiseminen
+## Varhaisen Windows-koepaketin CPU-runtime
+
+T09:n eristetty CPU-ajotapa käyttää staattista natiivia llama.cpp-työntekijää
+(`tahtiapuri-native-cpu-static-v1`). Koepakettiin kuuluvat käynnistäjä,
+työntekijä, lukitun lähderevision MIT-lisenssi ja tarkisteet sisältävä
+`runtime.json`. [Moottorin alkuperä](../experiments/native-cpu-model-probe.md)
+ja [mallittoman viestintäkokeen tulokset](../experiments/native-transport-probe.md)
+ovat eri näyttöjä. Nykyisen paketin 4B-malliajo vahvistettiin lisäksi
+alkuperäisen Electron-sovelluksen kautta. T15 kokoaa lopullisen asennuksen
+ja T16 todentaa sen kyseisellä toimituskokoonpanolla.
+
+### Valinnan tausta
 
 Omaa korjattua Node-haaraa ei valita ylläpidettäväksi tuotteen riippuvuudeksi.
 Aiempi Node-/SDK-koe säilyy tutkimusnäyttönä.
-Vaihtoehdot ovat virallinen yhteensopiva Node-runtime tai pieni
-natiivinen llama.cpp-työntekijä. Uusi binääri, sen alkuperä, versio, lisenssi
-ja käynnistysketju lukitaan ennen natiivin toteutuksen käyttöönottoa.
+T09:n alkuvaiheessa vertailtiin virallista Node-runtimea ja pientä
+natiivia llama.cpp-työntekijää.
 
 Tarkistus 4.11.2026: [virallisen Node-jakelun luettelo](https://nodejs.org/dist/index.json)
 ilmoittaa nykyisille v24/v26-julkaisuille libuv 1.52.1:n.
@@ -111,9 +128,36 @@ Se ei vielä vaihda sovelluksen ajotapaa tai hyväksy koko oikeusrajaa.
 [Natiivin sovittimen sopimus](native-model-runtime.md) kuvaa T09j:n jaetut
 Windows-käynnistysosat, tavurajat ja backendin aikakatkaisun sulkuportin.
 T09k liittää natiivin CPU-hostin kehityksen main-entrypointiin.
-Backendin jono ja run/cancel-portti säilyvät; vanha SDK-/UtilityProcess-polku
-on erillinen kontrolli. Asetuksista valittavat ajotavat ja koko paketin
-oikeusnäyttö ovat vielä avoimia.
+Backendin jono ja run/cancel-portti säilyvät. Vanha SDK-/UtilityProcess-polku
+toimii erillisenä verrokkina. Asetuksista voi tallentaa eristetyn CPU- tai
+CUDA-ajotavan koepaketin seuraavaa käynnistystä varten.
+Koko paketin oikeusnäyttö on avoin.
+
+## CUDA-ajon LPAC-selvitys
+
+**Suunnitelma hyväksytty, selvitys tekemättä.** Aloita vasta yhteisen
+katselmusraportin käsittelyn ja jatkopäätöksen jälkeen. Tavoite on
+perusteltu suositus CUDA-työntekijän eristysprofiilista.
+
+- Käytä enintään **4 tuntia aktiivista työaikaa** selvitykseen ja tulosten
+  arviointiin yhteensä. Noudata [ajan laskentaa](../ai/development-models.md#vertailukelpoinen-työpakettiraportti)
+  ja [työn pysähtymisehtoja](../../AGENTS.md#suunnan-tarkistus-ja-raportointi).
+- Aloita aiemman ajurivertailun tuloksista. Erota CUDA-alustuksen kaatuminen
+  ja epäselvä LPAC-tilan tarkistus. Vertaa Chromiumin mallipalvelun
+  oikeuksia omiin. Chromiumin WebGPU-ratkaisu ei osoita CUDA-yhteensopivuutta.
+- Rajaa mahdollinen lisäkoe yhteen avoimeen kysymykseen verkottomassa
+  koeympäristössä. Käytä nykyisiä välineitä ensisijaisesti. Uudet oikeudet
+  vaativat erillisen päätöksen. Pidä yhteispaketti muuttumattomana.
+- Kirjaa, mitä eristystasosta, todellisesta GPU-laskennasta sekä tiedosto- ja
+  verkkorajoista voitiin osoittaa ja mikä jäi avoimeksi. Tarkastuta näyttö
+  riippumattomasti. Pelkkä ajurin alustuksen onnistuminen ei hyväksy profiilia.
+
+Lopeta heti, kun valintaa varten on riittävästi tietoa, tai viimeistään
+aikarajalla. Jos LPAC:n soveltuvuus jää avoimeksi, jatkosuositus on
+nykyisen AppContainer-profiilin arviointi
+samoilla turvallisuusehdoilla. Selvitys ei hyväksy ajotapaa käyttöön,
+korvaa [yhteispaketin näyttöä](../planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
+eikä oikeuta vaihtamaan profiilia automaattisesti.
 
 ## Toteutusjärjestys ja näyttö
 
@@ -121,8 +165,10 @@ oikeusnäyttö ovat vielä avoimia.
 2. Toimitettavan CPU-runtimen rajattu viestintäkoe eristyksessä ilman mallia.
 3. Oikea pieni CPU-malliajo, rajatut tiedostot, verkkokiellot ja virhe-/sulkutapaukset.
 4. Mainin ajotapavalinta ja backendin/MCP:n vastaavat oikeusrajat.
-5. Eristetty CUDA ja erikseen valittavat tavalliset ajotavat; sama hyväksymismatriisi.
-6. T14:n mallikirjasto ja asetukset, varhainen kokonaispaketti ja lopullisen asentimen uusintanäyttö.
+5. Eristetty CUDA samoilla oikeusrajoilla kuin eristetty CPU.
+6. T09:n varhaisen yhteispaketin hyväksyntä ennen T14:n mallikirjastoa
+   ja asetuksia. T15:n asennin tarkistetaan uudelleen T16:ssa.
+   [Roadmap](../planning/roadmap.md#työpöytäversion-työjärjestys) omistaa riippuvuudet.
 
 Työvaiheet voivat tuottaa osatuloksia. Yksikkötesti, ordinary-ajon toimivuus
 tai erillinen LPAC-koe ei sulje koko #10:tä.
