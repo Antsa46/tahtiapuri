@@ -1142,13 +1142,25 @@ kerätty. Vieraan paikallinen reitti ei osoita käyttöversion reittivalintaa.
 | Käyttö | Sarjassa 203 kuitti kului ennen pyytäjän käynnistystä. | Tarkista alkuperäinen pyytäjä ja koko toimitus ennen [kertakulutusta](../../tests/e2e/isolation/native/weather-field-approval.h). Vasta sen jälkeen voi aloittaa koetilin valmistelun. Myöhempi virhe ei palauta lupaa. |
 | Peruutus | [Sarjan 200 peruutus](#koonnin-199-sääpyynnöt) tapahtui ennen lähetysmerkkiä ilman verkkolupia. | Käytä erillistä verkotonta yritystä ja sen omaa hyväksyntää samalla sovelluspaketilla. Erota peruutus [viimeisen omistajan menetyksestä](#viimeisen-omistajan-menetys-koonnilla-199). |
 
-[Pakettivertailu](../../tests/e2e/isolation/weather-offline-package.mjs)
-hyväksyi sarjojen 200 ja 201 alkuperäiset parit. Kaikilla viidellä
-yrityksellä sarjoissa 200, 201 ja 203 oli sama toimitusluettelo. Silti
-vertailu hylkäsi sarjan 203 ja vanhan peruutuksen parina. Sarjan 203
-suunnitelma sisältää lisäksi `startReceipt`-tiedon. Tarkista kuitillinen
-versio omilla täsmällisillä ehdoillaan. Vanhan tarkistimen tulee edelleen
-hylätä `startReceipt`-kentän sisältävä suunnitelma.
+Kaikilla viidellä yrityksellä sarjoissa 200, 201 ja 203 oli sama
+toimitusluettelo. Se poikkeaa F:stä. [Pakettivertailu](../../tests/e2e/isolation/weather-offline-package.mjs)
+hyväksyi sarjojen 200 ja 201 alkuperäiset parit. Vanha lukija hylkäsi
+edelleen sarjan 203 suunnitelman, jossa on lisäksi `startReceipt`.
+
+Uusi `offlineSyntheticRequestPackages` vahvisti sarjan 203 synteettisen
+aloituskuitin sidonnan yritykseen, reittiin, kuuteen ohjelmaan ja
+toimitusluetteloon. Valmistelun tarkisteet ja päätöstunniste tulivat
+erikseen tarkistetusta aineistosta. Sarjan 200 peruutuksella oli oma
+yritys ja oma vieras. Sille ei annettu aloituskuittia.
+
+[Tuloslukijan](../../tests/e2e/isolation/weather-payload-results.mjs)
+`verifySyntheticRequestEvidence` yhdisti kumpaankin suunnitelmaan sen omat
+vieraan, isännän, valvojan ja jälkitarkistuksen kuitit. Ensimmäisen
+vieraan poissaolo varmistui ennen seuraavaa ajoa. Sarjassa 203 kuitti
+kului ja sulku onnistui. Sarjassa 200 peruutus pysäytti lähetyksen ennen
+merkkiä. Näillä tuloksilla ei osoiteta alkuperäisen päätöksen siirtymistä
+koontien yli eikä kuitillisen pyynnön peruutusta. Kumpikin tarvitsee
+oman näytön samalla hyväksyttävällä sovellusversiolla.
 
 ### Mallikokeen hylkäys ja vieraskopion siivous
 
@@ -1212,6 +1224,25 @@ työntekijää, toimivaa verrokkia sekä osoiteperheittäin yritykseen
 kohdistettua Windowsin estotapahtumaa tai varmennettua käyttöestoa.
 Kirjaa puuttuva vaihe avoimeksi. Älä lisää oikeuksia mittausta varten.
 
+[Natiivikokeen tuloslukija](../../tests/e2e/isolation/native-case-validation.mjs)
+erottaa nyt alustusvirheen, socketin luonnin, paikallisen sidonnan ja
+varsinaisen yhteysyrityksen. Se vertaa koettimen prosessia, protokollaa,
+osoiteperhettä ja porttia ajurin tietoihin. Suora käyttöesto kelpaa
+TCP:llä yhteyttä muodostettaessa ja UDP:llä lähetyksessä.
+[Windowsin ALE-vaiheet](https://learn.microsoft.com/en-us/windows/win32/fwp/ale-layers)
+erottavat nämä tapahtumat. Pelkkä pääprosessin tulos, aikakatkaisu tai
+epäselvä vaihe ei riitä. Erillinen tapahtumien kohdistus ja socketin
+luontikiellon todentaminen säilyvät erillisinä. Koettimen tulosta ei
+siirretä mallityöntekijään.
+
+**Avoin päätös ennen yhteiskoontia.** CPU:lle arvioidaan erikseen
+mahdollisuutta osoittaa käytössä olevat rajoitukset ja varhainen pysähdys
+ilman oikeuksien lisäämistä. Tämä edellyttäisi saman paketin työntekijän
+ja sääntöjen kohteen tunnistamista, rajoitusten riippumatonta tarkistusta
+sekä suoraa havaintoa pysähtymisvaiheesta toimivien verrokkien välissä.
+Tällöinkin IPv4- ja IPv6-yhteysestot jäisivät mittaamatta. Nykyinen
+yhteysestovaatimus on voimassa. CUDA arvioidaan erikseen.
+
 Sarjan 206 virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
 ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
 onnistuivat molemmille käynnistyksille. Prosessiryhmät tyhjenivät. Kopio,
@@ -1251,3 +1282,13 @@ sekä oikeus palauttaa tila alkuperäisten kahvojen menetyksen jälkeen.
 Jos alkuperäinen vertailutieto on menetetty, säilytä epäselvät kohteet
 ja estä uusi toimitus. Kertavieraan poistaminen on havaittu siivouskeino
 vain vieraskokeessa. S5 edellyttää erikseen todennettua palautumista.
+
+Sarjan 201 molempien keskeytysten [tuloslukija](../../tests/e2e/isolation/weather-payload-results.mjs)
+`verifyAttemptRecoveryEvidence` erottaa vieraan havainnot isännän
+puuttuvista todisteista. Aktiivisen luvan tapauksessa alkuperäiset
+estot säilyivät, molemmat luvat poistuivat ja prosessiryhmä tyhjeni.
+Tili oli poistettu käytöstä ja profiili jäi lataamattomana levylle.
+Pyyntö ja päiväkirja säilyivät. Uusinta estyi. Vieraan kuitit eivät
+oikeuta isännällä poistoon tai uuteen toimitukseen. Uuden omistajan on
+ensin pystyttävä vertaamaan jokaista kohdetta poistettavien hakemistojen
+ulkopuolella säilyneeseen luotettuun alkuperäiseen tietoon.

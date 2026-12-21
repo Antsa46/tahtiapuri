@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
+import { verifySyntheticRequestEvidence } from './weather-payload-results.mjs';
 import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestPackages,
-  offlineWeatherPackage } from './weather-offline-package.mjs';
+  offlineSyntheticRequestPackages, offlineWeatherPackage } from './weather-offline-package.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const ref = value => ({ sha256: hash(value) });
@@ -15,6 +16,142 @@ const worker = 'desktop-fmi-worker.exe', broker = 'weather-role-broker.exe', des
 function requestFixture(request, edit = () => {}, options = {}) {
   return fixture(({ plan }) => { if (plan) edit(plan); }, { request, ...options });
 }
+
+function syntheticOrdered(edit = () => {}, embedded = 1) {
+  const grantId = '55555555000040008000000000000000';
+  const start = { grantId, fixtureSha256: hash('synthetic fixture') };
+  let payload;
+  const ordered = fixture(({ raw, plan }) => {
+    if (raw) {
+      payload = raw[owner].toString().slice(-64);
+      raw[owner] = Buffer.concat([raw[owner], Buffer.from(grantId.repeat(embedded))]);
+      raw[host].write(hash(raw[owner]), 0, 'ascii');
+    }
+    if (!plan) return;
+    const ids = { attempt: plan.attempt, sandboxId: plan.sandboxId, route: '01234567-89ab-4cde-8fed-0123456789ab' };
+    start.ids = Buffer.from(JSON.stringify(ids, null, 2));
+    start.idsSha256 = hash(start.ids);
+    const source = { path: 'tests/e2e/isolation/native/weather-offline-start-receipt.cs', sha256: start.fixtureSha256 };
+    plan.preparation = [{ path: 'trial/ids.json', sha256: start.idsSha256 }, { ...source }];
+    const images = [owner, host, desktop, broker, worker, peer].map(name => plan.files[name][0].sha256);
+    const manifest = plan.attempt.replaceAll('-', '') + '67452301ab89de4c8fed0123456789ab' + images.join('') + payload;
+    plan.startReceipt = { grantId, manifest, fixture: source, synthetic: true, originalDecision: false };
+    edit(plan.startReceipt, plan, start);
+  }, { request: 'ordered' });
+  return { ordered, start };
+}
+
+test('only the synthetic reader pairs an ordered start plan with a separate receipt-free cancellation', () => {
+  const { ordered, start } = syntheticOrdered(), cancel = requestFixture('cancel');
+  const pair = offlineSyntheticRequestPackages(ordered, cancel, fixtureTools, start);
+  assert.deepEqual(pair, { scope: 'offline-synthetic-request-pair', ordered: ordered.trusted.plan,
+    cancellation: cancel.trusted.plan, reader: ordered.trusted.reader, payload: ordered.trusted.payload,
+    originalDecisionProven: false });
+  assert.ok(Object.isFrozen(pair));
+  assert.throws(() => offlineRequestPackages(ordered, cancel, fixtureTools), /Invalid offline/);
+  assert.throws(() => offlineSyntheticRequestPackages(ordered, cancel, fixtureTools), /Invalid offline/);
+  const verify = (a, b) => offlineSyntheticRequestPackages(a, b, fixtureTools, start);
+  assert.throws(() => verify(requestFixture('ordered'), cancel), /Invalid offline/);
+  assert.throws(() => verify(cancel, ordered), /Invalid offline/);
+  for (const edit of [
+    p => { p.startReceipt = JSON.parse(ordered.data.plan).startReceipt; },
+    p => { p.attempt = JSON.parse(start.ids).attempt; }, p => { p.sandboxId = JSON.parse(start.ids).route; },
+    p => { p.cancelReply.dnsPermit = true; }, p => { p.cancelReply.forecastPermit = true; },
+    p => { p.cancelReply.stage = 'after-signal'; }, p => { p.network = true; },
+  ]) assert.throws(() => verify(ordered, requestFixture('cancel', edit)), /Invalid offline/);
+  assert.throws(() => verify(ordered, requestFixture('cancel', undefined, { model: 'other' })), /Invalid offline/);
+});
+
+test('synthetic start needs the independent grant, preparation, Windows route, six images and catalog', () => {
+  const cancel = requestFixture('cancel');
+  const rejectStart = ({ ordered, start }) => assert.throws(
+    () => offlineSyntheticRequestPackages(ordered, cancel, fixtureTools, start),
+    /^Error: Invalid offline weather package\.$/);
+  for (const count of [0, 2]) rejectStart(syntheticOrdered(undefined, count));
+  for (const edit of [
+    r => { r.synthetic = 1; }, r => { r.originalDecision = true; }, r => { r.extra = true; },
+    r => { r.grantId = '66666666000040008000000000000000'; }, r => { r.fixture.path = 'other'; },
+    r => { r.fixture.sha256 = hash('other'); }, r => { r.fixture.extra = 1; },
+    (r, p) => { p.preparation.pop(); }, (r, p) => { p.preparation.push(r.fixture); },
+    (r, p) => { p.preparation[0].sha256 = hash('other'); }, (r, p) => { p.network = true; },
+    (r, p, s) => { s.ids = Buffer.from('private parse error'); s.idsSha256 = hash(s.ids); },
+    (r, p, s) => {
+      const ids = JSON.parse(s.ids);
+      ids.sandboxId = '77777777-0000-4000-8000-000000000000';
+      s.ids = Buffer.from(JSON.stringify(ids, null, 2));
+      s.idsSha256 = hash(s.ids);
+      p.preparation[0].sha256 = s.idsSha256;
+    },
+    (r, p, s) => { s.ids[0] ^= 1; }, (r, p, s) => { s.fixtureSha256 = hash('different'); },
+    r => { r.manifest = r.manifest.replace('67452301ab89de4c', '0123456789ab4cde'); },
+    ...[0, 32, 64, 128, 192, 256, 320, 384, 448].map(i => r => {
+      r.manifest = r.manifest.slice(0, i) + (r.manifest[i] === 'a' ? 'b' : 'a') + r.manifest.slice(i + 1);
+    }),
+  ]) rejectStart(syntheticOrdered(edit));
+});
+
+function requestEvidence({ data: { plan: inputs } }, startedMs, change = {}) {
+  const plan = JSON.parse(inputs), { attempt, sandboxId } = plan;
+  const ids = { attempt, sandboxId }, closedMs = startedMs + 2000, monitor = change.monitor ?? hash(attempt);
+  const utc = ms => new Date(ms).toISOString().replace('Z', '0000Z');
+  const json = (value, end = '') => Buffer.from(JSON.stringify(value) + end);
+  const outcome = plan.startReceipt
+    ? { purpose: 'tahtiapuri-offline-ordered-close', code: 0, closeObserved: true, coordinatorClosed: true,
+      orderedReturnVerified: true, wrongRouteRejected: true, startReceiptReady: true, startReceiptTaken: true,
+      startReceiptSpent: true, startReceiptRemoved: true, startReceiptReleased: true }
+    : { purpose: 'tahtiapuri-offline-cancel-reply', code: 2734, noClosePublished: true,
+      coordinatorCancelled: true, replyCancellationVerified: true };
+  const guest = json({ ...ids, ...outcome, schema: 1, stage: 'complete', timestampUtc: utc(startedMs + 1000),
+    fresh: true, protected: true, catalogInitiallyFree: true, startupReleased: true, enrolled: true,
+    catalogHeldAtEnrollment: true, disabledAtEnrollment: true, ownerAccessGranted: true, requestAbsentBefore: true,
+    peersReserved: true, catalogHeldAtReservation: true, requestAbsentAtL: true, ownerTransferred: true,
+    childReadBack: true, requestObservedAfterL: true, ownerAccessRevoked: true, requestRemovalObserved: true,
+    chainVerified: true, boundCaller: true, recoveryComplete: true, baselineAbsent: true, processClosed: true,
+    noRemainingImage: true, removed: true, requestLocked: true, requestRemoved: true, slotsRemoved: true,
+    controlFilesRemoved: true, ownedProfileDeleted: true, profileKeyGone: true, profileHiveGone: true,
+    profileCopyGone: true, profileAbsent: true, accountRemoved: true, proofRootReleased: true, closeAbsent: true,
+    ...change.guest });
+  const host = json({ ...ids, mode: 'authority', control: plan.control, availableKiB: 12582912, memoryMiB: 9216,
+    adminPin: plan.guest.sha256, started: true, guestClosed: true, receiptSeen: true, guestStage: 'complete',
+    guestVerified: true, guestPin: hash(guest), cleanupVerified: true, stopExit: 0, stopTimedOut: false,
+    absentAfterStop: true, ...change.host });
+  const observer = json({ attempt, seenId: sandboxId, driverPin: plan.host.sha256, inputsPin: hash(inputs),
+    hostPin: hash(host), guestPin: hash(guest), ok: true, submitted: true, requestMs: 1, acceptedMs: 2,
+    callerEndMs: 3, pendingMs: 4, ownerEndMs: 5, durationMs: 6, callerExit: 47, pendingAfterExit: true,
+    callerClosed: true, ownerClosed: true, driverExit: 0, connectClosed: true, connectExit: 0,
+    connectStreams: true, guestAbsent: true, lockFree: true, streamsClosed: true, receiptsBound: true,
+    ...change.observer });
+  const outer = json({ ...ids, monitorPin: monitor, recovered: false, settled: true, startMs: startedMs,
+    monitorExit: 0, streamsClosed: true, verified: true, monitorClosed: true, endMs: closedMs, ...change.outer });
+  const postRaw = json({ ...ids, sameGuestAbsent: true, trialLockFree: true, checkedUtc: utc(closedMs + 100),
+    ...change.postRaw }, '\r\n');
+  const data = { inputs, host, guest, observer, outer, postRaw };
+  const trusted = { sandboxId, monitor, startedMs, closedMs };
+  for (const [key, bytes] of Object.entries(data)) trusted[key] = hash(bytes);
+  return { data, trusted };
+}
+
+test('repinned request results require separate monitored guests and a spent receipt only for ordered closure', () => {
+  const { ordered, start } = syntheticOrdered(), cancel = requestFixture('cancel');
+  const packages = offlineSyntheticRequestPackages(ordered, cancel, fixtureTools, start);
+  const t = Date.UTC(2024, 0, 1);
+  const run = (a, b) => verifySyntheticRequestEvidence(a.data, b.data,
+    { packages, ordered: a.trusted, cancellation: b.trusted });
+  const expected = { scope: 'offline-synthetic-request-results', payload: packages.payload, guests: 2,
+    syntheticReceiptSpent: true, cancelledBeforeSignal: true, originalDecisionProven: false, hostRecoveryProven: false };
+  const first = requestEvidence(ordered, t), second = requestEvidence(cancel, t + 3000);
+  assert.deepEqual(run(first, second), expected);
+  assert.deepEqual(run(requestEvidence(ordered, t + 3000), requestEvidence(cancel, t)), expected);
+  const rejectPair = (a, b) => assert.throws(() => run(a, b), /Invalid offline/);
+  rejectPair(second, first);
+  rejectPair(first, requestEvidence(cancel, t + 2050));
+  for (const change of [{ guest: { startReceiptSpent: false } }, { guest: { wrongRouteRejected: false } },
+    { host: { cleanupVerified: false } }, { observer: { guestPin: second.trusted.guest } }])
+    rejectPair(requestEvidence(ordered, t, change), second);
+  for (const change of [{ guest: { startReceiptSpent: true } }, { guest: { noClosePublished: false } },
+    { guest: { code: 0 } }, { outer: { monitorClosed: false } }, { postRaw: { trialLockFree: false } },
+    { monitor: first.trusted.monitor }]) rejectPair(first, requestEvidence(cancel, t + 3000, change));
+});
 
 test('ordered and before-signal packages compare only as two distinct offline request attempts', () => {
   const ordered = requestFixture('ordered'), cancel = requestFixture('cancel');

@@ -69,7 +69,8 @@ function caseAttempts(result, mode, endpoints, selected, socketDenied = false) {
   assert(integer(start) && integer(end) && start <= end, 'Invalid case window.');
   const rows = result.records;
   assert(Array.isArray(rows) && rows.length <= 500, 'Unbounded case records.');
-  validateNativeCase(rows, mode, result.counts, result.accepted, false, true,{capabilityPolicy,exactCapabilities:selected.candidate});
+  validateNativeCase(rows, mode, result.counts, result.accepted, false, true,
+    { capabilityPolicy, exactCapabilities: selected.candidate, endpoints });
   const launched = record(rows, 'launched');
   validateEtwLifecycle(result,{strictNormal:selected.candidate});
   const identity = record(rows, 'network-identity'); assert.equal(identity.code, 0); pathText(identity.appIdHex);

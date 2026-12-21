@@ -7,7 +7,7 @@ import {
   verifyOwnerPayloadPair, verifyPayloadPair, verifyPrivatePayloadPair, verifyRecoveredPayloadPair,
   verifyActiveOwnerStop, verifyLastOwnerStop, verifyOwnerStopComparison, verifyRetainedOwnerStopComparison,
   verifyProfiledLastOwnerStop, verifyProfiledOwnerStopComparison, verifyTransferredPayloadPair,
-  verifyAttemptControlStop, verifyAttemptOwnerStopComparison,
+  verifyAttemptControlStop, verifyAttemptOwnerStopComparison, verifyAttemptRecoveryEvidence,
 } from './weather-payload-results.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -415,13 +415,54 @@ test('profile evidence is mandatory and stable across each refused restart, inde
   }
 });
 
+function attemptPair(edit, change, verify = verifyAttemptOwnerStopComparison) {
+  return compareStops((after, before) => {
+    for (const trial of [before, after]) Object.assign(trial.guest,
+      { schema: 3, profileBefore: 'retained-unloaded', profileState: 'retained-unloaded' });
+    edit?.({ before, after });
+  }, change, { control: id(3), interruption: id(7) }, true, verify, true);
+}
+
+test('active guest observations cannot authorize host cleanup or another delivery', () => {
+  const run = edit => attemptPair(edit, undefined, verifyAttemptRecoveryEvidence);
+  const { pair, guest, host } = run();
+  assert.deepEqual(pair, attemptPair());
+  assert.deepEqual(guest, {
+    stage: 'last-owner-before-forecast-ack', bothPermitsGone: true, originalBlocksRetained: true,
+    originalGroupEmpty: true, accountDisabled: true, profileState: 'retained-unloaded',
+    journalUnchanged: true, accessUnchanged: true, requestRetained: true, restartRefused: true,
+  });
+  assert.deepEqual(host, {
+    recoveryVerified: false, cleanupAuthorized: false, redeliveryAllowed: false,
+    missing: [
+      'trusted-baseline-outside-run-roots', 'original-resource-identities',
+      'both-permits-absent', 'original-blocks-retained', 'processes-closed',
+      'account-removed', 'profile-absent', 'owned-files-removed',
+    ],
+  });
+  const absent = run(({ after }) => { after.guest.profileBefore = after.guest.profileState = 'absent'; });
+  assert.equal(absent.guest.profileState, 'absent');
+  assert.deepEqual(absent.host, host);
+});
+
+test('recovery evidence needs both pinned trials and rejects contradictory or extra claims', () => {
+  const run = (edit, change) => attemptPair(edit, change, verifyAttemptRecoveryEvidence);
+  for (const key of ['originalBlockPair', 'bothPermitsGone', 'blocksRechecked', 'accountDisabled']) {
+    assert.throws(() => run(({ after }) => { after.witness[key] = false; }), /Invalid offline/, key);
+  }
+  for (const edit of [
+    ({ before }) => { before.guest.restartRefused = false; },
+    ({ after }) => { after.guest.requestRetained = false; },
+    ({ after }) => { after.guest.journalUnchanged = false; },
+    ({ after }) => { after.guest.originalGroupEmpty = false; },
+    ({ after }) => { after.guest.accountRemoved = true; },
+    ({ after }) => { after.host.recoveryVerified = true; },
+  ]) assert.throws(() => run(edit), /Invalid offline/);
+  assert.throws(() => run(undefined, t => { delete t.control.postRaw; }), /Invalid offline/);
+});
+
 test('direct package receipts bind both observers and hosts to the actual guest bytes', () => {
-  const run = (edit, change, verify = verifyAttemptOwnerStopComparison) =>
-    compareStops((after, before) => {
-      for (const trial of [before, after]) Object.assign(trial.guest,
-        { schema: 3, profileBefore: 'retained-unloaded', profileState: 'retained-unloaded' });
-      edit?.({ before, after });
-    }, change, { control: id(3), interruption: id(7) }, true, verify, true);
+  const run = attemptPair;
   const first = (data, _, trusted) => verifyAttemptControlStop(data, trusted.control, trusted.packages);
   assert.equal(run(undefined, undefined, first).profileState, 'retained-unloaded');
   assert.deepEqual(run().profiles, { control: 'retained-unloaded', interruption: 'retained-unloaded' });

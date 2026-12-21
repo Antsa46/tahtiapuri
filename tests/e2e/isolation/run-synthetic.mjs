@@ -20,7 +20,6 @@ const etwKind = process.argv[3] ?? 'normal';
 if (!['normal', 'error', 'launcher-kill', 'owner-kill'].includes(etwKind)) throw new Error('Unsupported ETW lifecycle.');
 const selected=etwProfile(candidate?'lpac-registry-read':'ac',etwKind);
 const observeNetwork = observeEtw || process.argv[2] === 'observe-network';
-const validate=(rows,mode,counts,accepted,primaryOnly=false)=>validateNativeCase(rows,mode,counts,accepted,primaryOnly,observeNetwork,{capabilityPolicy:candidate&&mode==='lpac'?'registryRead':'none',exactCapabilities:candidate});
 const observationDirectory = observeEtw ? 'etw' : 'wfp';
 const stopRequest = observeEtw ? 'stop-etw.request' : 'stop-wfp.request';
 if (process.argv.length > (observeEtw ? 4 : observeNetwork ? 3 : 2) || (!observeNetwork && process.argv.length !== 2)) throw new Error('Unsupported probe arguments.');
@@ -119,12 +118,16 @@ async function runCase(mode, kind, primaryOnly = false) {
   const child = spawn(ownerCase ? process.execPath : caseHost, ownerCase ? [join(directory, 'owner.mjs'), caseHost, ...args] : args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   const report = collect(child);
   const result = { startedAt, probeSha256, hostSha256, ...(observeEtw?{experimentProfile:selected.id,caseLabel,capabilityPolicy}:{}), probeImage: join(staged, 'package/probe.exe'), driverPid: process.pid, launchedChildPid: child.pid, endpoints: Object.fromEntries(['tcp4', 'tcp6', 'udp4', 'udp6'].map((name, index) => [name, servers.ports[index]])), mode, kind, primaryOnly, primaryDiagnosticPassed: false, cleanupPassed: false, passed: false, corePassed: false, profileIntent: profile, counts: servers.counts, accepted: servers.accepted, records: report.records };
+  const validate = (rows = report.records, primary = primaryOnly) =>
+    validateNativeCase(rows, mode, servers.counts, servers.accepted, primary, observeNetwork,
+      { capabilityPolicy: candidate && mode === 'lpac' ? 'registryRead' : 'none',
+        exactCapabilities: candidate, endpoints: result.endpoints });
   let exit;
   try {
     if (kind === 'launcher-kill' || ownerCase) {
       await until(() => { report.check(); return (primaryOnly ? ['primary'] : ['primary', 'descendant']).every(phase => report.records.filter(row => row.type === 'ready' && row.phase === phase).length === 1) || report.records.some(row => row.type === 'error' || row.type === 'probe-error'); });
       assert(!report.records.some(row => row.type === 'error' || row.type === 'probe-error'));
-      result.validation = validate(report.records, mode, servers.counts, servers.accepted, primaryOnly);
+      result.validation = validate();
       const targetAlive = child.exitCode === null && child.signalCode === null && alive(child.pid);
       assert.equal(targetAlive, true, 'Termination target already exited.');
       const requestedAtMs = Date.now();
@@ -139,8 +142,8 @@ async function runCase(mode, kind, primaryOnly = false) {
     assert(pids.length > 0, 'No owned process identity observed.');
     await until(() => pids.every(pid => !alive(pid)), 10000);
     result.processExitObservation = { pids, allAbsent: true, checkedAtMs: Date.now(), beforeCleanup: true };
-    if (kind === 'normal') { assert.equal(exit.code, 0); result.validation = validate(report.records, mode, servers.counts, servers.accepted, primaryOnly); }
-    if (kind === 'error') { result.validation = validate(report.records, mode, servers.counts, servers.accepted, primaryOnly); assert.equal(exit.code, 1); assert.equal(report.records.find(row => row.type === 'finished')?.exitCode, 17); if (!primaryOnly) assert(report.records.some(row => row.type === 'descendant')); }
+    if (kind === 'normal') { assert.equal(exit.code, 0); result.validation = validate(); }
+    if (kind === 'error') { result.validation = validate(); assert.equal(exit.code, 1); assert.equal(report.records.find(row => row.type === 'finished')?.exitCode, 17); if (!primaryOnly) assert(report.records.some(row => row.type === 'descendant')); }
     if (ownerCase) assert(report.records.some(row => row.type === 'profile'));
     if (!['launcher-kill', 'owner-kill'].includes(kind) && ['ac', 'lpac'].includes(mode)) assert.equal(report.records.find(row => row.type === 'cleanup')?.hresult, 0);
     if (kind === 'normal' || kind === 'error') assert.equal(report.records.find(row => row.type === 'finished')?.activeProcesses, 0);
@@ -151,7 +154,7 @@ async function runCase(mode, kind, primaryOnly = false) {
     const known = report.records.filter(row => row.type === 'probe-error' || row.type === 'error');
     if (!candidate && mode === 'lpac' && !primaryOnly && kind === 'normal' && known.length === 1 && known[0].stage === 'descendant-create' && known[0].code === 5) {
       try {
-        result.primaryEvidence = validate(report.records.filter(row => row !== known[0]), mode, servers.counts, servers.accepted, true);
+        result.primaryEvidence = validate(report.records.filter(row => row !== known[0]), true);
         result.expectedCompatibilityFailure = true;
       } catch { /* Unexpected isolation changes stop the matrix. */ }
     }
