@@ -2,6 +2,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 namespace weather_field::approval {
 
@@ -100,6 +101,16 @@ template<class Storage> class Admission final {
     Storage& file_;
     const std::string ready_;
     bool entered_=false;
+    void begin() {
+        if (entered_) throw std::runtime_error("approval-already-entered");
+        entered_=true;
+    }
+    void markSpent() {
+        constexpr std::string_view mark="spent\n";
+        file_.append(ready_.size(),mark);
+        file_.flush();
+        file_.match(ready_+std::string(mark));
+    }
 public:
     Admission(Storage& file,const Grant& grant,const Binding& binding)
         :file_(file),ready_(expected(grant,binding)) {
@@ -109,13 +120,26 @@ public:
     Admission& operator=(const Admission&)=delete;
 
     void consume() {
-        if (entered_) throw std::runtime_error("approval-already-entered");
-        entered_=true;
-        constexpr std::string_view mark="spent\n";
+        begin();
         file_.match(ready_);
-        file_.append(ready_.size(),mark);
-        file_.flush();
-        file_.match(ready_+std::string(mark));
+        markSpent();
+    }
+
+    // The owner retains the same payload pins and original requester throughout.
+    // All checks must throw on failure. Only a normal return permits handoff.
+    template<class Payload,class CheckRequest,class CheckStart>
+    void consumeForRequest(Payload& payload,CheckRequest&& current,CheckStart&& fresh) {
+        static_assert(std::is_void_v<decltype(payload.verifyOnce())> &&
+                      std::is_void_v<decltype(current())> && std::is_void_v<decltype(fresh())>);
+        begin();
+        payload.verifyOnce();
+        current();
+        fresh();
+        file_.match(ready_);
+        // The requester can disappear while checking the start or the receipt.
+        current();
+        markSpent();
+        current();
     }
 };
 

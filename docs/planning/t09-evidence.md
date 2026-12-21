@@ -1162,6 +1162,27 @@ merkkiä. Näillä tuloksilla ei osoiteta alkuperäisen päätöksen siirtymist�
 koontien yli eikä kuitillisen pyynnön peruutusta. Kumpikin tarvitsee
 oman näytön samalla hyväksyttävällä sovellusversiolla.
 
+#### Kertakuitin kulutus alkuperäiselle pyynnölle
+
+[Kuitin käsittelyssä](../../tests/e2e/isolation/native/weather-field-approval.h)
+`consumeForRequest` tarkistaa toimituksen kerran. Omistaja tarkistaa
+alkuperäisen pyytäjän toimituksen tarkistuksen jälkeen, uudelleen
+aloitusehtojen ja kuitin tarkistuksen jälkeen sekä lopuksi käyttömerkinnän
+kirjoituksen, tyhjennyksen ja takaisinluvun jälkeen. Vain onnistunut
+paluu sallii seuraavan vaiheen. Samaa käsittelyoliota voi käyttää kerran.
+
+[C++17-muistitestin](../../tests/e2e/isolation/native/weather-field-approval-test.cpp)
+kahdeksasta tapauksesta yhdessä käsittely eteni. Viidessä se pysähtyi
+ennen kirjoitusta. Takaisinluvun virhe ja pyytäjän menetys kirjoituksen
+jälkeen estivät etenemisen ja uuden käytön. Tavallinen ajo ja UBSan-ajo
+tuottivat saman tuloksen. Seitsemän aiempaa koonti- ja toimitusvertailun
+tulosta täsmäsi. Kaikki 26 virheellistä vertailusyötettä hylättiin.
+
+Tulos koskee ohjelman suoritusjärjestystä muistissa. Pyytäjän tarkistus
+ja kirjoitus ovat eri vaiheita. Niiden välissä tapahtuva peruutus voi
+kuluttaa kuitin. Windows-kytkentä odottaa koetta. Sarjojen 200 ja 203
+tulokset sekä isännän palautumisen vaatimukset säilyvät ennallaan.
+
 ### Mallikokeen hylkäys ja vieraskopion siivous
 
 Sarja 204 pysähtyi ensimmäiseen CPU-pyyntöön. Käyttöliittymä ilmoitti,

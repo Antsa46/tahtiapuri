@@ -16,7 +16,7 @@ struct Disk {
     string bytes=ready,id=grant.receiptIdentity;
     bool present=true,locked=false,durable=false;
     Fault fault=Fault::none;
-    unsigned writes=0,releases=0;
+    unsigned reads=0,writes=0,releases=0;
 };
 struct Exclusive {
     Disk& disk;
@@ -27,6 +27,7 @@ struct Exclusive {
     Exclusive(const Exclusive&)=delete;
     ~Exclusive() { disk.locked=false; }
     void match(std::string_view bytes) const {
+        ++disk.reads;
         if (!disk.locked || disk.fault==Fault::read || disk.bytes!=bytes ||
             (disk.durable && disk.fault==Fault::readback)) throw std::runtime_error("read");
     }
@@ -139,6 +140,55 @@ void interruption() {
     changed.attempt[0]='3';
     refuses([&]{ attempt(ok,grant,changed); });
     check(ok.releases==1 && ok.writes==1 && !ok.locked);
+}
+// Use the owner's actual admission order without a process, clock or filesystem.
+void requestAdmission() {
+    enum class Stop { payload,request,start,changed,lateCancel,readback,after,none };
+    for (const auto stop : {Stop::payload,Stop::request,Stop::start,Stop::changed,
+                            Stop::lateCancel,Stop::readback,Stop::after,Stop::none}) {
+        Disk d;
+        struct Payload {
+            Stop stop;
+            unsigned scans=0;
+            void verifyOnce() {
+                check(++scans==1);
+                if (stop==Stop::payload) throw std::runtime_error("delivery");
+            }
+        } payload{stop};
+        unsigned checks=0,starts=0;
+        {
+            Exclusive file(d,grant);
+            Gate gate(file,grant,pins);
+            const auto run=[&] {
+                gate.consumeForRequest(payload,[&] {
+                    ++checks;
+                    check(payload.scans==1 && checks<=3 && d.reads==checks);
+                    check(starts==(checks==1 ? 0u : 1u) && d.durable==(checks==3));
+                    if ((checks==1 && stop==Stop::request) ||
+                        (checks==2 && stop==Stop::lateCancel) ||
+                        (checks==3 && stop==Stop::after)) throw std::runtime_error("request");
+                },[&] {
+                    check(++starts==1 && checks==1 && !d.writes);
+                    if (stop==Stop::start) throw std::runtime_error("start");
+                    if (stop==Stop::changed) d.bytes[0]='?';
+                    if (stop==Stop::readback) d.fault=Fault::readback;
+                });
+                ++d.releases;
+            };
+            if (stop==Stop::none) run();
+            else refuses(run);
+            d.fault=Fault::none;
+            refuses(run);
+            refuses([&]{ gate.consume(); });
+        }
+        const bool spent=stop==Stop::readback || stop==Stop::after || stop==Stop::none;
+        check(!d.locked && d.durable==spent && d.writes==(spent ? 1u : 0u));
+        check(d.releases==(stop==Stop::none ? 1u : 0u));
+        if (spent) {
+            check(d.bytes==ready+"spent\n");
+            refuses([&]{ attempt(d); });
+        } else if (stop!=Stop::changed) check(d.bytes==ready);
+    }
 }
 void faults() {
     for (auto fault : {Fault::read,Fault::append,Fault::shortWrite,Fault::flush,Fault::readback}) {
@@ -449,8 +499,9 @@ int main(int argc,char** argv) {
     if (argc!=1) return 2;
     preparation();
     interruption();
+    requestAdmission();
     faults();
     mismatch();
     std::cout<<"field approval protocol passed, ready bytes "<<ready.size()
-             <<", refusals "<<refusals<<", successful releases 1\n";
+             <<", refusals "<<refusals<<", successful releases 2\n";
 }
