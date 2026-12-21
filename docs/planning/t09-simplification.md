@@ -84,6 +84,8 @@ Vertailukoonnin 199 tulokset ja myöhempi työpuu eivät kuulu F:ään.
 2. Ennen uutta koontia nimeä valittu profiili, muuttuneet osat ja
    säilyvä näyttö. Erota [hyväksytty CPU-osanäytön toteutussuunnitelma](t09-evidence.md#mallin-verkkokokeen-rajat)
    puuttuvasta mittauksesta ja kummankin työntekijän omista IPv4- ja IPv6-estoista.
+   Tarkista [koetilin vastaavuus](t09-evidence.md#koetilin-ja-mallivälittäjän-vertailu)
+   nykyisellä koevalvojalla erikseen kummallekin ajotavalle.
 3. Tarkista [alkuperäisen pyynnön kuitti](t09-evidence.md#kertakuitin-kulutus-alkuperäiselle-pyynnölle),
    luvanvaihto, peruutuksen kuittaus ja [isännän palautuminen](t09-evidence.md#toimitus-ja-isännän-palautuminen).
    Varmenna omien resurssien sulku joka polulla. Käytä alla olevaa taulukkoa

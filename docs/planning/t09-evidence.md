@@ -6,8 +6,9 @@ ja [MCP-istunnon sulku](#mcp-istunnon-sulku-yhteispaketissa) ovat osatuloksia.
 #10:ssä hyväksytty ehto koskee mallipainojen tiedostorajaa. Koko paketin
 yhteinen näyttö ja verkkoraja ovat avoinna.
 
-- **Oikeudet.** [CPU-osanäytön toteutussuunnitelma on hyväksytty](#mallin-verkkokokeen-rajat).
-  Mittaus sekä CPU:n ja CUDA:n omat IPv4- ja IPv6-estot puuttuvat.
+- **Oikeudet.** [Koetili täsmäsi F:n molemmissa ajotavoissa](#koetilin-ja-mallivälittäjän-vertailu).
+  [CPU-osanäytön](#mallin-verkkokokeen-rajat) varhaisen pysähdyksen mittaus
+  sekä CPU:n ja CUDA:n omat IPv4- ja IPv6-estot puuttuvat.
 - **Sää ja sulku.** Tarkista [kertakuitin käyttöjärjestys](#kertakuitin-ja-verkkolupien-järjestys),
   [alkuperäinen pyyntö](#kertakuitin-kulutus-alkuperäiselle-pyynnölle),
   [isännän palautuminen](#palautuminen-ilman-alkuperäisiä-kahvoja) sekä
@@ -1311,6 +1312,40 @@ hylättynä. Näyttö koskee hallitusti sulkeutunutta yritystä. Jos prosessin
 tai tiedostojen omistajuus jää epäselväksi, kopion poisto pysähtyy.
 Vanhaan tulokseen ei lisätä puuttuvia prosessihavaintoja jälkikäteen.
 
+### Koetilin ja mallivälittäjän vertailu
+
+**Päätös.** Nykyinen verkottoman kokeen valvoja tarkistaa, toimivatko
+mallivälittäjä ja työntekijä valvojan luoman ja takaisin tarkistaman
+koetilin alla. Sovellus ei tarvitse koetilin tietoja. Oikeudet säilyvät
+ennallaan. Valvoja lisää kuittiin vain vertailun tuloksen ajotapaa kohti.
+
+[Valvoja](../../tests/e2e/isolation/native/model-pilot-account.cs) rajaa otoksen
+omaan Windowsin prosessiryhmään. Se etsii saman koetoimituksen ja mallityötilan
+elävän välittäjän ja työntekijän. Molempien käyttäjätunnisteiden on täsmättävä
+koetiliin ja työntekijän AppContainer-tunnisteen kyseisen työtilan CPU- tai
+CUDA-profiiliin. Tarkistus käyttää samoja prosessikahvoja otoksen loppuun.
+Pelkkä siivousta tekevä välittäjä ei riitä. Epäselvä otos ei anna näyttöä.
+Havaittu tunnisteristiriita mitätöi tuloksen. Siivous pysyy erillisenä.
+
+[Kuittitarkistus](../../tests/e2e/isolation/model-pilot-account.mjs) sitoo
+havainnon yritykseen, toimitukseen ja sovelluksen kahteen käynnistykseen
+alkuperäisten sulku- ja toimitustarkistusten jälkeen. Vanhoista CPU- ja
+CPU–CUDA-kokeista puuttuva havainto esti kummankin kuitin hyväksymisen.
+[Sopimustestit](../../tests/e2e/isolation/model-pilot-account.test.mjs)
+kattavat myös väärän yrityksen, sekoitetun toimituksen ja vaihtuneen ajotavan.
+
+**Uusi verkoton koe F:llä.** Ensikäynnistyksen CPU ja uudelleenavauksen
+CUDA täsmäsivät kumpikin koetiliin. CPU-peruutuksen ja CUDA-valmisteluvirheen
+jälkeen uusi pyyntö onnistui. MCP pysyi kiinni. Molemmat prosessiryhmät
+tyhjenivät. Koekopio, profiili, koetili ja tilapäiset säännöt poistuivat.
+Paikalliset kuuntelijat, niiden omistaja, ohjausyhteys ja vieras sulkeutuivat.
+
+Tulos koskee vähintään yhtä samanaikaista havaintoa kummassakin ajotavassa.
+Se ei kata jokaista mallipyyntöä, saman ajotavan kaikkia uudelleenavauksia,
+muutetun välittäjän käynnistystarkistusta tai työntekijän omaa yhteysestoa.
+Uusi yhteispaketti tarvitsee oman havaintonsa. Aiemman Windows-komponenttikokeen
+siivous jää erilliseksi avoimeksi asiaksi.
+
 ### Mallin verkkokokeen rajat
 
 Sarjoissa 204 ja 206 käytettiin erillisiä mittauskoonteja. Kummassakin
@@ -1331,8 +1366,8 @@ säilyy ennallaan. Sarja 206 hylättiin. Koonti 199 säilyy vertailukohtana.
 F:n CPU- ja CUDA-työntekijöissä sama lähde tarkistaa tiedostorajat
 ennen latausta. Koetilin neljä käyttöestoa mittasi toinen prosessi.
 Käynnistimen tarkistama AppContainer-tunniste ja koetilin käyttäjätunniste
-ovat eri asioita. Työntekijän käyttäjän vertaaminen itsenäisesti varmennettuun
-sääntöjen kohteeseen osoittaisi kohdistumisen vain tarkistushetkellä.
+ovat eri asioita. [Koetilin vertailu](#koetilin-ja-mallivälittäjän-vertailu)
+osoittaa käyttäjien vastaavuuden vain tarkistushetkellä.
 
 Erota kummassakin ajotavassa alustus, socketin luonti ja yhteysyritys.
 [Alustusvirhe 10107](https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2)
