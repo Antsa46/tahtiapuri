@@ -1346,6 +1346,27 @@ muutetun välittäjän käynnistystarkistusta tai työntekijän omaa yhteysestoa
 Uusi yhteispaketti tarvitsee oman havaintonsa. Aiemman Windows-komponenttikokeen
 siivous jää erilliseksi avoimeksi asiaksi.
 
+### F-toimituksen tarkistus ennen uutta koontia
+
+[Toimitusvertailu](../../tests/e2e/isolation/weather-offline-application.mjs)
+tarkistaa alkuperäisten työntekijöiden sovelluksen erikseen mittauskopiosta.
+Kutsuja valitsee tarkistuksen ja antaa vertailuarvot erillään tutkittavista
+tavuista. Tarkistus yhdistää sovelluksen hyväksynnän, mallipohjan, CPU- ja
+CUDA-tiedostojen luettelot sekä käynnistimen otsakkeen. Se ei myönnä ajolupaa.
+
+F:n tuhannen tiedoston takaisinluku ja ajotapakohtainen asetustiedosto
+tuottivat kummallekin ajotavalle aiemman toimitusluettelon. Kaikki 172
+sovellusriviä täsmäsivät. Seitsemän muutettua syötettä hylättiin.
+[Sopimustestit](../../tests/e2e/isolation/weather-offline-application.test.mjs)
+kattavat myös ristiriitaisen välittäjän tai työntekijän, vaikka ulommat
+tarkisteet olisi laskettu uudelleen.
+
+Säilytetyn valmistelukopion 203 erillistä syötettä täsmäsivät F:ään.
+Työpuun koontilähteissä ja sovellustuotteissa oli eroja. Alkuperäisestä
+koontitiedosta ei voi osoittaa, mitä otsaketta kääntäjä käytti. Säilytä
+F vertailuna. Sido seuraavan koonnin lähteet, otsake ja toimitus uuteen
+versioon ennen ajoa. Vertailu ei osoita mallin oikeuksia tai verkkokieltoa.
+
 ### Mallin verkkokokeen rajat
 
 Sarjoissa 204 ja 206 käytettiin erillisiä mittauskoonteja. Kummassakin
