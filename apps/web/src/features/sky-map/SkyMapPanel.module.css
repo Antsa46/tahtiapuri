@@ -32,6 +32,12 @@
 .emptyMap h3 { font-size: 20px; font-weight: 400; color: #dae2ee; }
 .emptyMap p { font-size: 13px; line-height: 1.7; max-width: 280px; }
 .detailColumn { display: grid; gap: 18px; }
+.followUp { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; background: #11242f; border: 1px solid #33515b; border-radius: 14px; }
+.followUp > div, .followUp p { width: 100%; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.followUp time { color: #b6cadd; font-size: 12px; }
+.followUp strong { color: #ade4d0; font-size: 17px; }
+.followUp > button:only-child { flex: 1; }
+.followUp > button + button { background: transparent; }
 .finder, .objectCard { padding: 20px; background: #111c2b; border: 1px solid #2b3e51; border-radius: 14px; }
 .finder h3 { margin: 0 0 16px; font-size: 16px; font-weight: 500; }
 .finder label + label { margin-top: 14px; }

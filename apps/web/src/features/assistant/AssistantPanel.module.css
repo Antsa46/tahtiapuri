@@ -7,5 +7,6 @@
 .panel button { font: inherit; color: #dce7fb; background: #233550; border: 1px solid #486181; border-radius: 9px; padding: 10px 16px; cursor: pointer; }
 .panel button:disabled { opacity: .5; cursor: wait; }
 .buttons { display: flex; gap: 12px; margin: 18px 0; }
+.chartAnswer { margin-top: 16px; }
 .panel .answer { color: #edf0f7; white-space: pre-wrap; border-top: 1px solid #303d54; padding-top: 16px; }
 .panel .info { font-size: 13px; color: #a8c8e8; }

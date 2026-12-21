@@ -65,3 +65,72 @@ it("keeps the map available if the evening cannot be calculated", async () => {
   expect((await queries.snapshot(fold)).ok).toBe(true);
   expect(queries.evening(fold)).toBeNull();
 });
+
+const target = { observation: request, objectId: "hyg-1" };
+const preview = { ...target, followUp: "two-hours-later" };
+const invalid = { ok: false, code: "INVALID_INPUT" };
+
+it("previews the selected star two elapsed hours across the DST jump without changing the map or selection", async () => {
+  const { queries } = setup();
+  const map = await queries.snapshot(request);
+  expect((await queries.select(target)).ok).toBe(true);
+  const result = await queries.select(preview);
+  const later = { ...request, atUtc: "2024-03-31T02:30:00.000Z" };
+  expect(result).toMatchObject({ ok: true, selection: {
+    context: { ...later, localTime: "2024-03-31T05:30:00", utcOffsetMinutes: 180 },
+    object: { id: target.objectId, atUtc: later.atUtc },
+  } });
+  expect(result).toEqual(await queries.select({ ...target, observation: later }));
+  expect((await queries.select({ observation: later, objectId: "Moon" })).ok).toBe(true);
+  expect(await queries.select(preview)).toEqual(result);
+  expect(queries.evening(later)).toBeNull();
+  expect(await queries.snapshot(request)).toBe(map);
+  expect(await queries.select(preview)).toEqual(invalid);
+});
+
+it("requires a successful selection on the current map and follows only the latest selected object", async () => {
+  const { queries } = setup();
+  expect((await queries.select(target)).ok).toBe(true);
+  expect(await queries.select(preview)).toEqual(invalid);
+  await queries.snapshot(request);
+  expect(await queries.select(preview)).toEqual(invalid);
+  expect(await queries.select({ ...target, objectId: "hyg-2" })).toEqual(invalid);
+  expect(await queries.select({ ...preview, objectId: "hyg-2" })).toEqual(invalid);
+  await queries.select(target);
+  expect((await queries.select(preview)).ok).toBe(true);
+  await queries.select({ ...target, objectId: "Moon" });
+  expect(await queries.select(preview)).toEqual(invalid);
+  const moon = { ...preview, objectId: "Moon" };
+  expect((await queries.select(moon)).ok).toBe(true);
+  const next = { ...request, atUtc: "2024-04-01T00:30:00Z" };
+  await queries.snapshot(next);
+  expect(await queries.select(moon)).toEqual(invalid);
+  expect(await queries.select({ ...moon, observation: next })).toEqual(invalid);
+});
+
+it("rejects malformed or mismatched follow-ups before calculating a new observation", async () => {
+  const { queries, get } = setup();
+  await queries.snapshot(request);
+  await queries.select(target);
+  for (const input of [
+    null, { followUp: preview.followUp, observation: request }, { objectId: target.objectId, followUp: preview.followUp },
+    { ...preview, followUp: undefined }, { ...preview, followUp: "tomorrow" }, { ...preview, followUp: 2 },
+    { ...preview, hours: 2 }, { ...preview, objectId: "Jupiter" }, { ...preview, objectId: "" },
+    { ...preview, observation: { ...request, atUtc: "2024-03-31T00:30:01Z" } },
+    { ...preview, observation: { ...request, atUtc: "invalid" } },
+    { ...preview, observation: { ...request, timeZone: "UTC" } },
+    { ...preview, observation: { ...request, observer: { ...request.observer, elevationMeters: 1 } } },
+  ]) expect(await queries.select(input)).toEqual(invalid);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect((await queries.select(preview)).ok).toBe(true);
+});
+
+it("rejects a preview beyond the supported UTC year without replacing the last valid map", async () => {
+  const { queries, get } = setup();
+  const observation = { ...request, atUtc: "2100-12-31T22:00:00Z", timeZone: "UTC" };
+  const map = await queries.snapshot(observation);
+  expect((await queries.select({ ...target, observation })).ok).toBe(true);
+  expect(await queries.select({ ...preview, observation })).toEqual(invalid);
+  expect(await queries.snapshot(observation)).toBe(map);
+  expect(get).toHaveBeenCalledTimes(1);
+});

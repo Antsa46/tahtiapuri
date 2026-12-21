@@ -76,8 +76,31 @@ uuden paikallisen näyttöajan. Aika ei etene huomaamatta taustalla.
 Kartan ajan muutos sekä tallennetun aktiivisen paikan muutos poistavat
 vanhan kartan ja valinnan. Paikan asetusten tallentamaton luonnos ei muuta karttaa. Uusi snapshot hyväksytään
 vain samaan pyyntöön ja kontekstiin. Kohdevalinnan myöhäinen vastaus ei saa
-korvata uutta havaintokontekstia tai suljettua näkymää. Keskustelusta
-tulevat karttapyynnöt ovat T12:n työtä.
+korvata uutta havaintokontekstia tai suljettua näkymää.
+
+## Valitun kohteen jatkokysymys
+
+T12:n ensimmäinen [jatkokysymys](../product/observing-session-use-cases.md#uc-02-jatkokysymys-ja-kartan-ohjaaminen)
+on ”Entä kahden tunnin päästä?”. Kohdekortin painike ja keskusteluun
+kirjoitettu kysymys käyttävät samaa laskentaa. Kysymyskenttä näyttää
+valitun kohteen ja vaihtaa painikkeen tekstiksi ”Kysy kartalta”.
+Vain rajattu kokonainen ilmaus tunnistetaan. Muut kysymykset menevät
+mallille ilman karttatietoja. Mallin vastaus ei käynnistä karttatoimintoa.
+
+Main ja backend hyväksyvät `sky.select`-pyyntöön valinnaisen kentän
+`followUp`, jonka ainoa sallittu arvo on `two-hours-later`. Backend hyväksyy
+sen vain viimeisimmän kartan ajan, paikan, aikavyöhykkeen ja viimeksi
+kartalta valitun tunnisteen kanssa. Se lisää UTC-hetkeen kaksi tuntia ja
+laskee kohteen uudelleen. Paikallinen kellonaika huomioi kesäajan.
+Esikatselu ei vaihda karttaa eikä sen valintaa. Peruuttaminen hylkää
+myöhäisen tuloksen. Paikan, ajan tai kohteen vaihtaminen poistaa vastauksen.
+
+”Näytä kartalla” hakee esikatselun hetken kartan ja valitsee saman kohteen
+uudelleen. Jos valinta epäonnistuu uuden kartan valmistuttua, kartta näyttää
+uuden ajan ja tyhjän valinnan. Vanha kortti poistuu. Käyttäjä voi valita
+kohteen uudelleen. Uusi karttapyyntö tyhjentää backendin valinnan myös
+silloin, kun kartta saadaan välimuistista. Erillistä keskusteluhistoriaa
+ei vielä tallenneta.
 
 ## Verkoton illan katsaus
 

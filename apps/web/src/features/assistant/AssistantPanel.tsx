@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { isAssistantResult, type JobView, type ComputeBackend, type ModelErrorCode } from "@tahtiapuri/validation/assistant";
 import styles from "./AssistantPanel.module.css";
+import { isMapFollowUp } from "./map-follow-up.js";
 const messages: Record<ModelErrorCode, string> = {
   BUSY: "Työjono on täynnä.", CANCELLED: "Työ peruttiin.", OUT_OF_MEMORY: "Muisti ei riittänyt mallin ajamiseen.",
   MODEL_INVALID: "Mallitiedosto puuttuu tai sen tarkiste ei täsmää.",
@@ -8,9 +9,11 @@ const messages: Record<ModelErrorCode, string> = {
   ENGINE_CRASHED: "Malliprosessi pysähtyi. Voit yrittää uudella kysymyksellä.",
   TIMEOUT: "Mallin aikaraja ylittyi.", INVALID_INPUT: "Kysymys tai työn tunniste ei kelpaa.",
 };
-export function AssistantPanel() {
+type MapQuestion = { target: string | null; pending: boolean; ask: () => void; answer: ReactNode };
+export function AssistantPanel({ map }: { map: MapQuestion }) {
   const bridge = window.tahtiapuri.assistant;
   const [prompt, setPrompt] = useState("Mitä kannattaa huomioida Jupiterin havainnoinnissa paljain silmin?");
+  const mapQuestion = isMapFollowUp(prompt);
   const [backend, setBackend] = useState<ComputeBackend>("cpu");
   const [job, setJob] = useState<JobView | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -32,6 +35,11 @@ export function AssistantPanel() {
   }, [bridge, job?.id, job?.state]);
   if (!bridge) return null;
   async function submit() {
+    if (mapQuestion) {
+      if (busy || !map.target || map.pending) return;
+      setJob(null); setError(null); map.ask();
+      return;
+    }
     if (!bridge || busy) return; setRequesting(true); setError(null); setJob(null);
     try {
       const result = await bridge.submit({ prompt, backend });
@@ -46,17 +54,22 @@ export function AssistantPanel() {
   }
   return <section className={styles.panel} aria-labelledby="model-title" data-job-id={job?.id}>
     <h2 id="model-title">Kysy paikalliselta mallilta</h2>
-    <p>Qwen3 4B · Kirjoita kysymykseen tarvittavat tiedot. Vapaa keskustelu ei vielä käytä karttaa.</p>
+    <p>{map.target ? <>Kartalla valittuna <strong>{map.target}</strong>. Kokeile kysymystä ”Entä kahden tunnin päästä?”</>
+      : "Valitse kartalta kohde kysyäksesi sen tilanteesta kahden tunnin päästä."}</p>
+    <p>Jatkokysymyksen laskee tähtikartta. Muut kysymykset menevät paikalliselle mallille ilman karttatietoja.</p>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>
       <label>Kysymys<textarea aria-label="Kysymys paikalliselle mallille" maxLength={2000} value={prompt} disabled={busy} onChange={event => setPrompt(event.target.value)} /></label>
       <label>Laskentatapa<select aria-label="Laskentatapa" value={backend} disabled={busy} onChange={event => setBackend(event.target.value as ComputeBackend)}>
         <option value="cpu">CPU</option><option value="cuda">CUDA / NVIDIA</option>
       </select></label>
       <div className={styles.buttons}>
-        <button type="submit" disabled={busy || !prompt.trim()}>Kysy mallilta</button>
+        <button type="submit" disabled={busy || !prompt.trim() || (mapQuestion && (!map.target || map.pending))}>
+          {mapQuestion ? "Kysy kartalta" : "Kysy mallilta"}
+        </button>
         {busy && job && <button type="button" onClick={() => { void cancel(); }}>Peru työ</button>}
       </div>
     </form>
+    {map.answer && <div className={styles.chartAnswer}>{map.answer}</div>}
     <div role="status" aria-label="Mallin tila">
       {job?.state === "loading" ? "Ladataan ja tarkistetaan mallia…" : job?.state === "queued" ? "Työ odottaa…" : job?.state === "running" ? "Malli vastaa…" : job?.state === "completed" ? "Vastaus valmis" : ""}
       {(error || job?.error) && <p role="alert">{messages[(error ?? job?.error)!]}</p>}

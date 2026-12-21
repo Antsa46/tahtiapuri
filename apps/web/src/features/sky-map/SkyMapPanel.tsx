@@ -1,18 +1,26 @@
 import type { Place } from "@tahtiapuri/validation/observing";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createSkyClient } from "@tahtiapuri/api-client";
 import type { SkySnapshot, SkySelection, SkyErrorCode } from "@tahtiapuri/validation/sky";
 import { createCanvasSkyMap, type SkyMapAdapter } from "./canvas-sky-map.js";
 import { draftAt, requestFromDraft, sameObservation, formatObservationTime, type ObservationDraft } from "./observation-form.js";
 import { ObjectCard } from "./ObjectCard.js";
+import { FollowUp } from "./FollowUp.js";
 import { EveningOverview } from "../evening/EveningOverview.js";
 import styles from "./SkyMapPanel.module.css";
 const client = createSkyClient(window.tahtiapuri.sky);
 const errors: Record<SkyErrorCode, string> = { INVALID_INPUT: "Aika, paikka tai kohde ei kelpaa. Tarkista tiedot.", CATALOG_UNAVAILABLE: "Paikallinen tähtiaineisto puuttuu tai sen tarkistus epäonnistui.", UNAVAILABLE: "Taivastietoja ei saatu. Voit yrittää uudelleen.", BUSY: "Edellinen karttapyyntö on vielä kesken. Yritä hetken kuluttua uudelleen." };
-export function SkyMapPanel({ place, contextPending }: { place: Place | null; contextPending: boolean }) {
+interface MapProps {
+  place: Place | null;
+  contextPending: boolean;
+  children: (question: { target: string | null; pending: boolean; ask: () => void; answer: ReactNode }) => ReactNode;
+}
+export function SkyMapPanel({ place, contextPending, children }: MapProps) {
   const [draft, setDraft] = useState(() => draftAt(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone));
   const [snapshot, setSnapshot] = useState<SkySnapshot | null>(null), [placeLabel, setPlaceLabel] = useState("");
   const [selection, setSelection] = useState<SkySelection | null>(null), [query, setQuery] = useState("");
+  const [preview, setPreview] = useState<SkySelection | "asking" | "failed" | null>(null);
+  const [inChat, setInChat] = useState(false);
   const [pending, setPending] = useState(false), [error, setError] = useState<string | null>(null), [drawingError, setDrawingError] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null), adapter = useRef<SkyMapAdapter | null>(null);
   const epoch = useRef(0), inFlight = useRef(false), mounted = useRef(true);
@@ -32,6 +40,7 @@ export function SkyMapPanel({ place, contextPending }: { place: Place | null; co
     }
   }, [snapshot, selection]);
   const placeKey = place ? JSON.stringify(place) : "none";
+  useLayoutEffect(() => { setPreview(null); }, [selection]);
   useLayoutEffect(() => {
     epoch.current++; queued.current = null; setSnapshot(null); setSelection(null); setError(null);
     if (place) {
@@ -78,6 +87,44 @@ export function SkyMapPanel({ place, contextPending }: { place: Place | null; co
     } finally { finish(); }
   }
   selectRef.current = id => { void select(id); };
+  async function askLater(chat: boolean) {
+    if (!selection || !snapshot || inFlight.current || contextPending) return;
+    const version = ++epoch.current;
+    const { atUtc, timeZone, observer } = snapshot.context;
+    inFlight.current = true; setPending(true); setInChat(chat); setPreview("asking"); setError(null);
+    try {
+      const result = await client.select({
+        observation: { atUtc, timeZone, observer }, objectId: selection.object.id, followUp: "two-hours-later",
+      });
+      if (!mounted.current || version !== epoch.current) return;
+      const expected = { atUtc: new Date(Date.parse(atUtc) + 7_200_000).toISOString(), timeZone, observer };
+      setPreview(result.ok && result.selection.object.id === selection.object.id && sameObservation(expected, result.selection.context)
+        ? result.selection : "failed");
+    } finally { finish(); }
+  }
+  async function showLater() {
+    if (!selection || !preview || typeof preview === "string" || inFlight.current || contextPending) return;
+    const version = ++epoch.current;
+    const { atUtc, timeZone, observer } = preview.context;
+    const observation = { atUtc, timeZone, observer }, objectId = selection.object.id;
+    inFlight.current = true; setPending(true); setError(null);
+    try {
+      const map = await client.snapshot(observation);
+      if (!mounted.current || version !== epoch.current) return;
+      if (!map.ok || !sameObservation(observation, map.snapshot.context)) { setPreview("failed"); return; }
+      const target = await client.select({ observation, objectId });
+      if (!mounted.current || version !== epoch.current) return;
+      setDraft(draftAt(new Date(atUtc), timeZone, draft));
+      lastInstant.current = atUtc;
+      setSnapshot(map.snapshot);
+      if (target.ok && target.selection.object.id === objectId && sameObservation(observation, target.selection.context)) {
+        setSelection(target.selection);
+      } else {
+        setSelection(null);
+        setError("Kartta päivittyi, mutta kohdetta ei voitu varmistaa. Valitse kohde uudelleen.");
+      }
+    } finally { finish(); }
+  }
   function now() {
     try { const next = draftAt(new Date(), draft.timeZone, draft); setDraft(next); void load(next); }
     catch { setError("Aikavyöhyke ei kelpaa. Tarkista paikan aika-asetus."); }
@@ -94,7 +141,11 @@ export function SkyMapPanel({ place, contextPending }: { place: Place | null; co
   const candidates = snapshot?.objects.filter(o => !lowerQuery ? o.kind !== "star" : (o.name + " " + o.id).toLocaleLowerCase("fi").includes(lowerQuery)) ?? [];
   const options = candidates.slice(0, 100);
   if (selection && !options.some(o => o.id === selection.object.id)) options.unshift(selection.object);
-  return <section className={styles.panel} aria-labelledby="sky-title">
+  const chatAnswer = inChat && !!preview;
+  const followUp = selection && <FollowUp preview={preview} disabled={pending || contextPending}
+    ask={() => void askLater(false)} show={() => void showLater()}
+    dismiss={() => { epoch.current++; setPreview(null); }} />;
+  return <><section className={styles.panel} aria-labelledby="sky-title">
     <div className={styles.titleRow}><div><p className={styles.eyebrow}>Paikallinen tähtikartta</p><h2 id="sky-title">Taivas yläpuolellasi</h2></div><span className={styles.offline}>● Offline-laskenta</span></div>
     <form className={styles.contextForm} onSubmit={event => { event.preventDefault(); void load(draft); }}>
       <fieldset disabled={pending || contextPending || !place}><legend>Kartan aika</legend>
@@ -125,8 +176,14 @@ export function SkyMapPanel({ place, contextPending }: { place: Place | null; co
           <p className={styles.small}>{lowerQuery ? `${candidates.length} hakutulosta; enintään 100 näkyy. Tyhjennä haku planeettoja varten.` : "Voit valita myös horisontin alapuolella olevan kohteen. Tähtiä voit etsiä nimellä."}</p>
         </section>
         <ObjectCard selection={selection} />
+        {!chatAnswer && followUp}
         {snapshot && <section className={styles.sources}><h3>Aineisto ja tarkkuus</h3><p>Astronomy Engine 2.1.19 · HYG 4.1, 5 070 tähteä (V ≤ 6).</p><p>HYG: Astronexus ja tekijät, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). Aineisto on rajattu ja muunnettu. Lähde: github.com/astronexus/HYG-Database, hyg/CURRENT/hygdata_v41.csv; revisio c7f7f883fe678cc7680169a50ccd7dcc49b060ce.</p><p>Korkeus ja suunta näytetään 0,1°:n, Dec 0,01°:n ja RA 0,001 tunnin välein. Pyöristys ei takaa vastaavaa havaintotarkkuutta. Korkeus on geometrinen, ilman ilmakehän taittumista.</p></section>}
       </aside>
     </div>
-  </section>;
+  </section>
+    {children({
+      target: selection?.object.name ?? null, pending: pending || contextPending,
+      ask: () => void askLater(true), answer: chatAnswer ? followUp : null,
+    })}
+  </>;
 }

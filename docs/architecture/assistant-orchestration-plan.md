@@ -4,7 +4,9 @@ Tila: työnkulun perusmalli hyväksytty suunnittelun pohjaksi 2.11.2026.
 Kansiorakenne A, backendin assistant-koordinaattorin ohjelmakoodissa ohjaama
 työnkulku, rajatut malliroolit ja omistavien moduulien tarkistamat työkalut
 on sovittu lähtökohdaksi. Tarkat sopimukset, rajat ja moduulin sisäinen
-kansiojako ovat vielä ehdotuksia. Ajonaikaista toteutusta ei ole.
+kansiojako ovat osin ehdotuksia. Käytössä ovat [verkoton illan katsaus](sky-map.md#verkoton-illan-katsaus)
+ja [valitun kohteen jatkokysymys](sky-map.md#valitun-kohteen-jatkokysymys).
+Mallin ehdottama karttaohjaus on suunnitelma.
 Valintojen tilan kokoaa [päätöshakemisto](../planning/decisions.md).
 
 [Perusarkkitehtuuri](base-architecture.md) omistaa moduulit ja luottamusrajat.
@@ -107,7 +109,9 @@ taivastiedot ja hankkii sään käyttäjän asetuksen mukaisesti. Malli saa raja
 aineiston ja muodostaa katsauksen. Mallia ei tarvita päättämään, pitäisikö
 ohjelman käynnistyessä hakea säätä. Nykyhetken kartta ei odota katsausta.
 
-Jatkokysymyksessä malli voi pyytää lisätietoa tai ehdottaa kartan kohdetta
+Ensimmäinen [kahden tunnin jatkokysymys](sky-map.md#valitun-kohteen-jatkokysymys)
+on rajattu paikallinen karttapyyntö. Se toimii myös ilman ladattua mallia.
+Keskustelun laajemmassa työnkulussa malli voi pyytää lisätietoa tai ehdottaa kartan kohdetta
 ja aikaa. Ohjelma validoi pyynnön, käyttää moduulin palvelua ja palauttaa
 tuloksen mallille. Numeerinen kortti perustuu laskentaan; vapaamuotoisen
 selityksen oikeellisuutta arvioidaan erikseen.

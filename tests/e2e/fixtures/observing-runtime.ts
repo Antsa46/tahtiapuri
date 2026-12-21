@@ -11,6 +11,34 @@ export async function observingFixture(mode: "save-fail" | "sky-hold" | "example
   const port = (process as NodeJS.Process & { parentPort: { postMessage(m: unknown): void; on(event: "message", listener: (e: { data: unknown }) => void): void } }).parentPort;
   class HeldSky extends SkyQueries {
     constructor(service: unknown) { super(service); }
+    private held = false;
+    private selectionFailed = false;
+    async select(input: unknown) {
+      const request = input as { followUp?: string; observation?: { atUtc?: string } };
+      if (mode === "sky-hold" && request.followUp && !this.held) {
+        this.held = true;
+        const answer = await super.select(input);
+        if (!answer.ok || answer.selection.object.id !== "Jupiter" || answer.selection.context.atUtc !== "2024-03-31T02:30:00.000Z") {
+          throw new Error("Missing synthetic follow-up result");
+        }
+        await writeFile("follow-up-held", "synthetic");
+        const deadline = Date.now() + 3000;
+        while (Date.now() < deadline) {
+          if (await access("release-follow-up").then(() => true, () => false)) {
+            await writeFile("follow-up-returned", "Jupiter +2h");
+            return answer;
+          }
+          await new Promise<void>(resolve => setTimeout(resolve, 10));
+        }
+        throw new Error("Synthetic follow-up timed out");
+      }
+      if (mode === "sky-hold" && !request.followUp && !this.selectionFailed
+          && request.observation?.atUtc === "2024-03-31T02:30:00.000Z") {
+        this.selectionFailed = true;
+        return { ok: false, code: "UNAVAILABLE" };
+      }
+      return super.select(input);
+    }
     async snapshot(input: unknown) {
       const result = await super.snapshot(input);
       if (mode === "sky-hold" && (input as { atUtc?: string })?.atUtc === "2024-03-31T01:30:00.000Z") {

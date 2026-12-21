@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { addPlace, setSyntheticTime } from "../support/observing.js";
 import { backendPid, expectGone, launch } from "../support/electron.js";
 const observation = { atUtc: "2024-03-31T00:30:00.000Z", timeZone: "Europe/Helsinki", observer: { latitudeDeg: 60, longitudeDeg: 25, elevationMeters: 0 } };
@@ -47,6 +48,140 @@ test("local sky map follows time and observer, selects an object and makes no re
   } finally { await app.close(); }
   await expectGone(pid);
 });
+test("typed follow-up uses the selected body, works without a model and clears when the selection changes", async ({}, info) => {
+  const app = await launch(info.outputPath("data"));
+  let pid: number | undefined;
+  try {
+    pid = await backendPid(app);
+    const page = await app.firstWindow();
+    const chat = page.getByRole("region", { name: "Kysy paikalliselta mallilta" });
+    const prompt = chat.getByLabel("Kysymys paikalliselle mallille");
+    const ask = chat.getByRole("button", { name: "Kysy kartalta", exact: true });
+    const answer = chat.getByRole("status", { name: "Jatkokysymyksen vastaus" });
+    await prompt.fill("Entä kahden tunnin päästä?");
+    await expect(ask).toBeDisabled();
+    await fillObservation(page);
+    const target = page.getByRole("combobox", { name: "Kartan kohde", exact: true });
+    await target.selectOption("Jupiter");
+    await expect(chat).toContainText("Jupiter");
+    await prompt.fill("Entä Saturnus kahden tunnin päästä?");
+    await expect(ask).toHaveCount(0);
+    await expect(chat.getByRole("button", { name: "Kysy mallilta", exact: true })).toBeVisible();
+    await prompt.fill("Entä kahden tunnin päästä?");
+    await ask.click();
+    await expect(answer).toContainText("Jupiter");
+    await expect(answer).toContainText("2024-03-31 05:30:00");
+    await expect(chat).not.toHaveAttribute("data-job-id", /.+/);
+    await answer.screenshot({ path: info.outputPath("follow-up.png") });
+    await target.selectOption("Moon");
+    await expect(answer).toHaveCount(0);
+    await ask.click();
+    await expect(answer).toContainText("Kuu");
+    await chat.getByRole("button", { name: "Näytä kartalla" }).click();
+    await expect(page.getByTestId("active-observation")).toContainText("05:30:00");
+    await expect(target).toHaveValue("Moon");
+    await expect(answer).toHaveCount(0);
+  } finally {
+    try { await app.close(); }
+    finally { if (pid !== undefined) await expectGone(pid); }
+  }
+});
+test("Jupiter follow-up previews two elapsed hours across DST and updates the map only on request", async ({}, info) => {
+  const app = await launch(info.outputPath("data"));
+  let pid: number | undefined;
+  try {
+    pid = await backendPid(app);
+    const page = await app.firstWindow();
+    const requests: string[] = [];
+    page.on("request", request => requests.push(request.url()));
+    await fillObservation(page);
+    const mapTime = page.getByTestId("active-observation");
+    const target = page.getByRole("combobox", { name: "Kartan kohde", exact: true });
+    const card = page.getByRole("region", { name: "Kohdetiedot", exact: true });
+    const question = page.getByRole("button", { name: "Entä kahden tunnin päästä?", exact: true });
+    const answer = page.getByRole("status", { name: "Jatkokysymyksen vastaus", exact: true });
+    const show = page.getByRole("button", { name: "Näytä kartalla", exact: true });
+
+    await expect(mapTime).toContainText("2024-03-31 02:30:00");
+    await target.selectOption("Jupiter");
+    await expect(card).toHaveAttribute("data-object-id", "Jupiter");
+    await question.click();
+    await expect(answer).toContainText("Jupiter");
+    await expect(answer).toContainText("2024-03-31 05:30:00");
+    await expect(answer).toContainText("Korkeus");
+    await expect(mapTime).toContainText("2024-03-31 02:30:00");
+    await expect(card).toContainText("2024-03-31 02:30:00");
+
+    await show.click();
+    await expect(mapTime).toContainText("2024-03-31 05:30:00");
+    await expect(card).toContainText("2024-03-31 05:30:00");
+    await expect(card).toHaveAttribute("data-object-id", "Jupiter");
+    await expect(target).toHaveValue("Jupiter");
+
+    await question.click();
+    await expect(answer).toContainText("2024-03-31 07:30:00");
+    await page.getByRole("button", { name: "+1 h", exact: true }).press("Enter");
+    await expect(mapTime).toContainText("2024-03-31 06:30:00");
+    await expect(answer).toHaveCount(0);
+    await expect(show).toHaveCount(0);
+    expect(requests.filter(url => !url.startsWith("tahtiapuri://app/"))).toEqual([]);
+  } finally {
+    try { await app.close(); }
+    finally { if (pid !== undefined) await expectGone(pid); }
+  }
+});
+for (const action of ["cancel", "switch-place"] as const) {
+  test("a held follow-up cannot replace the map after " + action, async ({}, info) => {
+    const data = info.outputPath("data");
+    const app = await launch(data, "observing-sky-hold");
+    let pid: number | undefined;
+    try {
+      pid = await backendPid(app);
+      const page = await app.firstWindow();
+      await addPlace(page, "Synteettinen B", "70", "20");
+      await fillObservation(page);
+      const target = page.getByRole("combobox", { name: "Kartan kohde", exact: true });
+      const card = page.getByRole("region", { name: "Kohdetiedot", exact: true });
+      const question = page.getByRole("button", { name: "Entä kahden tunnin päästä?" });
+      const answer = page.getByRole("status", { name: "Jatkokysymyksen vastaus" });
+      const map = page.getByTestId("active-observation");
+      await expect(map).toContainText("02:30:00");
+      await target.selectOption("Jupiter");
+      await question.click();
+      await expect.poll(() => access(join(data, "follow-up-held")).then(() => true, () => false)).toBe(true);
+      if (action === "cancel") {
+        await page.getByRole("button", { name: "Peru kysymys" }).click();
+      } else {
+        await page.getByRole("combobox", { name: "Tallennettu havaintopaikka" }).selectOption({ label: "Synteettinen B" });
+        await expect(page.getByRole("status", { name: "Paikkojen tila" })).toContainText("Synteettinen B");
+      }
+      await writeFile(join(data, "release-follow-up"), "synthetic");
+      await expect(target).toBeEnabled();
+      expect(await readFile(join(data, "follow-up-returned"), "utf8")).toBe("Jupiter +2h");
+      await expect(answer).toHaveCount(0);
+      await expect(map).toContainText("02:30:00");
+      if (action === "switch-place") {
+        await expect(map).toContainText("Synteettinen B");
+        await expect(card).not.toHaveAttribute("data-object-id", "Jupiter");
+        return;
+      }
+      await expect(target).toHaveValue("Jupiter");
+      await question.click();
+      await expect(answer).toContainText("05:30:00");
+      await page.getByRole("button", { name: "Näytä kartalla", exact: true }).click();
+      await expect(map).toContainText("05:30:00");
+      await expect(card).not.toHaveAttribute("data-object-id", "Jupiter");
+      await expect(page.getByText(/Kartta päivittyi, mutta kohdetta/)).toBeVisible();
+      await target.selectOption("Moon");
+      await question.click();
+      await expect(answer).toContainText("Kuu");
+      await expect(answer).toContainText("07:30:00");
+    } finally {
+      try { await app.close(); }
+      finally { if (pid !== undefined) await expectGone(pid); }
+    }
+  });
+}
 test("canvas hit selection resolves to the backend object and chart context", async ({}, info) => {
   const app = await launch(info.outputPath("data"));
   try {

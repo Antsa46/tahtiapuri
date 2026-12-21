@@ -21,8 +21,9 @@ export function App() {
     <header className={styles.header}><span className={styles.brand}>✦ Tähtiapuri</span><span className={styles.version}>Oma ikkuna yötaivaalle</span></header>
     <section className={styles.intro}><p className={styles.eyebrow}>Pysähdy hetkeksi. Katso ylöspäin.</p><h1>Tänään taivaalla.</h1><p>Valitse paikka ja hetki. Tutki taivasta omalta koneeltasi.</p></section>
     <ObservingSettings model={places} />
-    <SkyMapPanel place={activePlace} contextPending={places.pending} />
-    <div className={styles.tools}><AssistantPanel /><DevelopmentSettings /></div>
+    <SkyMapPanel place={activePlace} contextPending={places.pending}>
+      {question => <div className={styles.tools}><AssistantPanel map={question} /><DevelopmentSettings /></div>}
+    </SkyMapPanel>
     <footer className={styles.footer}>
       <span role="status" aria-label="Yhteyden tila" aria-live="polite">{state === "ready" ? "Yhteys toimii" : state === "error" ? "Yhteyttä ei saatu" : "Tarkistetaan yhteyttä…"}</span>
       <button disabled={state === "loading"} onClick={() => { void checkStatus(); }}>Tarkista yhteys uudelleen</button>

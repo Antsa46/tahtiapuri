@@ -6,7 +6,7 @@ export const MAX_SKY_OBJECTS = 5079;
 export type SkyErrorCode = "INVALID_INPUT" | "CATALOG_UNAVAILABLE" | "UNAVAILABLE" | "BUSY";
 export type SkyFailure = { ok: false; code: SkyErrorCode };
 export type SkyResult = { ok: true; snapshot: SkySnapshot } | SkyFailure;
-export type SkySelectionRequest = { observation: ObservationRequest; objectId: string };
+export type SkySelectionRequest = { observation: ObservationRequest; objectId: string; followUp?: "two-hours-later" };
 export type SkySelection = { context: ObservationContext; object: SkyObject; sources: SkySnapshot["sources"] };
 export type SkySelectionResult = { ok: true; selection: SkySelection } | SkyFailure;
 export interface SkyBridge {
@@ -21,7 +21,11 @@ export function isObjectId(value: unknown): value is string {
   return typeof value === "string" && (SOLAR_BODIES.some(id => id === value) || /^hyg-[1-9][0-9]{0,5}$/.test(value));
 }
 export function isSkySelectionRequest(value: unknown): value is SkySelectionRequest {
-  return isRecord(value) && exactKeys(value, ["observation", "objectId"]) && isObservationRequest(value.observation) && isObjectId(value.objectId);
+  return isRecord(value)
+    && (Object.hasOwn(value, "followUp")
+      ? exactKeys(value, ["observation", "objectId", "followUp"]) && value.followUp === "two-hours-later"
+      : exactKeys(value, ["observation", "objectId"]))
+    && isObservationRequest(value.observation) && isObjectId(value.objectId);
 }
 const finite = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max && !/[\u0000-\u001f]/.test(v);
