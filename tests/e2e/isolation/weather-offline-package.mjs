@@ -38,6 +38,59 @@ function containsOnce(bytes, value) {
   check(index >= 0 && bytes.lastIndexOf(value) === index);
 }
 
+function catalogImages(payload) {
+  const { launcher } = JSON.parse(payload.build.bytes.toString('utf8'));
+  const app = JSON.parse(payload.pins.bytes.toString('utf8'));
+  return [launcher, app.files.find(file => file.path === 'native/weather/' + worker)];
+}
+
+function buildReceipt(name, receipt, pin) {
+  const build = read(receipt, pin);
+  check(build.schema === 1 && build.scope === 'compile-only' && build.file === name);
+  return build;
+}
+
+function requestBasis(payload, pins, workerBuild, brokerBuild, peerBuild) {
+  const basis = { desktop: pins.get(desktop), worker: pins.get(worker), broker: pins.get(broker),
+    peer: pins.get(peer), payload, workerBuild, brokerBuild, peerBuild };
+  const values = Object.values(basis);
+  check(new Set(values).size === values.length && !values.includes('0'.repeat(64)));
+  return Object.freeze(basis);
+}
+
+// Before origin and host exist, compare the desktop, the two role copies and
+// the authority against independently reviewed inputs. No paths or final plan.
+export function offlineRequestBasis(data, trusted, trustedTools) {
+  try {
+    fields(data, ['payload', 'files', 'builds']);
+    fields(data.files, [desktop, worker, broker, peer]);
+    fields(data.builds, [worker, broker, peer]);
+    fields(trusted, ['payload', 'workerBuild', 'brokerBuild', 'peerBuild']);
+    const payload = attemptPayloadCatalog(data.payload, trustedTools);
+    check(payload.sha256 === trusted.payload);
+    const [launcher, workerPin] = catalogImages(data.payload);
+    const bytes = new Map(), pins = new Map();
+    for (const [name, buildPin] of [[desktop], [worker, trusted.workerBuild],
+      [broker, trusted.brokerBuild], [peer, trusted.peerBuild]]) {
+      const row = name === desktop ? launcher : buildReceipt(name, data.builds[name], buildPin);
+      const image = verified(data.files[name], row.sha256, name === desktop ? 1024 ** 2 : 512 * 1024);
+      check(image.length === row.bytes);
+      if (name === worker) check(row.sha256 === workerPin.sha256 && row.bytes === workerPin.bytes);
+      bytes.set(name, image);
+      pins.set(name, row.sha256);
+    }
+    checkRoleImages(bytes, pins);
+    return requestBasis(payload.sha256, pins, trusted.workerBuild, trusted.brokerBuild, trusted.peerBuild);
+  } catch {
+    throw invalid();
+  }
+}
+
+function checkRoleImages(bytes, pins) {
+  for (const name of [broker, desktop]) containsOnce(bytes.get(name), pins.get(worker));
+  for (const dependency of [worker, broker, desktop]) containsOnce(bytes.get(peer), pins.get(dependency));
+}
+
 // No paths from the plan are opened. The caller supplies both copies, the reviewed
 // manifest buffers and independent pins. This only compares disconnected builds.
 // The guest stages origin-guest.exe as weather-consent.exe after checking its bytes.
@@ -89,7 +142,7 @@ export function offlineSyntheticRequestPackages(ordered, cancellation, trustedTo
 export function offlineReservedRequestPackages(ordered, cancellation, trustedTools, reservations) {
   fields(reservations, ['ordered', 'cancellation']);
   const { ordered: first, cancellation: second } = reservations;
-  for (const item of [first, second]) fields(item, ['record', 'route']);
+  for (const item of [first, second]) fields(item, ['record', 'route', 'basis']);
   compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel',
     { reservation: first }, { reservation: second });
   return Object.freeze({ scope: 'offline-reserved-request-pair', ordered: ordered.trusted.plan,
@@ -97,7 +150,11 @@ export function offlineReservedRequestPackages(ordered, cancellation, trustedToo
     originalDecisionProven: false });
 }
 
-function reservedRequest(plan, { record, route }, pins, payload, origin, builds) {
+function reservedRequest(plan, { record, route, basis }, pins, payload, origin, builds) {
+  const [, , , engine, bridge, permit] = plan.basis;
+  const actual = requestBasis(payload.sha256, pins, engine.sha256, bridge.sha256, permit.sha256);
+  fields(basis, Object.keys(actual));
+  for (const key of Object.keys(actual)) check(basis[key] === actual[key]);
   const receipt = plan.requestReceipt;
   fields(receipt, ['define', 'manifest']);
   check(receipt.define === 'TAHTIAPURI_OFFLINE_REQUEST_RECEIPT');
@@ -248,9 +305,7 @@ function comparePackage(data, trusted, mode, trustedTools, { start, reservation 
     }
     const payload = attempt ? attemptPayloadCatalog(data.payload, trustedTools) : payloadCatalog(data.payload);
     check(payload.sha256 === trusted.payload && data.payload.build.sha256 === plan.manifest);
-    const { launcher } = JSON.parse(data.payload.build.bytes.toString('utf8'));
-    const app = JSON.parse(data.payload.pins.bytes.toString('utf8'));
-    const workerPin = app.files.find(file => file.path === 'native/weather/desktop-fmi-worker.exe');
+    const [launcher, workerPin] = catalogImages(data.payload);
     const reader = verified(data.reader, trusted.reader, 64 * 1024);
 
     fields(plan.files, members);
@@ -287,8 +342,7 @@ function comparePackage(data, trusted, mode, trustedTools, { start, reservation 
     fields(data.builds, [host, owner, worker, broker, peer]);
     const sources = new Map();
     for (const [name, ref] of [[host, supervisor], [owner, caller], [worker, engine], [broker, bridge], [peer, permit]]) {
-      const build = read(data.builds[name], ref.sha256);
-      check(build.schema === 1 && build.scope === 'compile-only' && build.file === name);
+      const build = buildReceipt(name, data.builds[name], ref.sha256);
       matches(name, build);
       if (reservation) sources.set(name, build.sourceFiles);
       if (name === owner || name === host) {
@@ -308,8 +362,8 @@ function comparePackage(data, trusted, mode, trustedTools, { start, reservation 
 
     // These are consistency checks on already pinned artifacts, never proof of
     // runtime behaviour. Avoid a circular dependency on the final package hash.
-    for (const name of [broker, desktop]) containsOnce(bytes.get(name), pins.get(worker));
-    for (const name of [peer, owner, host]) {
+    checkRoleImages(bytes, pins);
+    for (const name of [owner, host]) {
       for (const dependency of [worker, broker, desktop]) containsOnce(bytes.get(name), pins.get(dependency));
     }
     for (const name of [owner, host]) containsOnce(bytes.get(name), pins.get(peer));

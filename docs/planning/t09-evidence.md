@@ -1239,8 +1239,21 @@ onnistunutta luovutusta, joista yksi oli erillinen vertailutapaus.
 #### Normaalin sulun ja peruutuksen erilliset varaukset
 
 [Toimitusvertailun](../../tests/e2e/isolation/weather-offline-package.mjs)
+`offlineRequestBasis` laskee ennen kahta viimeistä koontia CPU-ajon
+toimitusluettelon. Se tarkistaa työpöytäkäynnistimen ja säätyöntekijän
+kopion sovelluksen tiedoista. Säätyöntekijällä, sen välittäjällä ja
+luvan omistajalla on lisäksi omat erikseen varmennetut koontikuitit.
+Kutsuja säilyttää kahdeksan tarkistetta luotetusti koontien yli.
+Niiden laskeminen jälkikäteen loppupaketista ei osoita jatkuvuutta.
+
+Arkistovertailu hyväksyi sarjojen 200, 201 ja 203 viisi alkuperäistä
+yhdistelmää. Säätyöntekijä oli sama kuin F:ssä. Kaikki viisi hylättiin,
+kun pelkkä toimitusluettelo vaihtui F:n luetteloon. Myös F:n luettelon
+ja käynnistimen yhdistäminen vanhoihin rooleihin hylättiin joka kerta.
+
 `offlineReservedRequestPackages` tarvitsee kummallekin yritykselle
-valmistelijalta erikseen tarkistetun varauksen. Se täsmäyttää
+omat ennakkotarkisteet ja valmistelijalta erikseen tarkistetun varauksen.
+Se täsmäyttää tarkisteet lopullisiin ohjelmiin ja koontikuitteihin sekä
 [koontiotsakkeen ja loppuluettelon](../../tests/e2e/isolation/weather-offline-build-review.mjs)
 toimitukseen. Sovellus ja lukija ovat yhteiset. Sama reitti on sallittu.
 Päätökset, kuittitunnisteet, yritykset ja vieraat erotetaan toisistaan.

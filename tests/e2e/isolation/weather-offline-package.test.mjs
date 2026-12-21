@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
 import { finalManifest, planHeader } from './weather-offline-build-review.mjs';
+import { attemptPayloadCatalog } from './weather-payload-catalog.mjs';
 import { verifySyntheticRequestEvidence } from './weather-payload-results.mjs';
-import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestPackages,
+import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestBasis, offlineRequestPackages,
   offlineReservedRequestPackages, offlineSyntheticRequestPackages, offlineWeatherPackage } from './weather-offline-package.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -91,19 +92,55 @@ test('synthetic start needs the independent grant, preparation, Windows route, s
   ]) rejectStart(syntheticOrdered(edit));
 });
 
+function basisInputs({ data: { payload, files, builds }, trusted }) {
+  const data = { payload, files: Object.fromEntries([desktop, worker, broker, peer].map(name => [name, files[name][0]])),
+    builds: Object.fromEntries([worker, broker, peer].map(name => [name, builds[name]])) };
+  return [data, { payload: trusted.payload, workerBuild: hash(builds[worker]), brokerBuild: hash(builds[broker]),
+    peerBuild: hash(builds[peer]) }, fixtureTools];
+}
+
+test('pre-build basis binds the delivered images, package and independent compile receipts', () => {
+  const [data, trusted] = basisInputs(requestFixture('ordered'));
+  const { files, builds } = data;
+  const basis = offlineRequestBasis(data, trusted, fixtureTools);
+  assert.deepEqual(basis, { ...trusted, desktop: hash(files[desktop]), worker: hash(files[worker]),
+    broker: hash(files[broker]), peer: hash(files[peer]) });
+  assert.ok(Object.isFrozen(basis));
+  const refuse = (input, pins = trusted, tools = fixtureTools) => assert.throws(
+    () => offlineRequestBasis(input, pins, tools), /^Error: Invalid offline weather package\.$/);
+  for (const key of Object.keys(trusted)) refuse(data, { ...trusted, [key]: hash('other') });
+  for (const name of Object.keys(files)) refuse({ ...data, files: { ...files, [name]: Buffer.from('other') } });
+  for (const name of Object.keys(builds)) {
+    refuse({ ...data, builds: { ...builds, [name]: builds[name === peer ? worker : peer] } });
+  }
+  refuse({ ...data, files: { ...files, [host]: files[desktop] } });
+  refuse(data, trusted, { ...fixtureTools, compilerSha256: hash('other') });
+  const malformed = Buffer.from('private parse error');
+  refuse({ ...data, builds: { ...builds, [peer]: malformed } }, { ...trusted, peerBuild: hash(malformed) });
+  // All role receipts and internal links match, but the application pins a different worker.
+  const { payload } = data;
+  const pins = JSON.parse(payload.pins.bytes), build = JSON.parse(payload.build.bytes);
+  pins.files[0].sha256 = hash('other worker');
+  payload.pins.bytes = Buffer.from(JSON.stringify(pins));
+  build.package.sha256 = payload.pins.sha256 = hash(payload.pins.bytes);
+  payload.build.bytes = Buffer.from(JSON.stringify(build));
+  payload.build.sha256 = hash(payload.build.bytes);
+  refuse(data, { ...trusted, payload: attemptPayloadCatalog(payload, fixtureTools).sha256 });
+});
+
 function reservedRequest(request, options = {}) {
+  const basis = offlineRequestBasis(...basisInputs(requestFixture(request, undefined, { model: options.model })));
   const first = request === 'ordered';
   const id = digit => digit.repeat(8) + '000040008000000000000000';
   const grant = options.grant ?? id(first ? '5' : '6');
   const identity = role => hash(request + role).slice(0, 48);
   const route = '67452301ab89de4c8fed0123456789ab';
-  let record, pins;
+  const pins = { attempt: options.attempt ?? id(first ? '1' : '2'), route, desktop: basis.desktop,
+    broker: basis.broker, worker: basis.worker, peer: basis.peer, payload: basis.payload };
+  const record = grant + (options.receipt ?? identity('receipt')) + pins.attempt + identity('origin') +
+    identity('journal') + route + pins.desktop + pins.broker + pins.worker + pins.peer + pins.payload;
   const input = fixture(({ raw, rows, plan }) => {
     if (raw) {
-      pins = { attempt: options.attempt ?? id(first ? '1' : '2'), route, desktop: hash(raw[desktop]),
-        broker: hash(raw[broker]), worker: hash(raw[worker]), peer: hash(raw[peer]), payload: raw[owner].toString().slice(-64) };
-      record = grant + (options.receipt ?? identity('receipt')) + pins.attempt + identity('origin') +
-        identity('journal') + route + pins.desktop + pins.broker + pins.worker + pins.peer + pins.payload;
       raw[owner] = Buffer.concat([raw[owner], Buffer.from(grant.repeat(options.embedded ?? 1))]);
       raw[host].write(hash(raw[owner]), 0, 'ascii');
     }
@@ -120,7 +157,7 @@ function reservedRequest(request, options = {}) {
       options.editPlan?.(plan);
     }
   }, { request, model: options.model });
-  return { input, reservation: { record, route } };
+  return { input, reservation: { record, route, basis } };
 }
 
 test('reserved requests share a delivery and may use the same route in distinct guests', () => {
@@ -134,6 +171,18 @@ test('reserved requests share a delivery and may use the same route in distinct 
     originalDecisionProven: false });
   assert.ok(Object.isFrozen(result));
   const invalid = /^Error: Invalid offline weather package\.$/;
+  const alternate = offlineRequestBasis(...basisInputs(requestFixture('ordered', undefined, { brokerText: 'other' })));
+  assert.equal(alternate.payload, a.basis.payload);
+  assert.notEqual(alternate.broker, a.basis.broker);
+  assert.throws(() => verify({ ...reservations, ordered: { ...a, basis: alternate } }), invalid);
+  for (const [role, item] of Object.entries(reservations)) {
+    const { record, route, basis } = item;
+    assert.throws(() => verify({ ...reservations, [role]: { record, route } }), invalid);
+    for (const key of Object.keys(basis)) {
+      const changed = { ...basis, [key]: hash('other') };
+      assert.throws(() => verify({ ...reservations, [role]: { record, route, basis: changed } }), invalid);
+    }
+  }
   assert.throws(() => offlineRequestPackages(ordered, cancellation, fixtureTools), invalid);
   assert.throws(() => offlineSyntheticRequestPackages(ordered, cancellation, fixtureTools, syntheticOrdered().start), invalid);
   const legacy = syntheticOrdered().ordered;
@@ -158,6 +207,8 @@ test('repinned packages require independent reservations, one owner header and e
   };
   for (const options of [{ grant: a.record.slice(0, 32) }, { receipt: a.record.slice(32, 80) },
     { attempt: a.record.slice(80, 112) }, { model: 'other' }, { embedded: 0 }, { embedded: 2 }]) rejectCancel(options);
+  // The peer is trial-specific, so pairwise comparisons alone cannot catch a rebuilt receipt.
+  rejectCancel({ editHeader(_, rows) { rows[peer].sourceFiles.push(ref('later input')); } });
   // One source entry cannot double as the recovery and reservation headers.
   let reservationDigest;
   rejectCancel({
