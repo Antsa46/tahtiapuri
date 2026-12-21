@@ -18,7 +18,9 @@ backend palautui ja vanha mallityötila jäi koskematta vertailukoonnissa.
 Tarkista erikseen [koonnin 199 sääkokeet](#koonnin-199-sääpyynnöt),
 [osakohtaiset estot](#osakohtaiset-estot), [kertakuitti ja Electron](#synteettinen-kertakuitti-ja-electron),
 [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus) ja
-[mallin verkkokokeen rajat](#mallin-verkkokokeen-rajat).
+[mallin verkkokokeen rajat](#mallin-verkkokokeen-rajat). Ennen uutta koontia
+vertaa [kertakuitin käyttöjärjestystä](#kertakuitin-ja-verkkolupien-järjestys)
+ja [isännän palautumisedellytyksiä](#palautuminen-ilman-alkuperäisiä-kahvoja).
 Katso myös [S3:n pysähtyminen ja palautumisen rajat](#omistajan-menetys) ja
 [S2:n käynnistyskokeet](#verkoton-käynnistys).
 Päätehtävässä #10 mallipainojen tiedostoehto säilyy hyväksyttynä.
@@ -1124,6 +1126,30 @@ toista käynnistystä. Koeohjain loi kuitin vasta koontien jälkeen.
 Siksi alkuperäisen päätöksen siirto koontien yli ja isännän palautuminen
 ovat edelleen avoinna. Ulkoyhteyttä ei käytetty.
 
+#### Kertakuitin ja verkkolupien järjestys
+
+Sarjan 203 yhdeksän tulostarkistetta, kolmen apuohjelman koontitiedot
+ja valitut lähdevedokset täsmäsivät. Sama yritys sisälsi kertakuitin
+kulutuksen ja odottavien sääroolien luvanvaihdon. Alkuperäisen pyynnön
+piti pysyä voimassa. Nimikyselyluvan piti poistua ennen ennustelupaa ja
+ennusteluvan ennen järjestettyä sulkua. Päätelmä perustuu onnistuneen
+ohjelmapolun pakollisiin tarkistuksiin. Erillistä tapahtumalokia ei
+kerätty. Vieraan paikallinen reitti ei osoita käyttöversion reittivalintaa.
+
+| Kohta | Kokeen näyttö | Ennen kenttäkäynnistystä vaadittava näyttö |
+| --- | --- | --- |
+| Varaus | Sarjassa 189 varaus säilyi kahden koonnin yli. Luettelo kattoi testi-ikkunan ajotiedostot. Sarjan 203 synteettinen kuitti syntyi koontien jälkeen. | Sido yksi alkuperäinen päätös ja yksi varattu kuitti samaan yritykseen, molempiin juuriin, reittiin, neljään ohjelmaan sekä koko toimituksen luetteloon ennen kahta viimeistä koontia. Vahvista lopulliset ohjelmat ennen luovutusta. |
+| Käyttö | Sarjassa 203 kuitti kului ennen pyytäjän käynnistystä. | Tarkista alkuperäinen pyytäjä ja koko toimitus ennen [kertakulutusta](../../tests/e2e/isolation/native/weather-field-approval.h). Vasta sen jälkeen voi aloittaa koetilin valmistelun. Myöhempi virhe ei palauta lupaa. |
+| Peruutus | [Sarjan 200 peruutus](#koonnin-199-sääpyynnöt) tapahtui ennen lähetysmerkkiä ilman verkkolupia. | Käytä erillistä verkotonta yritystä ja sen omaa hyväksyntää samalla sovelluspaketilla. Erota peruutus [viimeisen omistajan menetyksestä](#viimeisen-omistajan-menetys-koonnilla-199). |
+
+[Pakettivertailu](../../tests/e2e/isolation/weather-offline-package.mjs)
+hyväksyi sarjojen 200 ja 201 alkuperäiset parit. Kaikilla viidellä
+yrityksellä sarjoissa 200, 201 ja 203 oli sama toimitusluettelo. Silti
+vertailu hylkäsi sarjan 203 ja vanhan peruutuksen parina. Sarjan 203
+suunnitelma sisältää lisäksi `startReceipt`-tiedon. Tarkista kuitillinen
+versio omilla täsmällisillä ehdoillaan. Vanhan tarkistimen tulee edelleen
+hylätä `startReceipt`-kentän sisältävä suunnitelma.
+
 ### Mallikokeen hylkäys ja vieraskopion siivous
 
 Sarja 204 pysähtyi ensimmäiseen CPU-pyyntöön. Käyttöliittymä ilmoitti,
@@ -1168,7 +1194,25 @@ työntekijä pysähtyi. Kummankaan mallityöntekijän omaa IPv4- tai IPv6-estoa
 ei vahvistettu. [Verkkokokeen tulkinta](../experiments/windows-isolation-probe.md)
 säilyy ennallaan. Sarja 206 hylättiin. Koonti 199 säilyy vertailukohtana.
 
-Aidossa virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
+F:n CPU- ja CUDA-työntekijöissä sama lähde tarkistaa tiedostorajat
+ennen latausta. Koetilin neljä käyttöestoa mittasi toinen prosessi.
+Käynnistimen tarkistama AppContainer-tunniste ja koetilin käyttäjätunniste
+ovat eri asioita. Työntekijän käyttäjän vertaaminen itsenäisesti varmennettuun
+sääntöjen kohteeseen osoittaisi kohdistumisen vain tarkistushetkellä.
+
+Erota kummassakin ajotavassa alustus, socketin luonti ja yhteysyritys.
+[Alustusvirhe 10107](https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2)
+jättää verkkokokeen tekemättä. Sarjan 206 CPU-haara edellytti juuri tätä
+virhettä. CUDA-haaran ensimmäinen epäonnistuminen voi jättää toisen
+osoiteperheen kokeilematta. [Aiempi synteettinen koe](../experiments/etw-network-probe.md#synteettisen-natiivikokeen-hyväksyntänäyttö)
+erotteli jo socketin luontikiellon yhteysyrityksen estosta.
+
+Yhteysesto edellyttää samasta paketista ja yrityksestä tunnistettua
+työntekijää, toimivaa verrokkia sekä osoiteperheittäin yritykseen
+kohdistettua Windowsin estotapahtumaa tai varmennettua käyttöestoa.
+Kirjaa puuttuva vaihe avoimeksi. Älä lisää oikeuksia mittausta varten.
+
+Sarjan 206 virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
 ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
 onnistuivat molemmille käynnistyksille. Prosessiryhmät tyhjenivät. Kopio,
 profiili ja koetili poistuivat. Kuuntelijat, niiden omistaja, ohjausyhteys
@@ -1177,9 +1221,8 @@ siivouksen ja sovellustuloksen erottelun.
 
 ## Toimitus ja isännän palautuminen
 
-Riippumaton arvio vahvisti eron. S2:n ja S3:n kokeissa oli eri luettelo.
-Luvanvaihtokoe ei kuluttanut toimituksen kertakuittia. Sido varaus,
-kertakäyttö ja keskeytys samaan pakettiin ennen päätöstä. Isännällä
+S2:n ja S3:n kokeissa oli eri luettelo. Sido varaus, kertakäyttö ja
+keskeytys samaan pakettiin ennen päätöstä. Isännällä
 on vielä osoitettava hyväksynnän alkuperä, kertaluonteinen toimitus ja
 omistajuuden tarkistus alkuperäisten kahvojen menetyksen jälkeen.
 Vieraan hävittäminen ei ratkaise näitä ehtoja. S5 pysyy suljettuna.
@@ -1191,8 +1234,8 @@ ja tiedostoluettelot hylättiin molempiin suuntiin.
 kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
 Koesarjassa 200 kumpikaan ajo ei kuluttanut toimituksen kertakuittia.
 Sarja 201 osoitti omistajan menetyksen vaikutukset samalla luettelolla.
-[Sarja 203](#synteettinen-kertakuitti-ja-electron) yhdisti synteettisen
-kertakuitin ja sovelluksen. Säilytä epäonnistumisten aineisto. Arvioi
+[Sarja 203](#kertakuitin-ja-verkkolupien-järjestys) yhdisti synteettisen
+kertakuitin, sovelluksen ja luvanvaihdon. Säilytä epäonnistumisten aineisto. Arvioi
 erikseen alkuperäisen hyväksynnän lähde, sen säilyminen koontien yli
 sekä oikeus palauttaa tila alkuperäisten kahvojen menetyksen jälkeen.
 
