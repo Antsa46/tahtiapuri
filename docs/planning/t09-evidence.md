@@ -1222,17 +1222,44 @@ aloitusehtojen ja kuitin tarkistuksen jälkeen sekä lopuksi käyttömerkinnän
 kirjoituksen, tyhjennyksen ja takaisinluvun jälkeen. Vain onnistunut
 paluu sallii seuraavan vaiheen. Samaa käsittelyoliota voi käyttää kerran.
 
-[C++17-muistitestin](../../tests/e2e/isolation/native/weather-field-approval-test.cpp)
-kahdeksasta tapauksesta yhdessä käsittely eteni. Viidessä se pysähtyi
-ennen kirjoitusta. Takaisinluvun virhe ja pyytäjän menetys kirjoituksen
-jälkeen estivät etenemisen ja uuden käytön. Tavallinen ajo ja UBSan-ajo
-tuottivat saman tuloksen. Seitsemän aiempaa koonti- ja toimitusvertailun
-tulosta täsmäsi. Kaikki 26 virheellistä vertailusyötettä hylättiin.
+[C++17-muistitesti](../../tests/e2e/isolation/native/weather-field-approval-test.cpp)
+käy kahdella erillisellä päätöksellä läpi kahdeksan tapausta kummallakin.
+Kummassakin yksi pyyntö eteni ja viisi pysähtyi ennen kirjoitusta.
+Takaisinluvun virhe ja pyytäjän menetys kirjoituksen jälkeen estivät
+etenemisen ja uuden käytön. Pyytäjän tarkistuksen ja käyttömerkinnän
+välissä saapuva peruutus voi siis kuluttaa kuitin.
 
-Tulos koskee ohjelman suoritusjärjestystä muistissa. Pyytäjän tarkistus
-ja kirjoitus ovat eri vaiheita. Niiden välissä tapahtuva peruutus voi
-kuluttaa kuitin. Windows-kytkentä odottaa koetta. Sarjojen 200 ja 203
-tulokset sekä isännän palautumisen vaatimukset säilyvät ennallaan.
+[Valmistelu](../../tests/e2e/isolation/native/weather-field-approval-build.h)
+ja kulutus vaativat eri tarkisteet kuudelle ohjelmalle ja sovellusluettelolle.
+Testi tarkisti kaikki 21 paria myös silloin, kun sekä koonti että havainto
+sisälsivät saman virheen. Tavallinen ajo ja UBSan-ajo tuottivat samat
+tulokset. Koko peruskokeessa oli 1 659 odotettua hylkäystä ja kolme
+onnistunutta luovutusta, joista yksi oli erillinen vertailutapaus.
+
+#### Normaalin sulun ja peruutuksen erilliset varaukset
+
+[Toimitusvertailun](../../tests/e2e/isolation/weather-offline-package.mjs)
+`offlineReservedRequestPackages` tarvitsee kummallekin yritykselle
+valmistelijalta erikseen tarkistetun varauksen. Se täsmäyttää
+[koontiotsakkeen ja loppuluettelon](../../tests/e2e/isolation/weather-offline-build-review.mjs)
+toimitukseen. Sovellus ja lukija ovat yhteiset. Sama reitti on sallittu.
+Päätökset, kuittitunnisteet, yritykset ja vieraat erotetaan toisistaan.
+Palautuksen ja varauksen otsakkeilla on omat lähderivinsä.
+[Vertailutesti](../../tests/e2e/isolation/weather-offline-package.test.mjs)
+hylkäsi myös keskenään vaihdetut varaukset ja vanhan kuittimuodon.
+
+[Electronin pääprosessin IPC-komponentin](../../apps/desktop/src/main/packaged-desktop-admission.ts)
+[testissä](../../apps/desktop/src/main/packaged-desktop-admission.test.ts)
+saman kanavan peruutus saapui juuri ennen lähetyksen kuittausta tai heti
+sen jälkeen ennen odottavan kutsun jatkumista. Kummassakaan tapauksessa
+kutsuja ei saanut ennustetta. Omistaja sai yhden peruutusilmoituksen.
+Kaikki 74 komponenttitestiä läpäisivät.
+
+Näyttö koskee synteettisiä koontitietoja, muistia ja IPC-komponenttia.
+Windowsissa on vielä osoitettava alkuperäisten kahvojen säilyminen
+koontien yli, kummankin kuitin kulutus, peruutus ja siivous samalla
+sovellusversiolla. Sarjat 200 ja 203 säilyvät aiempina erillisinä kokeina.
+Isännän palautuminen on edelleen avoin.
 
 ### Mallikokeen hylkäys ja vieraskopion siivous
 

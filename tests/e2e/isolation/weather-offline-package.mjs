@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { finalManifest, planHeader } from './weather-offline-build-review.mjs';
 import { attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 
 const owner = 'origin-guest.exe', host = 'weather-field-host.exe', peer = 'account-field.exe';
@@ -77,10 +78,51 @@ export function offlineRequestPackages(ordered, cancellation, trustedTools) {
 // pins independently. Comparing two archived plans proves no launch or consumption.
 export function offlineSyntheticRequestPackages(ordered, cancellation, trustedTools, start) {
   fields(start, ['ids', 'idsSha256', 'grantId', 'fixtureSha256']);
-  compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel', start);
+  compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel', { start });
   return Object.freeze({ scope: 'offline-synthetic-request-pair', ordered: ordered.trusted.plan,
     cancellation: cancellation.trusted.plan, payload: ordered.trusted.payload, reader: ordered.trusted.reader,
     originalDecisionProven: false });
+}
+
+// Both records come from the independent preparer before either final image.
+// Matching a pair of builds cannot attest to open handles, publication or use.
+export function offlineReservedRequestPackages(ordered, cancellation, trustedTools, reservations) {
+  fields(reservations, ['ordered', 'cancellation']);
+  const { ordered: first, cancellation: second } = reservations;
+  for (const item of [first, second]) fields(item, ['record', 'route']);
+  compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel',
+    { reservation: first }, { reservation: second });
+  return Object.freeze({ scope: 'offline-reserved-request-pair', ordered: ordered.trusted.plan,
+    cancellation: cancellation.trusted.plan, payload: ordered.trusted.payload, reader: ordered.trusted.reader,
+    originalDecisionProven: false });
+}
+
+function reservedRequest(plan, { record, route }, pins, payload, origin, builds) {
+  const receipt = plan.requestReceipt;
+  fields(receipt, ['define', 'manifest']);
+  check(receipt.define === 'TAHTIAPURI_OFFLINE_REQUEST_RECEIPT');
+  const expected = { attempt: plan.attempt.replaceAll('-', ''), route, desktop: pins.get(desktop),
+    broker: pins.get(broker), worker: pins.get(worker), peer: pins.get(peer), payload: payload.sha256 };
+  const header = Buffer.from(planHeader(record, expected));
+  const digest = hash(header);
+  check(digest !== (plan.heldForecast ?? plan.cancelReply).recoveryHeader);
+  check(receipt.manifest === finalManifest(record, expected, pins.get(owner), pins.get(host)));
+  // Only the owner consumes the reservation. The host already pins that owner.
+  for (const [image, sources] of builds) {
+    const matches = sources.filter(row => row.sha256 === digest ||
+      /(?:^|[\\/])weather-offline-s2-plan\.h$/i.test(row.path));
+    check(matches.length === (image === owner ? 1 : 0));
+    if (image === owner) {
+      const [row] = matches;
+      fields(row, ['path', 'bytes', 'sha256']);
+      // The build directory varies. This is a relative source label, never opened.
+      check(row.sha256 === digest && row.bytes === header.length && typeof row.path === 'string' &&
+        /^(?:(?!\.{1,2}\/)[a-zA-Z0-9_.-]+\/)*weather-offline-s2-plan\.h$/.test(row.path));
+    }
+  }
+  const grant = record.slice(0, 32);
+  containsOnce(origin, grant);
+  return [grant, record.slice(32, 80)];
 }
 
 function syntheticStart(plan, start, pins, payload, origin) {
@@ -125,12 +167,13 @@ export function offlineAttemptOwnerPackages(control, interruption, trustedTools)
     retainedReader: interruption.trusted.retainedReader, payload: control.trusted.payload });
 }
 
-function compareAttemptPair(first, second, trustedTools, firstMode, secondMode, start) {
+function compareAttemptPair(first, second, trustedTools, firstMode, secondMode, firstReceipt, secondReceipt) {
   for (const input of [first, second]) fields(input, ['data', 'trusted']);
-  const a = comparePackage(first.data, first.trusted, firstMode, trustedTools, start);
-  const b = comparePackage(second.data, second.trusted, secondMode, trustedTools);
+  const a = comparePackage(first.data, first.trusted, firstMode, trustedTools, firstReceipt);
+  const b = comparePackage(second.data, second.trusted, secondMode, trustedTools, secondReceipt);
   const ids = [a.plan.attempt, a.plan.sandboxId, b.plan.attempt, b.plan.sandboxId].map(id => id.replaceAll('-', ''));
-  check(new Set([...ids, ...a.startIds]).size === ids.length + a.startIds.length);
+  ids.push(...a.startIds, ...b.startIds);
+  check(new Set(ids).size === ids.length && a.plan.manifest === b.plan.manifest);
   check(a.payload.sha256 === b.payload.sha256 && first.trusted.reader === second.trusted.reader &&
     a.held.completionInput === b.held.completionInput && a.held.peerReceipt !== b.held.peerReceipt &&
     a.held.recoveryHeader !== b.held.recoveryHeader);
@@ -144,10 +187,10 @@ function compareAttemptPair(first, second, trustedTools, firstMode, secondMode, 
   for (const index of [3, 4]) check(a.plan.basis[index].sha256 === b.plan.basis[index].sha256);
 }
 
-function attemptBranch(plan, mode, start) {
+function attemptBranch(plan, mode, receipt) {
   const key = mode === 'cancel' ? 'cancelReply' : 'heldForecast';
   fields(plan, ['scope', 'network', key, 'control', 'basis', 'attempt', 'sandboxId', 'manifest',
-    'supervisor', 'arguments', 'files', 'guest', 'host', 'sourceSet', 'preparation', ...(start ? ['startReceipt'] : [])]);
+    'supervisor', 'arguments', 'files', 'guest', 'host', 'sourceSet', 'preparation', ...receipt]);
   check(plan.scope === 'disconnected-sandbox-only' && plan.network === false && plan.supervisor === 'monitor-v1' &&
     Array.isArray(plan.arguments) && plan.arguments.length === 6);
   for (const id of [plan.attempt, plan.sandboxId]) {
@@ -172,7 +215,7 @@ function attemptBranch(plan, mode, start) {
   return branch;
 }
 
-function comparePackage(data, trusted, mode, trustedTools, start) {
+function comparePackage(data, trusted, mode, trustedTools, { start, reservation } = {}) {
   try {
     const active = mode === 'interruption' || mode === 'before-ack';
     const attempt = mode !== 'control' && mode !== 'interruption';
@@ -183,7 +226,8 @@ function comparePackage(data, trusted, mode, trustedTools, start) {
     fields(trusted, keys);
     fields(data, ['plan', 'payload', 'reader', 'files', 'builds', 'proof']);
     const plan = read(data.plan, trusted.plan, true);
-    const held = attempt ? attemptBranch(plan, mode, start) : plan.heldForecast;
+    const receiptFields = reservation ? ['requestReceipt'] : start ? ['startReceipt'] : [];
+    const held = attempt ? attemptBranch(plan, mode, receiptFields) : plan.heldForecast;
     check(Object.hasOwn(held, 'retainedReader') === retained);
     if (retained) {
       check(typeof trusted.retainedReader === 'string' && /^[a-f0-9]{64}$/.test(trusted.retainedReader) &&
@@ -241,10 +285,12 @@ function comparePackage(data, trusted, mode, trustedTools, start) {
     check(plan.arguments[1] === pins.get(host) && plan.arguments[2] === supervisor.sha256 &&
       plan.arguments[3] === receipt.sha256 && held.peerReceipt === chain.peer.sha256);
     fields(data.builds, [host, owner, worker, broker, peer]);
+    const sources = new Map();
     for (const [name, ref] of [[host, supervisor], [owner, caller], [worker, engine], [broker, bridge], [peer, permit]]) {
       const build = read(data.builds[name], ref.sha256);
       check(build.schema === 1 && build.scope === 'compile-only' && build.file === name);
       matches(name, build);
+      if (reservation) sources.set(name, build.sourceFiles);
       if (name === owner || name === host) {
         const input = name === owner ? held.recoveryHeader : chain.header.sha256;
         check(typeof input === 'string' && /^[a-f0-9]{64}$/.test(input) &&
@@ -271,7 +317,8 @@ function comparePackage(data, trusted, mode, trustedTools, start) {
     containsOnce(bytes.get(host), pins.get(owner));
     containsOnce(bytes.get(host), reader);
     if (attempt) {
-      const startIds = start ? syntheticStart(plan, start, pins, payload, bytes.get(owner)) : [];
+      const startIds = reservation ? reservedRequest(plan, reservation, pins, payload, bytes.get(owner), sources)
+        : start ? syntheticStart(plan, start, pins, payload, bytes.get(owner)) : [];
       return { plan, held, pins, payload, startIds };
     }
     const transcript = createHash('sha256').update('tahtiapuri-offline-package-v1\n');

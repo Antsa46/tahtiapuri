@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
+import { finalManifest, planHeader } from './weather-offline-build-review.mjs';
 import { verifySyntheticRequestEvidence } from './weather-payload-results.mjs';
 import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestPackages,
-  offlineSyntheticRequestPackages, offlineWeatherPackage } from './weather-offline-package.mjs';
+  offlineReservedRequestPackages, offlineSyntheticRequestPackages, offlineWeatherPackage } from './weather-offline-package.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const ref = value => ({ sha256: hash(value) });
@@ -88,6 +89,99 @@ test('synthetic start needs the independent grant, preparation, Windows route, s
       r.manifest = r.manifest.slice(0, i) + (r.manifest[i] === 'a' ? 'b' : 'a') + r.manifest.slice(i + 1);
     }),
   ]) rejectStart(syntheticOrdered(edit));
+});
+
+function reservedRequest(request, options = {}) {
+  const first = request === 'ordered';
+  const id = digit => digit.repeat(8) + '000040008000000000000000';
+  const grant = options.grant ?? id(first ? '5' : '6');
+  const identity = role => hash(request + role).slice(0, 48);
+  const route = '67452301ab89de4c8fed0123456789ab';
+  let record, pins;
+  const input = fixture(({ raw, rows, plan }) => {
+    if (raw) {
+      pins = { attempt: options.attempt ?? id(first ? '1' : '2'), route, desktop: hash(raw[desktop]),
+        broker: hash(raw[broker]), worker: hash(raw[worker]), peer: hash(raw[peer]), payload: raw[owner].toString().slice(-64) };
+      record = grant + (options.receipt ?? identity('receipt')) + pins.attempt + identity('origin') +
+        identity('journal') + route + pins.desktop + pins.broker + pins.worker + pins.peer + pins.payload;
+      raw[owner] = Buffer.concat([raw[owner], Buffer.from(grant.repeat(options.embedded ?? 1))]);
+      raw[host].write(hash(raw[owner]), 0, 'ascii');
+    }
+    if (rows) {
+      const header = Buffer.from(planHeader(record, pins));
+      const source = { path: 'trial/weather-offline-s2-plan.h', bytes: header.length, ...ref(header) };
+      rows[owner].sourceFiles.push(source);
+      options.editHeader?.(source, rows);
+    }
+    if (plan) {
+      plan.attempt = pins.attempt.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5');
+      plan.requestReceipt = { define: 'TAHTIAPURI_OFFLINE_REQUEST_RECEIPT',
+        manifest: finalManifest(record, pins, plan.files[owner][0].sha256, plan.files[host][0].sha256) };
+      options.editPlan?.(plan);
+    }
+  }, { request, model: options.model });
+  return { input, reservation: { record, route } };
+}
+
+test('reserved requests share a delivery and may use the same route in distinct guests', () => {
+  const { input: ordered, reservation: a } = reservedRequest('ordered');
+  const { input: cancellation, reservation: b } = reservedRequest('cancel');
+  const reservations = { ordered: a, cancellation: b };
+  const verify = pins => offlineReservedRequestPackages(ordered, cancellation, fixtureTools, pins);
+  const result = verify(reservations);
+  assert.deepEqual(result, { scope: 'offline-reserved-request-pair', ordered: ordered.trusted.plan,
+    cancellation: cancellation.trusted.plan, reader: ordered.trusted.reader, payload: ordered.trusted.payload,
+    originalDecisionProven: false });
+  assert.ok(Object.isFrozen(result));
+  const invalid = /^Error: Invalid offline weather package\.$/;
+  assert.throws(() => offlineRequestPackages(ordered, cancellation, fixtureTools), invalid);
+  assert.throws(() => offlineSyntheticRequestPackages(ordered, cancellation, fixtureTools, syntheticOrdered().start), invalid);
+  const legacy = syntheticOrdered().ordered;
+  assert.throws(() => offlineReservedRequestPackages(legacy, cancellation, fixtureTools, reservations), invalid);
+  assert.throws(() => offlineReservedRequestPackages(ordered, requestFixture('cancel'), fixtureTools, reservations), invalid);
+  assert.throws(() => offlineReservedRequestPackages(cancellation, ordered, fixtureTools, reservations), invalid);
+  assert.throws(() => offlineReservedRequestPackages(ordered, ordered, fixtureTools, reservations), invalid);
+  for (const pins of [undefined, { ordered: a }, { ordered: b, cancellation: a }, { ordered: a, cancellation: a },
+    { ...reservations, ordered: { ...a, record: a.record.slice(1) } },
+    { ...reservations, cancellation: { ...b, route: '0123456789ab4cde8fed0123456789ab' } }])
+    assert.throws(() => verify(pins), invalid);
+});
+
+test('repinned packages require independent reservations, one owner header and exact final manifests', () => {
+  const { input: ordered, reservation: a } = reservedRequest('ordered');
+  const first = JSON.parse(ordered.data.plan);
+  const header = JSON.parse(ordered.data.builds[owner]).sourceFiles.at(-1);
+  const rejectCancel = options => {
+    const { input, reservation } = reservedRequest('cancel', options);
+    assert.throws(() => offlineReservedRequestPackages(ordered, input, fixtureTools,
+      { ordered: a, cancellation: reservation }), /^Error: Invalid offline weather package\.$/);
+  };
+  for (const options of [{ grant: a.record.slice(0, 32) }, { receipt: a.record.slice(32, 80) },
+    { attempt: a.record.slice(80, 112) }, { model: 'other' }, { embedded: 0 }, { embedded: 2 }]) rejectCancel(options);
+  // One source entry cannot double as the recovery and reservation headers.
+  let reservationDigest;
+  rejectCancel({
+    editHeader(source, rows) {
+      reservationDigest = source.sha256;
+      rows[owner].sourceFiles = [source];
+    },
+    editPlan(plan) { plan.cancelReply.recoveryHeader = reservationDigest; },
+  });
+  for (const editHeader of [
+    (s, rows) => { rows[owner].sourceFiles.pop(); }, s => Object.assign(s, header),
+    s => { s.bytes++; }, s => { s.path = 'trial/other.h'; }, s => { s.extra = true; },
+    s => { s.path = '../weather-offline-s2-plan.h'; },
+    ...[owner, host, peer, worker, broker].map(name => (s, rows) => rows[name].sourceFiles.push(s)),
+  ]) rejectCancel({ editHeader });
+  for (const editPlan of [
+    p => { p.sandboxId = first.sandboxId; }, p => { delete p.requestReceipt; },
+    p => { p.startReceipt = p.requestReceipt; }, p => { p.requestReceipt.extra = true; },
+    p => { p.requestReceipt.define = 'other'; }, p => { p.requestReceipt.manifest = first.requestReceipt.manifest; },
+    ...[0, 32, 64, 128, 192, 256, 320, 384, 448].map(i => p => {
+      const value = p.requestReceipt.manifest;
+      p.requestReceipt.manifest = value.slice(0, i) + (value[i] === 'a' ? 'b' : 'a') + value.slice(i + 1);
+    }),
+  ]) rejectCancel({ editPlan });
 });
 
 function requestEvidence({ data: { plan: inputs } }, startedMs, change = {}) {

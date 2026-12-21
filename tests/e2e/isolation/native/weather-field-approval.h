@@ -1,4 +1,5 @@
 #pragma once
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -42,22 +43,39 @@ inline bool identity(std::string_view id) {
     return id.size()==48 && value(id.substr(0,16),16) && value(id.substr(16),32);
 }
 
-inline void validatePlan(const BuildPlan& b) {
+// Preparation and consumption must agree, including when a compiled plan
+// and the observed files contain the same repeated role.
+inline void validateImages(std::initializer_list<std::string_view> parts) {
+    for (auto i=parts.begin();i!=parts.end();++i) {
+        if (!value(*i,64)) throw std::runtime_error("approval-image");
+        for (auto j=parts.begin();j!=i;++j)
+            if (*i==*j) throw std::runtime_error("approval-duplicate-image");
+    }
+}
+
+inline void validateIdentity(const BuildPlan& b) {
     const auto& grant=b.grant;
     if (!uuid(grant.id) || !uuid(b.attempt) || grant.id==b.attempt || !value(b.route,32) ||
         !identity(grant.receiptIdentity) || !identity(b.originRoot) || !identity(b.journalRoot) ||
         b.originRoot==b.journalRoot || b.originRoot==grant.receiptIdentity ||
         b.journalRoot==grant.receiptIdentity)
         throw std::runtime_error("approval-identity");
-    for (const auto* digest : {&b.desktop,&b.broker,&b.worker,&b.peer,&b.payload})
-        if (!value(*digest,64)) throw std::runtime_error("approval-image");
+}
+
+inline void validatePlan(const BuildPlan& b) {
+    validateIdentity(b);
+    validateImages({b.desktop,b.broker,b.worker,b.peer,b.payload});
+}
+
+inline void validateFinals(const BuildPlan& b,const Images& images) {
+    validateIdentity(b);
+    validateImages({images.launcher,images.host,b.desktop,b.broker,b.worker,b.peer,b.payload});
 }
 
 // A single canonical representation, compared as bytes. Never interpret
 // any data read from the receipt as a name, path or request parameter.
 inline std::string expected(const BuildPlan& b,const Images& images) {
-    validatePlan(b);
-    if (!value(images.launcher,64) || !value(images.host,64)) throw std::runtime_error("approval-image");
+    validateFinals(b,images);
     const auto& grant=b.grant;
     auto result="tahtiapuri-weather-once-v1\n"+grant.id+"\n"+grant.receiptIdentity+"\n"+
         b.attempt+"\n"+b.originRoot+"\n"+b.journalRoot+"\n"+b.route+"\n";

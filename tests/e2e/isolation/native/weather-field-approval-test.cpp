@@ -1,5 +1,6 @@
 // Portable disconnected protocol tests. No Windows file, token, process or network.
 #include "weather-field-approval-build.h"
+#include <array>
 #include <iostream>
 #include <type_traits>
 
@@ -114,7 +115,7 @@ void preparation() {
         reject(plan,{changed.launcher,changed.host},changed);
     }
 }
-void interruption() {
+unsigned interruption() {
     Disk d;
     {
         Exclusive first(d,grant);
@@ -140,9 +141,10 @@ void interruption() {
     changed.attempt[0]='3';
     refuses([&]{ attempt(ok,grant,changed); });
     check(ok.releases==1 && ok.writes==1 && !ok.locked);
+    return ok.releases;
 }
 // Use the owner's actual admission order without a process, clock or filesystem.
-void requestAdmission(const Binding& binding,const string& receipt) {
+unsigned requestAdmission(const Grant& decision,const Binding& binding,const string& receipt) {
     enum class Stop { payload,request,start,changed,lateCancel,readback,after,none };
     struct Case { Stop stop; unsigned checks,starts,reads; };
     constexpr Case cases[] = {
@@ -150,9 +152,11 @@ void requestAdmission(const Binding& binding,const string& receipt) {
         {Stop::changed,1,1,2}, {Stop::lateCancel,2,1,2}, {Stop::readback,2,1,3},
         {Stop::after,3,1,3}, {Stop::none,3,1,3}
     };
+    unsigned releases=0;
     for (const auto& test : cases) {
         const auto stop=test.stop;
         Disk d;
+        d.id=decision.receiptIdentity;
         d.bytes=receipt;
         struct Payload {
             Stop stop;
@@ -164,8 +168,8 @@ void requestAdmission(const Binding& binding,const string& receipt) {
         } payload{stop};
         unsigned checks=0,starts=0;
         {
-            Exclusive file(d,grant);
-            Gate gate(file,grant,binding);
+            Exclusive file(d,decision);
+            Gate gate(file,decision,binding);
             const auto run=[&] {
                 gate.consumeForRequest(payload,[&] {
                     ++checks;
@@ -193,11 +197,45 @@ void requestAdmission(const Binding& binding,const string& receipt) {
         const bool spent=stop==Stop::readback || stop==Stop::after || stop==Stop::none;
         check(!d.locked && d.durable==spent && d.writes==(spent ? 1u : 0u));
         check(d.releases==(stop==Stop::none ? 1u : 0u));
+        releases+=d.releases;
         if (spent) {
             check(d.bytes==receipt+"spent\n");
-            refuses([&]{ attempt(d,grant,binding); });
+            refuses([&]{ attempt(d,decision,binding); });
         } else if (stop!=Stop::changed) check(d.bytes==receipt);
     }
+    check(releases==1);
+    return releases;
+}
+// Shared application, independent decisions and trial-specific helpers.
+// Neither the other receipt nor the other plan can confirm this attempt.
+unsigned separateRequests() {
+    const Grant other{"3456789abcde4fab8123456789abcdef",string(48,'c')};
+    auto cancel=pins;
+    cancel.attempt="456789abcdef40128123456789abcdef";
+    cancel.originRoot=string(48,'d');
+    cancel.journalRoot=string(48,'e');
+    cancel.route=string(32,'f');
+    cancel.launcher=string(64,'1');
+    cancel.host=string(64,'2');
+    cancel.peer=string(64,'3');
+    const auto verify=[](const Grant& g,const Binding& bound,const Grant& otherGrant,const Binding& otherBinding) {
+        const auto plan=planFor(g,bound);
+        BuildReview review(plan);
+        const auto bytes=review.finish(plan,manifestFor(plan,{bound.launcher,bound.host}),bound);
+        const auto decision=checkBuild(plan,bound);
+        refuses([&]{ checkBuild(plan,otherBinding); });
+        Disk wrong;
+        wrong.id=decision.receiptIdentity;
+        wrong.bytes=expected(otherGrant,otherBinding);
+        refuses([&]{ attempt(wrong,decision,bound); });
+        wrong.bytes=bytes;
+        refuses([&]{ attempt(wrong,otherGrant,otherBinding); });
+        refuses([&]{ attempt(wrong,decision,otherBinding); });
+        check(!wrong.locked && !wrong.writes && !wrong.releases && wrong.bytes==bytes);
+        return requestAdmission(decision,bound,bytes);
+    };
+    const auto ordered=verify(grant,pins,other,cancel);
+    return ordered+verify(other,cancel,grant,pins);
 }
 void faults() {
     for (auto fault : {Fault::read,Fault::append,Fault::shortWrite,Fault::flush,Fault::readback}) {
@@ -423,7 +461,7 @@ void holdBuild() {
     const auto receipt=review.finish(plan,manifest,observed);
     check(receipt==expected(grant,observed));
     // Exercise the reviewed binding in independent, in-memory request scenarios.
-    requestAdmission(observed,receipt);
+    requestAdmission(checkBuild(plan,observed),observed,receipt);
     std::cout<<"reviewed once\n";
 }
 
@@ -479,6 +517,18 @@ void buildChecks() {
     reject(plan,manifest.substr(0,128)+doubled.host+manifest.substr(192),doubled);
     doubled.host=pins.worker;
     reject(plan,manifest.substr(0,128)+doubled.host+manifest.substr(192),doubled);
+    // At admission the observed values may agree with the compiled plan.
+    // Reject every duplicate even in that case, before reading the receipt.
+    constexpr auto roles=std::array{&Binding::launcher,&Binding::host,&Binding::desktop,
+        &Binding::broker,&Binding::worker,&Binding::peer,&Binding::payload};
+    for (size_t i=0;i<roles.size();++i) for (size_t j=0;j<i;++j) {
+        auto same=pins;
+        same.*roles[i]=same.*roles[j];
+        refuses([&]{ checkBuild(planFor(grant,same),same); });
+        Disk untouched;
+        refuses([&]{ attempt(untouched,grant,same); });
+        check(!untouched.reads && !untouched.writes && !untouched.releases && !untouched.locked);
+    }
     std::cout<<"prebuild review passed, refusals "<<refusals<<"\n";
 }
 } // namespace
@@ -510,10 +560,10 @@ int main(int argc,char** argv) {
     }
     if (argc!=1) return 2;
     preparation();
-    interruption();
-    requestAdmission(pins,ready);
+    const auto control=interruption();
+    const auto requests=separateRequests();
     faults();
     mismatch();
     std::cout<<"field approval protocol passed, ready bytes "<<ready.size()
-             <<", refusals "<<refusals<<", successful releases 2\n";
+             <<", refusals "<<refusals<<", successful releases "<<control+requests<<"\n";
 }
