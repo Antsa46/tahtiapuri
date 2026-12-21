@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { generateRuntimePins, NODE, RUNTIME_PATHS, runtimeManifestBytes } from '../../../scripts/native/collect-backend-runtime.mjs';
 import { composeWorkerProof } from './worker-proof-entry.mjs';
 import { attemptCudaPayloadCatalog, attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
-import { attemptApplication, offlineApplication, originalWorkerApplication, originalPeerComparison } from './weather-offline-application.mjs';
+import { attemptApplication, attemptCompilerInputs, offlineApplication, originalWorkerApplication, originalPeerComparison } from './weather-offline-application.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
 const json = value => Buffer.from(JSON.stringify(value));
@@ -113,6 +114,72 @@ function attemptFixture(edit) {
     cudaCatalog: attemptCudaPayloadCatalog(data.payload, tools).sha256 });
   return { data, trusted, tools };
 }
+
+function compilerFixture() {
+  const root = 'X:\\test builds\\desktop-app-' + '7'.repeat(32);
+  const compilerInclude = 'X:\\Compiler\\MSVC\\12.3.45678\\include';
+  const sdkInclude = 'X:\\SDK\\Include\\10.1.23456.7';
+  const main = 'apps/desktop/native/desktop-launcher.cpp';
+  const files = { [main]: hash('cpp'), 'packages/native/common.h': hash('common') };
+  const source = hash(Object.entries(files).map(([k, v]) => v + '  ' + k + '\n').join(''));
+  const manifest = { schema: 1, protocol: 2, node: NODE, files: RUNTIME_PATHS.map(path => ({
+    path, sha256: path === 'node.exe' ? NODE.executableSha256 : hash(path), bytes: 1 })) };
+  const backendManifest = runtimeManifestBytes(manifest);
+  const prefix = 'native/backend/package/';
+  const { data, tools } = attemptFixture((role, list) => {
+    if (role !== 'files') return;
+    const rows = list.filter(f => !f.path.startsWith(prefix));
+    list.splice(0, list.length, ...rows, ...manifest.files.map(f => ({ ...f, path: prefix + f.path })),
+      file(prefix + 'runtime-manifest.json', backendManifest));
+  });
+  const payload = data.payload;
+  const app = JSON.parse(payload.build.bytes);
+  payload.build = input(json({ ...app, sourceApprovalSha256: source }));
+  const report = { Version: '1.2', Data: {
+    Source: root + '\\work\\source\\' + main.replaceAll('/', '\\'), ProvidedModule: '',
+    Includes: [root + '\\work\\source\\packages\\native\\common.h', root + '\\include\\desktop-launcher-pins.h',
+      root + '\\include\\backend-runtime-pins.h', compilerInclude + '\\vector', sdkInclude + '\\um\\Windows.h',
+      compilerInclude + '\\vector'], ImportedModules: [], ImportedHeaderUnits: [] } };
+  const inputs = { sources: json({ approvalSha256: source, files }), header: data.header, backendManifest,
+    backendHeader: Buffer.from(generateRuntimePins(manifest)), dependencies: Buffer.from(JSON.stringify(report, null, 4)) };
+  return { payload, tools, reference: { root, compilerInclude, sdkInclude, source }, inputs, report };
+}
+
+test('compiler readback matches both headers and all native inputs without exposing local paths', () => {
+  const { payload, tools, reference, inputs, report } = compilerFixture();
+  const expected = { build: 'desktop-app-' + '7'.repeat(32), launcherHeaderSha256: hash(inputs.header),
+    backendHeaderSha256: hash(inputs.backendHeader), dependenciesSha256: hash(inputs.dependencies) };
+  assert.deepEqual(attemptCompilerInputs(payload, tools, reference, inputs), expected);
+  report.Data.Includes = report.Data.Includes.map(x => x.toLowerCase());
+  const dependencies = Buffer.from(JSON.stringify(report, null, 4).replaceAll('\n', '\r\n'));
+  assert.deepEqual(attemptCompilerInputs(payload, tools, reference, { ...inputs, dependencies }),
+    { ...expected, dependenciesSha256: hash(dependencies) });
+});
+
+test('compiler readback rejects a mixed build, another source, missing or ambiguous dependencies', () => {
+  const { payload, tools, reference, inputs, report } = compilerFixture();
+  const reject = (patch, ref = reference) =>
+    assert.throws(() => attemptCompilerInputs(payload, tools, ref, { ...inputs, ...patch }), expected);
+  for (const key of Object.keys(inputs)) reject({ [key]: inputs[key].subarray(1) });
+  for (const key of Object.keys(reference)) reject({}, { ...reference, [key]: reference[key] + 'x' });
+  for (const edit of [
+    d => { d.Source += '.other'; }, d => d.Includes.shift(), d => d.Includes.splice(2, 1),
+    d => d.Includes.push(d.Includes[1].toUpperCase()), d => d.Includes.push(d.Includes[0]),
+    d => d.Includes.push(reference.compilerInclude + '\\desktop-launcher-pins.h'),
+    d => d.Includes.push(reference.sdkInclude + '\\um\\..\\other.h'),
+    d => d.Includes.push(reference.sdkInclude + '\\um2\\other.h'), d => d.Includes.push('other.h'),
+    d => d.Includes.push(reference.root + '\\extra.h'), d => d.ImportedModules.push('unknown'),
+    d => { d.ProvidedModule = 'unlisted'; }, d => { d.extra = true; },
+  ]) {
+    const changed = structuredClone(report);
+    edit(changed.Data);
+    reject({ dependencies: Buffer.from(JSON.stringify(changed, null, 4)) });
+  }
+  reject({ dependencies: Buffer.from(inputs.dependencies.toString().replace('"Data":', '"Data": {}, "Data":')) });
+  const sources = JSON.parse(inputs.sources);
+  sources.files['packages/native/common.h'] = hash('another');
+  reject({ sources: json(sources) });
+});
 
 test('compile-only comparison binds both delivery modes and cannot substitute for either worker proof', () => {
   const { data, trusted, tools } = attemptFixture();

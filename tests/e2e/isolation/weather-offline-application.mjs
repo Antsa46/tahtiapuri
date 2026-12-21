@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { win32 } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { generateRuntimePins, runtimeManifestBytes } from '../../../scripts/native/collect-backend-runtime.mjs';
 import { attemptCudaPayloadCatalog, attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 import { composeWorkerProof } from './worker-proof-entry.mjs';
 
@@ -42,6 +44,101 @@ function launcherHeader(files, sdk) {
   const cudaRows = files.filter(row => row.path.startsWith('native/model-cuda/bin/') && row.path.endsWith('.dll'));
   return Buffer.from('#pragma once\nnamespace desktop_launcher {\n' + table('packagePins', files) +
     table('ordinarySdkPins', sdk.files) + table('cudaLibraryPins', cudaRows) + '}');
+}
+
+// Check the private compiler report against the independently selected build
+// and tool roots. Never resolve a path from the report or export a local path.
+function directory(path) {
+  check(typeof path === 'string' && /^[a-z]:\\/i.test(path) && win32.normalize(path) === path &&
+    path.slice(3).split('\\').every(part => part && !/[. ]$|[<>:"|?*\x00-\x1f]/.test(part)));
+  return path.toLowerCase();
+}
+
+function checkIncludes(bytes, reference, tools, sources) {
+  check(Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= 2 ** 21);
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const report = JSON.parse(raw);
+  // MSVC 1.2 writes pretty JSON. Round-trip to exclude duplicate keys
+  // without deleting spaces inside legitimate Windows paths.
+  check(JSON.stringify(report, null, 4) === raw.replaceAll('\r\n', '\n'));
+  fields(report, 'Version Data');
+  const data = report.Data;
+  fields(data, 'Source ProvidedModule Includes ImportedModules ImportedHeaderUnits');
+  check(report.Version === '1.2' && data.ProvidedModule === '' &&
+    isDeepStrictEqual(data.ImportedModules, []) && isDeepStrictEqual(data.ImportedHeaderUnits, []) &&
+    Array.isArray(data.Includes) && data.Includes.length <= 8192);
+
+  const root = directory(reference.root);
+  const build = win32.basename(reference.root);
+  const vc = directory(reference.compilerInclude);
+  const sdk = directory(reference.sdkInclude);
+  check(/^desktop-app-[a-f0-9]{32}$/.test(build) &&
+    vc.endsWith('\\msvc\\' + tools.compilerVersion + '\\include') && sdk.endsWith('\\include\\' + tools.sdkVersion));
+  const system = [vc, ...['ucrt', 'um', 'shared'].map(name => sdk + '\\' + name)];
+  const main = 'apps/desktop/native/desktop-launcher.cpp';
+  const base = root + '\\work\\source\\';
+  check(typeof data.Source === 'string' && data.Source.toLowerCase() === base + main.replaceAll('/', '\\'));
+  const generated = ['desktop-launcher-pins.h', 'backend-runtime-pins.h'];
+  const pending = new Set(generated.map(name => root + '\\include\\' + name));
+  const native = sources.filter(name => /\.(cpp|h)$/.test(name));
+  check(native.includes(main) && native.length > 1);
+  for (const name of native) {
+    if (name === main) continue;
+    const path = base + name.toLowerCase().replaceAll('/', '\\');
+    check(name.endsWith('.h') && !pending.has(path) && !generated.includes(win32.basename(path)));
+    pending.add(path);
+  }
+  for (const include of data.Includes) {
+    check(typeof include === 'string');
+    const path = include.toLowerCase();
+    if (pending.delete(path)) continue;
+    check(!generated.includes(win32.basename(path)) && system.some(parent => {
+      if (!path.startsWith(parent + '\\')) return false;
+      return path.slice(parent.length + 1).split('\\').every(name => /^[a-z0-9_][a-z0-9_.-]*$/.test(name) && !name.endsWith('.'));
+    }));
+  }
+  check(pending.size === 0);
+  return build;
+}
+
+// The declaring source digest comes from the approved list, not the report.
+// A successful comparison is not proof of process execution or authorization.
+export function attemptCompilerInputs(payload, tools, reference, inputs) {
+  try {
+    fields(reference, 'root compilerInclude sdkInclude source');
+    fields(inputs, 'sources header backendManifest backendHeader dependencies');
+    attemptPayloadCatalog(payload, tools);
+    const app = decode(payload.build.bytes, true);
+    check(Buffer.isBuffer(inputs.sources) && inputs.sources.length <= 65536);
+    const source = decode(inputs.sources, true);
+    fields(source, 'approvalSha256 files');
+    const names = Object.keys(source.files);
+    check(names.length <= 512 && isDeepStrictEqual(names, [...names].sort()));
+    const lines = names.map(name => {
+      check(name.split('/').every(part => /^[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*$/.test(part) && !part.endsWith('.')) &&
+        typeof source.files[name] === 'string' && /^[a-f0-9]{64}$/.test(source.files[name]));
+      return source.files[name] + '  ' + name + '\n';
+    });
+    check(hash(lines.join('')) === reference.source && source.approvalSha256 === reference.source &&
+      app.sourceApprovalSha256 === reference.source);
+    const build = checkIncludes(inputs.dependencies, reference, tools, names);
+    const { files } = decode(payload.pins.bytes, true);
+    check(Buffer.isBuffer(inputs.header) && inputs.header.equals(launcherHeader(files, decode(payload.sdk.bytes, true))));
+    const prefix = 'native/backend/package/';
+    const backend = new Map(files.filter(f => f.path.startsWith(prefix)).map(f => [f.path.slice(prefix.length), f]));
+    match(inputs.backendManifest, backend.get('runtime-manifest.json'), 65536);
+    const manifest = decode(inputs.backendManifest, true);
+    check(inputs.backendManifest.equals(runtimeManifestBytes(manifest)) && backend.size === manifest.files.length + 1);
+    for (const file of manifest.files) {
+      const row = backend.get(file.path);
+      check(row.bytes === file.bytes && row.sha256 === file.sha256);
+    }
+    check(Buffer.isBuffer(inputs.backendHeader) && inputs.backendHeader.equals(Buffer.from(generateRuntimePins(manifest))));
+    return { build, launcherHeaderSha256: hash(inputs.header), backendHeaderSha256: hash(inputs.backendHeader),
+      dependenciesSha256: hash(inputs.dependencies) };
+  } catch {
+    throw invalid();
+  }
 }
 
 function checkedSources(build) {

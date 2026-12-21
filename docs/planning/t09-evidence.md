@@ -1367,6 +1367,17 @@ koontitiedosta ei voi osoittaa, mitä otsaketta kääntäjä käytti. Säilytä
 F vertailuna. Sido seuraavan koonnin lähteet, otsake ja toimitus uuteen
 versioon ennen ajoa. Vertailu ei osoita mallin oikeuksia tai verkkokieltoa.
 
+Erillisessä syntaksitarkistuksessa MSVC luki F:n säilyneen lähdetiedoston,
+22 paikallista otsaketta ja kaksi koonnissa tuotettua otsaketta. Molempien
+tuotettujen otsakkeiden tavut täsmäsivät toimitusluetteloista muodostettuihin
+versioihin. Vertailu hyväksyi kääntäjän raportin ja hylkäsi kaikki yhdeksän
+muunnosta. Polkuja sisältävä raportti jää paikalliseksi.
+
+Syntaksitarkistus todentaa vertailumenetelmän. Siinä ei syntynyt ohjelmaa,
+eikä se täydennä F:n alkuperäistä käännöskuittia. Uuden koonnin hyväksyntä
+edellyttää sen omia hyväksyttyjä lähteitä, molempia otsakkeita, varsinaisen
+käännöksen riippuvuusraporttia ja näihin sekä toimitukseen sidottua kuittia.
+
 ### Mallin verkkokokeen rajat
 
 Sarjoissa 204 ja 206 käytettiin erillisiä mittauskoonteja. Kummassakin
