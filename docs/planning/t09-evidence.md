@@ -8,8 +8,9 @@ sekä [vaihto CUDA-ajoon](#vaihto-eristetystä-cpusta-cuda-ajoon)
 läpäisivät verkottomat kokeet aiemmalla paketilla.
 [Pakkosulun palautus](#pakkosulun-palautus-yhteispaketissa) muuttaa
 käynnistintä, kahta Mainin tiedostoa ja CUDA-työntekijän käynnistystä.
-Katso samasta paketista [mallin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen)
-ja [kaksi tiedostoestoa](#mallityöntekijän-kaksi-tiedostoestoa).
+Katso samasta paketista [mallin käyttäjäpolku](#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen),
+[kaksi tiedostoestoa](#mallityöntekijän-kaksi-tiedostoestoa) ja
+[erillisen MCP-istunnon sulku](#mcp-istunnon-sulku-yhteispaketissa).
 [Koonti 199](#yhteisen-koepaketin-työntekijät) säilyy vertailuna.
 [Koontiero](#koontiero-illan-katsauksen-jälkeen) rajaa uusittavat kokeet.
 [Välittömän sulun jälkeen](#palautuminen-välittömän-sulun-jälkeen)
@@ -89,6 +90,35 @@ yksityisen testitiedoston lukuesto ja omistajamerkin kirjoitusesto.
 Näyttö perustuu näihin latausehtoihin ja onnistuneisiin vastauksiin.
 Erillistä tapahtumakohtaista lokia ei kerätty. Tulos rajautuu kahteen
 avaukseen eikä osoita mallin verkkorajaa tai muiden osien estoja.
+
+## MCP-istunnon sulku yhteispaketissa
+
+Sama 1 001 tiedoston toimitus avattiin kerran verkottomassa vieraassa.
+Kehityskytkin oli aluksi pois päältä. [Ajuri](../../tests/e2e/isolation/run-desktop-launcher-app.mjs)
+käytti erillistä varmennettua Windows-Node 24.22.3:a ja paketin omaa
+stdio-välittäjää. Pysyvää Codex-yhteyttä ei avattu.
+
+1. Käyttöliittymästä avattu yhteys tarjosi vain työkalut `model_status`,
+   `model_probe` ja `cancel_probe`. Ensimmäinen työ peruttiin `running`-tilassa.
+   Sama asiakas sai eri tunnisteella uuden vastauksen ”Jupiter” eristetyltä
+   4B-mallilta CPU:lla. CUDA tallentui seuraavaksi ajotavaksi.
+2. Kytkin suljettiin ikkunan ollessa auki. Alkuperäinen välittäjä poistui
+   normaalisti. Tulos- ja virhevirta päättyivät. Syötevirran päättymisestä
+   ei kerätty erillistä kuittia. [Ikkunan omistajuus](#toimitus-ja-ikkunan-omistajuus)
+   vahvistettiin Win32-ketjusta. UI Automation ilmoitti tunnisteeksi nollan.
+3. Ikkuna suljettiin vasta tämän jälkeen. [Sulkutarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
+   sitoi luetteloon yhden ensikäynnistyksen ja vaati MCP:n vapautustiedostot.
+   [Tulostetarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
+   vahvisti sovelluksen ja käynnistimen kuitit. Sovelluksen ryhmässä oli
+   kaikkiaan 36 prosessia ja ulommassa ryhmässä 47. Kumpikin tyhjeni.
+   Backend päätyi tilaan `CLEAN`. Kopio, koetili, profiili, kuuntelijat
+   ja tilapäinen sääntö poistuivat. Vieras ja ohjausyhteys sulkeutuivat.
+
+Riippumaton katselmus vahvisti 22 ajotarkistetta ja kahdeksan lähdetarkistetta.
+Koetilin neljä paikallista estoa eivät osoita työntekijöiden omia estoja.
+[Koonnin 199 mittaus](#verkoton-cpu--ja-mcp-koe) koski eri ohjelmatiedostoja.
+Tulos koskee paketin erillistä istuntoa. Se ei kata ulkoista sääpyyntöä,
+kehityshakemiston käynnistintä tai isännän palautumista.
 
 ## Pakkosulun palautus yhteispaketissa
 

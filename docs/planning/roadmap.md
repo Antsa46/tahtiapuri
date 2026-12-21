@@ -65,12 +65,12 @@ flowchart TD
    [#35](https://github.com/Antsa46/tahtiapuri/issues/35) vertaa näyttöä
    [#10:n](https://github.com/Antsa46/tahtiapuri/issues/10) alkuperäisiin ehtoihin.
    Sulje #10 vasta riippumattoman tarkistuksen ja hyväksytyn toteutuksen julkaisun jälkeen.
-3. **Kaksi paikallista työtä voi edetä säästä riippumatta.** Jos yhteiskoe
-   pysähtyy, varmista ensin sen siivous ja säilytä tutkittava koonti.
-   Jatka ensisijaisesti [#13:ssa](https://github.com/Antsa46/tahtiapuri/issues/13)
-   erillään koepaketista. Tarkista, pysyykö sama kohde valittuna kysyttäessä
-   ”Entä kahden tunnin päästä?”. [#37](https://github.com/Antsa46/tahtiapuri/issues/37)
-   kattaa sovitut tähdistöviivat.
+3. **Pidä karttamuutokset erillään yhteispaketista.** Jos yhteiskoe
+   pysähtyy, varmista sen siivous ja säilytä tutkittava koonti.
+   [#13:n](https://github.com/Antsa46/tahtiapuri/issues/13) jatkokysymys
+   ”Entä kahden tunnin päästä?” ja [#37:n](https://github.com/Antsa46/tahtiapuri/issues/37)
+   kuvioviivat on testattu erikseen. Tarkista ne uudelleen, kun yhdistät
+   muutokset toimitettavaan versioon. Rajaa #33:n uusinnat sen omiin puuttuviin tuloksiin.
 4. **Hyväksytyn #10:n jälkeen** viimeistele [#11:n](https://github.com/Antsa46/tahtiapuri/issues/11)
    verkkointegraatio. Liitä sää samaan tervehdykseen (#12) ja lisää historia (#14).
    Mallinvaihto (#15) ja asennin (#16) voivat edetä omana haaranaan.

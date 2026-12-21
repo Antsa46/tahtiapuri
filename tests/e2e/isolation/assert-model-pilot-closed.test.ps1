@@ -645,4 +645,96 @@ foreach ($mutate in @(
     }
     throw ('Accepted inconsistent Stop and reopen receipt: ' + $mutate)
 }
+
+# The first UI run saves CUDA for next time while the MCP worker uses CPU.
+# The output checker separately verifies both nested stdout byte strings.
+function New-McpTrial {
+    $trial = New-OfflineTrial -Single
+    $trial.Mode = 'mcp-session'
+    $run = $trial.Cases[0].runner
+    $run.offlineGuest.scenario = $trial.Mode
+    $run.PSObject.Properties.Remove('savedInference')
+    $run.PSObject.Properties.Remove('savedInferenceRetry')
+    $run | Add-Member -NotePropertyMembers @{
+        startedAt='2026-01-01T10:00:00.000Z'; stdoutHex='00'; savedMcpSession=$true
+        mcpPeer=[pscustomobject]@{
+            toolsVerified=$true; connectedBeforeClose=$true; initialEngineVersion=$null
+            observed=[pscustomobject]@{code=0; signal=$null}
+            stdoutEof=$true; stderrEof=$true; stderrBytes=0
+            model=[pscustomobject]@{
+                jobId='22222222-3333-4444-8555-666666666666'; completed=$true
+                modelId='qwen3-4b-q4-k-m'; computingObserved=$true
+                cancelledJobId='33333333-4444-4555-8666-777777777777'; cancelledWhileRunning=$true
+                engineVersionAfterCancellation=$null; engineVersion='llama.cpp-v0.9.0-cpu'
+            }
+        }
+    }
+    $run.data.PSObject.Properties.Remove('mcpRootAbsent')
+    $run.data | Add-Member -NotePropertyMembers @{mcpReleaseFilesVerified=$true; observingSha256='8'*64}
+    $run.nativeReceipt.totalProcesses = 39
+    $run.nativeReceipt | Add-Member -NotePropertyName stdoutHex -NotePropertyValue '00'
+    return $trial
+}
+
+$trial = New-McpTrial
+Assert-ModelPilotClosed @trial
+$accepted++
+$trial.Cases[0].runner.mcpPeer.model.computingObserved = $false
+$trial.Cases[0].runner.nativeReceipt.totalProcesses = 36
+Assert-ModelPilotClosed @trial
+$accepted++
+foreach ($mutate in @(
+    { $trial = New-Trial 'mcp-session' -Single },
+    { $trial.BeforeCpuReopen = $true },
+    { $trial.Cases += $trial.Cases[0]; $trial.Started += $trial.Started[0] },
+    { $trial.Cases[0].label = $trial.Started[0].label = 'reopen' },
+    { $trial.Cases[0].runnerPid++ }, { $trial.Started[0].closed = $false },
+    { $trial.Cases[0].remaining = @('file') },
+    { $trial.Mode = $run.offlineGuest.scenario = 'same-isolated-retry' },
+    { $run.offlineGuest.scenario = 'isolated-cpu-retry' }, { $run.offlineGuest.entry = 'a'*64 },
+    { $run.scope = 'packaged-saved-reopen' }, { $run.savedChoice = 'isolated-cpu' },
+    { $run.modelPin.sha256 = 'f'*64 }, { $run.weatherPin.bytes++ },
+    { $run.savedMcpSession = 1 }, { $run.PSObject.Properties.Remove('savedMcpSession') },
+    { $run | Add-Member -NotePropertyName savedInference -NotePropertyValue $false },
+    { $run | Add-Member -NotePropertyName savedInferenceRetry -NotePropertyValue $null },
+    { $run | Add-Member -NotePropertyName weatherIntentMs -NotePropertyValue 0 },
+    { $run | Add-Member -NotePropertyName mcpFailure -NotePropertyValue $null },
+    { $run.frames[1].operation = 3 }, { $run.stderrHex = '00' }, { $run.close.ms = 310000 },
+    { $run.PSObject.Properties.Remove('mcpPeer') }, { $run.mcpPeer = @($peer) },
+    { $peer.connectedBeforeClose = $false }, { $peer.toolsVerified = 'true' },
+    { $peer.initialEngineVersion = $model.engineVersion }, { $peer.observed.code = 1 },
+    { $peer.observed.signal = 'signal' }, { $peer.observed.PSObject.Properties.Remove('signal') },
+    { $peer.stdoutEof = $false }, { $peer.stderrEof = $false }, { $peer.stderrBytes = 1 },
+    { $peer | Add-Member -NotePropertyName forced -NotePropertyValue $true },
+    { $model.cancelledJobId = $model.jobId }, { $model.jobId = 'bad' },
+    { $model.cancelledJobId = 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA' },
+    { $model.cancelledWhileRunning = $false }, { $model.completed = $false },
+    { $model.computingObserved = 'false' }, { $model.engineVersionAfterCancellation = $model.engineVersion },
+    { $model.PSObject.Properties.Remove('engineVersionAfterCancellation') },
+    { $model.engineVersion = 'llama.cpp-v0.9.0-cuda' }, { $model.modelId = 'other' },
+    { $model | Add-Member -NotePropertyName backend -NotePropertyValue 'cuda' },
+    { $run.data.mcpReleaseFilesVerified = $false }, { $run.data.modelWorkEmpty = $false },
+    { $run.data.observingSha256 = 'A'*64 }, { $run.data.observingSha256 = 'a'*63 },
+    { $run.data | Add-Member -NotePropertyName mcpRootAbsent -NotePropertyValue $true },
+    { $run.data | Add-Member -NotePropertyName observingEmpty -NotePropertyValue $true },
+    { $run.data.backendPhase = 'ACTIVE' }, { $run.data.backendSessionsEmpty = $false },
+    { $run.data.browserProfileRemoved = $false }, { $run.application.disconnected = $false },
+    { $run.jobCleanup = 'unknown' }, { $native.activeProcesses = 1 }, { $native.totalProcesses = 40 },
+    { $native.totalProcesses = 0 }, { $native.peakCommitBytes = 1610612736 },
+    { $native.jobCommitLimit = 4294967296L }, { $native.terminationRequested = $true }
+)) {
+    $trial = New-McpTrial
+    $run = $trial.Cases[0].runner
+    $native = $run.nativeReceipt
+    $peer = $run.mcpPeer
+    $model = $peer.model
+    . $mutate
+    try { Assert-ModelPilotClosed @trial }
+    catch {
+        if ($_.Exception.Message -notlike 'pilot-copy-*') { throw }
+        $refused++
+        continue
+    }
+    throw ('Accepted inconsistent MCP session receipt: ' + $mutate)
+}
 [ordered]@{accepted=$accepted;refused=$refused} | ConvertTo-Json -Compress

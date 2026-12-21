@@ -42,8 +42,8 @@ function New-PilotTestRun {
     }
 }
 
-function Assert-PilotOutputRejected($Trial, [switch]$OwnerStop, [switch]$RetryPending) {
-    try { Assert-ModelPilotOutput -Run $Trial -OwnerStop:$OwnerStop -RetryPending:$RetryPending }
+function Assert-PilotOutputRejected($Trial, [switch]$OwnerStop, [switch]$RetryPending, [switch]$McpSession) {
+    try { Assert-ModelPilotOutput -Run $Trial -OwnerStop:$OwnerStop -RetryPending:$RetryPending -McpSession:$McpSession }
     catch {
         if ($_.Exception.Message -cne 'pilot-copy-output') { throw }
         return
@@ -209,3 +209,46 @@ foreach ($bad in @(
 }
 $trial.stdoutHex = ConvertTo-PilotTestHex ($readyLine + $stopLine)
 Assert-PilotOutputRejected $trial -OwnerStop -RetryPending
+
+# Independent literals above keep both levels of stdout consistent even
+# when changing the process count. The first run uses the ordinary notice.
+function New-McpOutput([int]$Processes) {
+    $launcherLine = $launcherLine.Replace('"totalProcesses":15', '"totalProcesses":' + $Processes)
+    $run = New-PilotTestRun
+    $run | Add-Member -NotePropertyMembers @{
+        scope='packaged-saved-first'; savedChoice='isolated-cuda'; savedMcpSession=$true
+        offlineGuest=@{scenario='mcp-session'}; firstStderrMs=$null; stderrHex=''
+        mcpPeer=@{stdoutEof=$true;stderrEof=$true;stderrBytes=0}
+    }
+    return $run
+}
+
+$trial = New-McpOutput 39
+if ($trial.nativeReceipt.totalProcesses -ne 39 -or
+    $null -ne (Assert-ModelPilotOutput -Run $trial -McpSession)) { throw 'Unexpected MCP output' }
+Assert-ModelPilotDriverOutput -Text "$notice`n$status`n"
+Assert-ModelPilotOutput -Run (New-McpOutput 22) -McpSession
+Assert-PilotOutputRejected (New-McpOutput 40) -McpSession
+Assert-PilotOutputRejected (New-McpOutput 0) -McpSession
+Assert-PilotOutputRejected (New-McpOutput 15)
+Assert-PilotOutputRejected (New-PilotTestRun) -McpSession
+Assert-PilotOutputRejected (New-StopOutput $stopLine) -McpSession -OwnerStop
+Assert-PilotOutputRejected (New-StopOutput $pendingLine) -McpSession -OwnerStop -RetryPending
+Assert-PilotOutputRejected $trial -McpSession -RetryPending
+foreach ($change in @(
+    { $trial.scope = 'packaged-saved-reopen' }, { $trial.savedChoice = 'isolated-cpu' },
+    { $trial.offlineGuest.scenario = 'same-isolated-retry' }, { $trial.savedMcpSession = 'true' },
+    { $trial | Add-Member -NotePropertyName savedInference -NotePropertyValue $false },
+    { $trial.PSObject.Properties.Remove('mcpPeer') }, { $trial.mcpPeer.stdoutEof = $false },
+    { $trial.mcpPeer.stderrEof = $false }, { $trial.mcpPeer.stderrBytes = '0' },
+    { $trial.firstStderrMs = 0 }, { $trial.stderrHex = '00' }, { $trial.nativeReceipt.stderrHex = '00' },
+    { $trial.nativeReceipt.stdoutHex += '00' }, { $trial.stdoutHex = (New-McpOutput 38).stdoutHex },
+    { $trial.application.stdoutBytes++ }, { $trial.application.stderrBytes++ },
+    { $trial.application.close.code = 1 }, { $trial.nativeReceipt.activeProcesses = 1 }
+)) {
+    $trial = New-McpOutput 39
+    & $change
+    Assert-PilotOutputRejected $trial -McpSession
+}
+$launcherLine = $launcherLine.Replace('"totalProcesses":15','"totalProcesses":22')
+Assert-PilotOutputRejected (New-PilotTestRun)

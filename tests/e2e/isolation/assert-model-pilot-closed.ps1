@@ -35,7 +35,53 @@ function Assert-ModelPilotClosed {
             $Value -gt $Maximum) { throw 'pilot-copy-range' }
     }
 
+    function Assert-McpFields($Record, $ExpectedNames) {
+        if ($Record -is [Collections.IDictionary]) {
+            $fields = @($Record.psbase.Keys)
+        } elseif ($Record -is [System.Management.Automation.PSCustomObject]) {
+            $fields = @($Record.PSObject.Properties.Name)
+        } else { throw 'pilot-copy-mcp' }
+        if ($fields.Count -ne $ExpectedNames.Count) { throw 'pilot-copy-mcp' }
+        foreach ($name in $ExpectedNames) {
+            if ([Array]::IndexOf($fields, $name) -lt 0) { throw 'pilot-copy-mcp' }
+        }
+    }
+
+    # verifyMcpThroughClose observes the same broker through the close marker,
+    # natural exit and both EOFs. The UI driver separately observes the switch.
+    function Assert-McpPeer($Peer) {
+        Assert-McpFields $Peer @('toolsVerified','connectedBeforeClose','initialEngineVersion',
+                                'observed','stdoutEof','stderrEof','stderrBytes','model')
+        foreach ($name in 'toolsVerified','connectedBeforeClose','stdoutEof','stderrEof') {
+            Assert-ExactField $Peer.$name $true
+        }
+        Assert-ExactField $Peer.initialEngineVersion $null
+        Assert-ExactField $Peer.stderrBytes 0
+        Assert-McpFields $Peer.observed @('code','signal')
+        Assert-ExactField $Peer.observed.code 0
+        Assert-ExactField $Peer.observed.signal $null
+
+        $model = $Peer.model
+        Assert-McpFields $model @('jobId','completed','modelId','computingObserved','cancelledJobId',
+                                 'cancelledWhileRunning','engineVersionAfterCancellation','engineVersion')
+        foreach ($id in $model.cancelledJobId,$model.jobId) {
+            if ($id -isnot [string] -or $id -cnotmatch '\A[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\z') {
+                throw 'pilot-copy-mcp'
+            }
+        }
+        # A fast second job may finish between two status polls.
+        if ($model.jobId -ceq $model.cancelledJobId -or $model.computingObserved -isnot [bool]) {
+            throw 'pilot-copy-mcp'
+        }
+        Assert-ExactField $model.cancelledWhileRunning $true
+        Assert-ExactField $model.engineVersionAfterCancellation $null
+        Assert-ExactField $model.completed $true
+        Assert-ExactField $model.modelId 'qwen3-4b-q4-k-m'
+        Assert-ExactField $model.engineVersion 'llama.cpp-v0.9.0-cpu'
+    }
+
     $offline = $PSCmdlet.ParameterSetName -ceq 'OfflineRetry'
+    $mcpSession = $offline -and $Mode -ceq 'mcp-session'
     $cudaStop = $offline -and $Mode -ceq 'forced-stop-cuda'
     $ownerStop = $offline -and $Mode -ceq 'forced-stop' -or $cudaStop
     # The saved preference is CUDA in both Stop cases. Only the caller's
@@ -49,6 +95,7 @@ function Assert-ModelPilotClosed {
     $reopen = $cpuReopen -or $cudaReopen -or $stopReopen
     $cpuRetry = $reopen -or ($offline -and $Mode -ceq 'isolated-cpu-retry')
     $cpuFirst = $startClose -or $cpuRetry
+    $strictCase = $cpuFirst -or $ownerStop -or $mcpSession
     if (($PSBoundParameters.ContainsKey('BeforeCpuReopen') -and !$cpuReopen) -or
         ($PSBoundParameters.ContainsKey('BeforeCudaReopen') -and !$cudaReopen) -or
         ($PSBoundParameters.ContainsKey('BeforeStopReopen') -and !$stopReopen)) { throw 'pilot-copy-scope' }
@@ -60,7 +107,7 @@ function Assert-ModelPilotClosed {
         foreach ($name in 'SourceApproval','AppPayload','Attempt','GuestLeaf','Entry','Sdk','WeatherPin','ModelPin') {
             if (!$PSBoundParameters.ContainsKey($name)) { throw 'pilot-copy-binding' }
         }
-        if ((!$cpuFirst -and !$ownerStop -and $Mode -cne 'same-isolated-retry') -or
+        if ((!$strictCase -and $Mode -cne 'same-isolated-retry') -or
             $Attempt -cnotmatch '\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z' -or
             $GuestLeaf -cnotmatch '\Adesktop-app-[a-f0-9]{32}\z' -or
             $ModelPin.path -isnot [string] -or $ModelPin.path -cnotmatch '\Amodel/[a-zA-Z0-9_-]+\.gguf\z') {
@@ -75,9 +122,9 @@ function Assert-ModelPilotClosed {
     foreach ($pin in $pins) {
         if ($pin -isnot [string] -or $pin -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-digest' }
     }
-    if ((!$cpuFirst -and !$ownerStop -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
+    if ((!$strictCase -and $Mode -cnotin @('ordinary-cpu','ordinary-cuda','same-isolated-retry','owner-reopen')) -or
         $null -eq $Started -or $null -eq $Cases -or $Cases.Length -notin @(1,2) -or
-        (($cpuFirst -or $ownerStop) -and $Cases.Length -ne $expectedCount) -or
+        ($strictCase -and $Cases.Length -ne $expectedCount) -or
         $Cases.Length -ne $Started.Length) { throw 'pilot-copy-attempts' }
     # Both receipts report the saved preference, including the first CPU run.
     $choice = if ($cpuFirst -and !$cudaReopen -and !$stopReopen) { 'isolated-cpu' } elseif ($Mode -clike 'ordinary-*') { $Mode } else { 'isolated-cuda' }
@@ -108,10 +155,13 @@ function Assert-ModelPilotClosed {
         Assert-ExactField $run.launcherSha256 $Launcher
         Assert-ExactField $run.packagePinsSha256 $Catalog
         $names = if ($run -is [Collections.IDictionary]) { $run.Keys } else { $run.PSObject.Properties.Name }
+        if (!$mcpSession -and ($names -contains 'savedMcpSession' -or $names -contains 'mcpPeer')) {
+            throw 'pilot-copy-scope'
+        }
         if ($offline) {
             if (!$ownerStop -and $names -contains 'ownerStopRequestedMs') { throw 'pilot-copy-scope' }
             foreach ($unexpected in 'sourceManifestSha256','ownerEofRequestedMs','ownerInputFinishedMs',
-                     'savedMcpSession','mcpPeer','weatherIntentMs','weatherReceiptMs','weatherConfirmedMs') {
+                     'weatherIntentMs','weatherReceiptMs','weatherConfirmedMs') {
                 if ($names -contains $unexpected) { throw 'pilot-copy-scope' }
             }
             Assert-ExactField $start.forced $false
@@ -135,7 +185,7 @@ function Assert-ModelPilotClosed {
                 Assert-ExactField $run.modelPin.$name $ModelPin.$name
             }
             Assert-ExactField $run.operatorConfirmed $true
-            if ($cpuFirst -or $ownerStop) {
+            if ($strictCase) {
                 # Only the selected scenario. A false or null feature flag still
                 # belongs to a different receipt shape.
                 $allowed = @(
@@ -147,6 +197,17 @@ function Assert-ModelPilotClosed {
                     'stdoutHex','stderrHex','nativeReceipt','nativeFailure'
                 )
                 if ($cpuRetry -and !$ownerStop) { $allowed += @('savedInference','savedInferenceRetry') }
+                if ($mcpSession) {
+                    $allowed += @('savedMcpSession','mcpPeer')
+                    Assert-McpFields $run $allowed
+                    Assert-McpFields $run.modelPin @('path','bytes','sha256')
+                    Assert-McpFields $run.weatherPin @('bytes','sha256')
+                    Assert-McpFields $run.nativeFailure @('stage','code')
+                    Assert-McpFields $run.exit @('code','signal','ms')
+                    Assert-McpFields $run.close @('code','signal','ms')
+                    Assert-ExactField $run.savedMcpSession $true
+                    Assert-McpPeer $run.mcpPeer
+                }
                 if ($ownerStop) {
                     $allowed += @('savedInference','ownerStopRequestedMs',$stageField,'residualState')
                     if (@($names).Count -ne $allowed.Count) { throw 'pilot-copy-scope' }
@@ -155,7 +216,7 @@ function Assert-ModelPilotClosed {
                     if ($name -cnotin $allowed) { throw 'pilot-copy-scope' }
                 }
             }
-            if (!$startClose) {
+            if (!$startClose -and !$mcpSession) {
                 Assert-ExactField $run.savedInference $true
                 if (!$ownerStop) { Assert-ExactField $run.savedInferenceRetry $true }
             }
@@ -177,6 +238,7 @@ function Assert-ModelPilotClosed {
             $operation = 1
             for ($n = 0; $n -lt $run.frames.Length; $n++) {
                 $frame = $run.frames[$n]
+                if ($mcpSession) { Assert-McpFields $frame @('sequence','operation','sentMs','callbackMs','succeeded') }
                 if ($ownerStop -and $n -eq ($run.frames.Length - 1)) {
                     $operation = 3
                     Assert-Count $run.ownerStopRequestedMs $last $run.nativeReceiptMs
@@ -190,9 +252,15 @@ function Assert-ModelPilotClosed {
                 $last = $frame.sentMs
                 $operation = 2
             }
-            $clean = @('backendSessionsEmpty','mcpRootAbsent','browserProfileRemoved')
+            $clean = @('backendSessionsEmpty','browserProfileRemoved')
             $extraFields = @('backendPhase')
-            if ($cpuFirst -or $ownerStop) {
+            if ($mcpSession) {
+                $clean += 'mcpReleaseFilesVerified'
+                $extraFields += 'observingSha256'
+                if ($run.data.observingSha256 -isnot [string] -or
+                    $run.data.observingSha256 -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-data' }
+            } else { $clean += 'mcpRootAbsent' }
+            if ($strictCase) {
                 $data = $run.data
                 $fields = if ($data -is [Collections.IDictionary]) { $data.psbase.Keys } else { $data.PSObject.Properties.Name }
             }
@@ -230,7 +298,7 @@ function Assert-ModelPilotClosed {
                     if ($hash -isnot [string] -or $hash -cnotmatch '\A[a-f0-9]{64}\z') { throw 'pilot-copy-data' }
                 }
             } elseif ($startClose) { $clean += 'modelStageAbsent' } else { $clean += 'modelWorkEmpty' }
-            if ($cpuFirst -or $ownerStop) {
+            if ($strictCase) {
                 if ($cudaStop -or ($cpuFirst -and !$ownerStop)) { $clean += 'observingEmpty' }
                 if (@($fields).Count -ne ($clean.Count + $extraFields.Count)) { throw 'pilot-copy-data' }
                 foreach ($name in ($clean + $extraFields)) {
@@ -266,7 +334,7 @@ function Assert-ModelPilotClosed {
             Assert-ExactField $run.nativeReceipt.stderrHex ''
             Assert-ExactField $run.nativeReceipt.jobCommitLimit 2147483648L
             # validateNative requires totalProcesses strictly below the Job limit.
-            $processLimit = if ($startClose -or $ownerStop) { 16 } else { 22 }
+            $processLimit = if ($mcpSession) { 40 } elseif ($startClose -or $ownerStop) { 16 } else { 22 }
             Assert-Count $run.nativeReceipt.totalProcesses 1 ($processLimit - 1)
             Assert-Count $run.nativeReceipt.peakCommitBytes 1 1610612735
         } else {

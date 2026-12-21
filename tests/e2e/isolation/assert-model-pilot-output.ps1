@@ -22,8 +22,8 @@ function Assert-ModelPilotDriverOutput {
 # discard duplicate names. The caller separately verifies the launcher's pin.
 function Assert-ModelPilotOutput {
     [CmdletBinding(PositionalBinding=$false)]
-    param([object]$Run, [switch]$OwnerStop, [switch]$RetryPending)
-    if ($RetryPending -and !$OwnerStop) { throw 'pilot-copy-output' }
+    param([object]$Run, [switch]$OwnerStop, [switch]$RetryPending, [switch]$McpSession)
+    if (($RetryPending -and !$OwnerStop) -or ($McpSession -and $OwnerStop)) { throw 'pilot-copy-output' }
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
 
@@ -73,7 +73,23 @@ function Assert-ModelPilotOutput {
             $native.imageSha256 -isnot [string] -or $native.imageSha256 -cnotmatch '\A[a-f0-9]{64}\z') {
             throw 'pilot-copy-output'
         }
-        $maxProcesses = if ($OwnerStop) { 15 } else { 21 }
+        # Only the explicitly selected first guest MCP run has a ceiling of 40.
+        # Assert-ModelPilotClosed binds its full peer proof to the original run.
+        $names = if ($Run -is [Collections.IDictionary]) { $Run.psbase.Keys } else { $Run.PSObject.Properties.Name }
+        if ($McpSession) {
+            Assert-OutputKeys $Run @('scope','savedChoice','offlineGuest','savedMcpSession','mcpPeer','firstStderrMs','stderrHex') $false
+            Assert-OutputKeys $Run.offlineGuest @('scenario') $false
+            Assert-OutputKeys $Run.mcpPeer @('stdoutEof','stderrEof','stderrBytes') $false
+            if (![object]::Equals($Run.scope, 'packaged-saved-first') -or
+                ![object]::Equals($Run.savedChoice, 'isolated-cuda') -or
+                ![object]::Equals($Run.offlineGuest.scenario, 'mcp-session') -or
+                ![object]::Equals($Run.savedMcpSession, $true) -or
+                $names -contains 'savedInference' -or $names -contains 'savedInferenceRetry' -or
+                ![object]::Equals($Run.mcpPeer.stdoutEof, $true) -or ![object]::Equals($Run.mcpPeer.stderrEof, $true) -or
+                $null -ne $Run.firstStderrMs -or ![object]::Equals($Run.stderrHex, '')) { throw 'pilot-copy-output' }
+            Assert-OutputNumber $Run.mcpPeer.stderrBytes 0 0
+        } elseif ($names -contains 'savedMcpSession' -or $names -contains 'mcpPeer') { throw 'pilot-copy-output' }
+        $maxProcesses = if ($McpSession) { 39 } elseif ($OwnerStop) { 15 } else { 21 }
         Assert-OutputNumber $native.totalProcesses 1 $maxProcesses
         Assert-OutputNumber $native.peakCommitBytes 1 1610612735
         if ($OwnerStop) {
