@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { finalManifest, planHeader } from './weather-offline-build-review.mjs';
+import { finalManifest, planHeader, reservationHeader } from './weather-offline-build-review.mjs';
 
 const grant = '00000000000040008000000000000001';
 const attempt = '0000000000004000b000000000000002';
@@ -21,6 +21,20 @@ inline const approval::BuildPlan compiledPlan{{"${grant}","${receipt}"},"${attem
   assert.equal(planHeader(record, expected), header);
   assert.equal(finalManifest(record, expected, launcher, host), manifest);
   assert.equal(manifest.length, 512);
+});
+
+test('reservation requires the same grant and a separate decision file without changing the header', () => {
+  const volume = '1'.repeat(16), file = 'a'.repeat(32);
+  const decision = grant + volume + file;
+  for (const id of [file, 'b'.repeat(32)]) {
+    assert.equal(reservationHeader(record, expected, grant + volume + id), planHeader(record, expected));
+  }
+  for (const bad of [undefined, null, [decision], Buffer.from(decision), decision.slice(1), decision + '\n',
+    decision.toUpperCase(), decision.slice(0, -1) + 'g', attempt + volume + file,
+    grant + '0'.repeat(16) + file, grant + volume + '0'.repeat(32),
+    grant + receipt, grant + origin, grant + journal]) {
+    assert.throws(() => reservationHeader(record, expected, bad), /^Error: approval-decision$/);
+  }
 });
 
 test('rejects non-string, truncated, extended and non-hex handoffs', () => {

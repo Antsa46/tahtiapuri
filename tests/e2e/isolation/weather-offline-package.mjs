@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { finalManifest, planHeader } from './weather-offline-build-review.mjs';
+import { finalManifest, reservationHeader } from './weather-offline-build-review.mjs';
 import { attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 
 const owner = 'origin-guest.exe', host = 'weather-field-host.exe', peer = 'account-field.exe';
@@ -142,7 +142,7 @@ export function offlineSyntheticRequestPackages(ordered, cancellation, trustedTo
 export function offlineReservedRequestPackages(ordered, cancellation, trustedTools, reservations) {
   fields(reservations, ['ordered', 'cancellation']);
   const { ordered: first, cancellation: second } = reservations;
-  for (const item of [first, second]) fields(item, ['record', 'route', 'basis']);
+  for (const item of [first, second]) fields(item, ['record', 'route', 'basis', 'decision']);
   compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel',
     { reservation: first }, { reservation: second });
   return Object.freeze({ scope: 'offline-reserved-request-pair', ordered: ordered.trusted.plan,
@@ -150,7 +150,7 @@ export function offlineReservedRequestPackages(ordered, cancellation, trustedToo
     originalDecisionProven: false });
 }
 
-function reservedRequest(plan, { record, route, basis }, pins, payload, origin, builds) {
+function reservedRequest(plan, { record, route, basis, decision }, pins, payload, origin, builds) {
   const [, , , engine, bridge, permit] = plan.basis;
   const actual = requestBasis(payload.sha256, pins, engine.sha256, bridge.sha256, permit.sha256);
   fields(basis, Object.keys(actual));
@@ -160,7 +160,7 @@ function reservedRequest(plan, { record, route, basis }, pins, payload, origin, 
   check(receipt.define === 'TAHTIAPURI_OFFLINE_REQUEST_RECEIPT');
   const expected = { attempt: plan.attempt.replaceAll('-', ''), route, desktop: pins.get(desktop),
     broker: pins.get(broker), worker: pins.get(worker), peer: pins.get(peer), payload: payload.sha256 };
-  const header = Buffer.from(planHeader(record, expected));
+  const header = Buffer.from(reservationHeader(record, expected, decision));
   const digest = hash(header);
   check(digest !== (plan.heldForecast ?? plan.cancelReply).recoveryHeader);
   check(receipt.manifest === finalManifest(record, expected, pins.get(owner), pins.get(host)));

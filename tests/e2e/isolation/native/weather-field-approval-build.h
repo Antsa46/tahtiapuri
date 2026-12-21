@@ -3,6 +3,15 @@
 
 namespace weather_field::approval {
 
+// Compare the separate, still-held decision before emitting the plan.
+// Its file identity is not part of the launcher's receipt or build inputs.
+inline void checkDecision(const BuildPlan& b,std::string_view id,std::string_view file) {
+    validateIdentity(b);
+    if (id!=b.grant.id || !identity(file) || file==b.grant.receiptIdentity ||
+            file==b.originRoot || file==b.journalRoot)
+        throw std::runtime_error("approval-decision");
+}
+
 // The only variable content in the translation unit is validated lowercase
 // hexadecimal. Neither of the two not-yet-built images is an input.
 inline std::string planHeader(const BuildPlan& b) {

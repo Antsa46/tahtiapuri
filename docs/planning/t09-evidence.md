@@ -1251,8 +1251,18 @@ yhdistelmää. Säätyöntekijä oli sama kuin F:ssä. Kaikki viisi hylättiin,
 kun pelkkä toimitusluettelo vaihtui F:n luetteloon. Myös F:n luettelon
 ja käynnistimen yhdistäminen vanhoihin rooleihin hylättiin joka kerta.
 
+Ennen otsakkeen muodostamista `reservationHeader` tarkistaa valmistelijalta
+erikseen saadun päätöstunnuksen ja päätöstiedoston tunnisteen.
+[Natiivin valmistelun tarkistus](../../tests/e2e/isolation/native/weather-field-approval-build.h)
+`checkDecision` vaatii saman päätöksen ja eri tiedostotunnisteen kuin
+kuitilla ja kummallakin juurihakemistolla. Otsakkeeseen ei lisätä
+päätöstiedoston tunnistetta. Sarjan 189 kummankin arkistoidun otsakkeen
+tarkiste täsmäsi ja kuusi päällekkäistä tunnistetta hylättiin.
+Tarkistus edellyttää, että alkuperäinen päätös on edelleen valmistelijan
+hallussa. Pelkkä tunnisteen muoto ei osoita tiedoston omistajuutta.
+
 `offlineReservedRequestPackages` tarvitsee kummallekin yritykselle
-omat ennakkotarkisteet ja valmistelijalta erikseen tarkistetun varauksen.
+omat ennakkotarkisteet, alkuperäisen päätöstiedon ja tarkistetun varauksen.
 Se täsmäyttää tarkisteet lopullisiin ohjelmiin ja koontikuitteihin sekä
 [koontiotsakkeen ja loppuluettelon](../../tests/e2e/isolation/weather-offline-build-review.mjs)
 toimitukseen. Sovellus ja lukija ovat yhteiset. Sama reitti on sallittu.

@@ -5,6 +5,7 @@ const uuid = /^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$/;
 const nonzero = value => /[1-9a-f]/.test(value);
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value) && nonzero(value);
 const distinct = values => new Set(values).size === values.length;
+const identity = id => nonzero(id.slice(0, 16)) && nonzero(id.slice(16));
 
 function review(record, expected) {
   if (typeof record !== 'string' || record.length !== 560 || /[^0-9a-f]/.test(record))
@@ -19,7 +20,7 @@ function review(record, expected) {
   const images = roles.map((_, i) => record.slice(240 + i * 64, 304 + i * 64));
   const identities = [receipt, origin, journal];
   if (!uuid.test(grant) || !uuid.test(attempt) || grant === attempt || !nonzero(route) ||
-      !distinct(identities) || identities.some(id => !nonzero(id.slice(0, 16)) || !nonzero(id.slice(16))))
+      !distinct(identities) || !identities.every(identity))
     throw new Error('approval-identity');
   if (!images.every(digest) || !distinct(images)) throw new Error('approval-image');
 
@@ -32,7 +33,21 @@ function review(record, expected) {
 }
 
 export function planHeader(record, expected) {
-  const { grant, receipt, attempt, origin, journal, route, images } = review(record, expected);
+  return header(review(record, expected));
+}
+
+// The decision is the original preparer's separate 80-character record.
+// Only its grant belongs in the launcher. Keep the file identity private.
+export function reservationHeader(record, expected, decision) {
+  const plan = review(record, expected);
+  if (typeof decision !== 'string' || decision.length !== 80 || /[^0-9a-f]/.test(decision) ||
+      decision.slice(0, 32) !== plan.grant || !identity(decision.slice(32)) ||
+      [plan.receipt, plan.origin, plan.journal].includes(decision.slice(32)))
+    throw new Error('approval-decision');
+  return header(plan);
+}
+
+function header({ grant, receipt, attempt, origin, journal, route, images }) {
   const fields = [attempt, origin, journal, route, ...images].join('","');
   return '#pragma once\nnamespace weather_field::detail::origin::ticket {\n' +
     `inline const approval::BuildPlan compiledPlan{{"${grant}","${receipt}"},"${fields}"};\n}\n`;

@@ -468,6 +468,13 @@ void holdBuild() {
 void buildChecks() {
     static_assert(!std::is_copy_constructible_v<BuildReview> && !std::is_move_constructible_v<BuildReview>);
     const auto plan=planFor(grant,pins);
+    const string decisionFile(48,'d');
+    checkDecision(plan,grant.id,decisionFile);
+    refuses([&]{ checkDecision(plan,plan.attempt,decisionFile); });
+    for (const auto& file : {grant.receiptIdentity,plan.originRoot,plan.journalRoot,
+                             string(47,'d'),string(48,'G'),string(16,'0')+string(32,'d'),
+                             string(16,'d')+string(32,'0')})
+        refuses([&]{ checkDecision(plan,grant.id,file); });
     const auto manifest=manifestFor(plan,{pins.launcher,pins.host});
     auto initial=plan;
     BuildReview review(initial);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
-import { finalManifest, planHeader } from './weather-offline-build-review.mjs';
+import { finalManifest, reservationHeader } from './weather-offline-build-review.mjs';
 import { attemptPayloadCatalog } from './weather-payload-catalog.mjs';
 import { verifySyntheticRequestEvidence } from './weather-payload-results.mjs';
 import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestBasis, offlineRequestPackages,
@@ -134,6 +134,7 @@ function reservedRequest(request, options = {}) {
   const id = digit => digit.repeat(8) + '000040008000000000000000';
   const grant = options.grant ?? id(first ? '5' : '6');
   const identity = role => hash(request + role).slice(0, 48);
+  const decision = grant + identity('decision');
   const route = '67452301ab89de4c8fed0123456789ab';
   const pins = { attempt: options.attempt ?? id(first ? '1' : '2'), route, desktop: basis.desktop,
     broker: basis.broker, worker: basis.worker, peer: basis.peer, payload: basis.payload };
@@ -145,7 +146,7 @@ function reservedRequest(request, options = {}) {
       raw[host].write(hash(raw[owner]), 0, 'ascii');
     }
     if (rows) {
-      const header = Buffer.from(planHeader(record, pins));
+      const header = Buffer.from(reservationHeader(record, pins, decision));
       const source = { path: 'trial/weather-offline-s2-plan.h', bytes: header.length, ...ref(header) };
       rows[owner].sourceFiles.push(source);
       options.editHeader?.(source, rows);
@@ -157,7 +158,7 @@ function reservedRequest(request, options = {}) {
       options.editPlan?.(plan);
     }
   }, { request, model: options.model });
-  return { input, reservation: { record, route, basis } };
+  return { input, reservation: { record, route, basis, decision } };
 }
 
 test('reserved requests share a delivery and may use the same route in distinct guests', () => {
@@ -176,11 +177,13 @@ test('reserved requests share a delivery and may use the same route in distinct 
   assert.notEqual(alternate.broker, a.basis.broker);
   assert.throws(() => verify({ ...reservations, ordered: { ...a, basis: alternate } }), invalid);
   for (const [role, item] of Object.entries(reservations)) {
-    const { record, route, basis } = item;
-    assert.throws(() => verify({ ...reservations, [role]: { record, route } }), invalid);
+    const { record, route, basis, decision } = item;
+    assert.throws(() => verify({ ...reservations, [role]: { record, route, decision } }), invalid);
+    assert.throws(() => verify({ ...reservations, [role]: { record, route, basis } }), invalid);
+    assert.throws(() => verify({ ...reservations, [role]: { ...item, decision: item === a ? b.decision : a.decision } }), invalid);
     for (const key of Object.keys(basis)) {
       const changed = { ...basis, [key]: hash('other') };
-      assert.throws(() => verify({ ...reservations, [role]: { record, route, basis: changed } }), invalid);
+      assert.throws(() => verify({ ...reservations, [role]: { ...item, basis: changed } }), invalid);
     }
   }
   assert.throws(() => offlineRequestPackages(ordered, cancellation, fixtureTools), invalid);
