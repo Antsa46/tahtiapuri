@@ -18,8 +18,11 @@ paikka tallentuvat paikallisesti. Karttaa voi tutkia myös ilman mallia.
 Eristetty paikallinen malli valitsee tervehdyksen. Sovellus näyttää sen
 yhteydessä lasketun illan katsauksen. Kartan ja katsauksen ajat näkyvät
 erikseen. Mallitoimitus on erillinen paikallinen kehitysriippuvuus.
-Sää, kartan yhdistäminen keskusteluun ja koko sovelluksen oikeusrajojen
-varmentaminen ovat kesken.
+Kartalla voi näyttää Otavan, Orionin vyön ja Kesäkolmion viivat.
+Kun kohde on valittu, kysy keskustelussa ”Entä kahden tunnin päästä?”.
+Näet ensin kohteen lasketun korkeuden. **Näytä kartalla** siirtää
+kartan samaan hetkeen ja pitää kohteen valittuna.
+Sää ja koko sovelluksen oikeusrajojen varmentaminen ovat kesken.
 
 ## Tavoitellut ominaisuudet
 

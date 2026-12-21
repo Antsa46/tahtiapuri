@@ -23,6 +23,24 @@ Alkuperäinen merkintä on [HYG-LICENSE.md](HYG-LICENSE.md).
 Säilytä lähde, muutosmerkinnät ja sama lisenssi aineiston edelleenjaossa.
 Tämä ei valitse sovelluksen oman lähdekoodin lisenssiä.
 
+## Tähtikuviot
+
+Tähtiapurin tekijät valitsivat tästä HYG-johdannaisesta 13 tähteä ja
+laativat niille [omat viivaketjut](../../apps/web/src/features/sky-map/asterisms.ts).
+Ketjujen aineisto ja tunnistevalinta julkaistaan samalla
+[CC BY-SA 4.0 -lisenssillä](https://creativecommons.org/licenses/by-sa/4.0/).
+Alkuperäinen tähtiaineisto on Astronexuksen ja HYG Database -tekijöiden.
+Viivoihin ei sisälly ulkoista piirrosaineistoa.
+
+Tähtien nimet ja järjestys tarkistettiin seuraavista kuvauksista.
+
+- [Otava](https://earthsky.org/constellations/ursa-major-great-bear-big-dipper/) muodostuu neljän tähden kauhasta ja Megrezistä Alkaidiin jatkuvasta varresta.
+- [Orionin vyö](https://science.nasa.gov/image-article/apod-2005-october-13-alnitak-alnilam-mintaka/) kulkee Mintakasta Alnilamin kautta Alnitakiin.
+- [Kesäkolmio](https://science.nasa.gov/solar-system/skywatching/what-are-asterisms/) yhdistää Vegan, Denebin ja Altairin.
+
+Katalogin muuttuessa tarkista jokaisen viivan tähdet uudelleen
+[tunnistetestillä](../../apps/web/src/features/sky-map/asterisms.test.ts).
+
 ## Muodostaminen uudelleen
 
 Alkuperäinen CSV ei kuulu Gitiin. Hanki manifestin täsmällisestä URL:sta

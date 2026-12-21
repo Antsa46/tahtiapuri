@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createSkyClient } from "@tahtiapuri/api-client";
 import type { SkySnapshot, SkySelection, SkyErrorCode } from "@tahtiapuri/validation/sky";
 import { createCanvasSkyMap, type SkyMapAdapter } from "./canvas-sky-map.js";
+import { asterismNames } from "./asterisms.js";
 import { draftAt, requestFromDraft, sameObservation, formatObservationTime, type ObservationDraft } from "./observation-form.js";
 import { ObjectCard } from "./ObjectCard.js";
 import { FollowUp } from "./FollowUp.js";
@@ -18,6 +19,7 @@ interface MapProps {
 export function SkyMapPanel({ place, contextPending, children }: MapProps) {
   const [draft, setDraft] = useState(() => draftAt(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone));
   const [snapshot, setSnapshot] = useState<SkySnapshot | null>(null), [placeLabel, setPlaceLabel] = useState("");
+  const [figures, setFigures] = useState(asterismNames);
   const [selection, setSelection] = useState<SkySelection | null>(null), [query, setQuery] = useState("");
   const [preview, setPreview] = useState<SkySelection | "asking" | "failed" | null>(null);
   const [inChat, setInChat] = useState(false);
@@ -33,12 +35,12 @@ export function SkyMapPanel({ place, contextPending, children }: MapProps) {
     return () => { mounted.current = false; epoch.current++; queued.current = null; try { adapter.current?.dispose(); } catch {} adapter.current = null; };
   }, []);
   useEffect(() => {
-    try { adapter.current?.update(snapshot, selection?.object.id ?? null); }
+    try { adapter.current?.update(snapshot, selection?.object.id ?? null, figures); }
     catch {
       try { adapter.current?.dispose(); } catch { /* A broken drawing context must not break the catalogue UI. */ }
       adapter.current = null; setDrawingError(true);
     }
-  }, [snapshot, selection]);
+  }, [snapshot, selection, figures]);
   const placeKey = place ? JSON.stringify(place) : "none";
   useLayoutEffect(() => { setPreview(null); }, [selection]);
   useLayoutEffect(() => {
@@ -162,6 +164,13 @@ export function SkyMapPanel({ place, contextPending, children }: MapProps) {
     <div className={styles.workspace}>
       <div className={styles.chartColumn}>
         {snapshot && <div className={styles.activeContext} data-testid="active-observation"><strong>{placeLabel}</strong><span>{formatObservationTime(snapshot.context)}</span><span>{snapshot.context.observer.latitudeDeg}° / {snapshot.context.observer.longitudeDeg}° · {snapshot.context.observer.elevationMeters} m</span><div className={styles.timeActions}><button type="button" disabled={pending || contextPending} onClick={() => shift(-1)}>−1 h</button><span>{snapshot.objects.find(o => o.id === "Sun")!.horizontal.horizon === "below" ? "Aurinko horisontin alapuolella" : "Aurinko horisontilla tai sen yläpuolella"}</span><button type="button" disabled={pending || contextPending} onClick={() => shift(1)}>+1 h</button></div></div>}
+        {snapshot && !drawingError && <div className={styles.figures} role="group" aria-label="Tähtikuvioiden viivat">
+          {asterismNames.map(name => <label key={name}>
+            <input type="checkbox" checked={figures.includes(name)} onChange={() =>
+              setFigures(names => names.includes(name) ? names.filter(item => item !== name) : [...names, name])} />
+            {name}
+          </label>)}
+        </div>}
         <div className={styles.mapFrame} data-map-ready={Boolean(snapshot && !drawingError)}>
           <canvas ref={canvas} className={styles.canvas} role="img" aria-label="Taivaskartta: pohjoinen ylhäällä, itä vasemmalla. Valitse kohde myös kartan kohdeluettelosta." />
           {!snapshot && !drawingError && <div className={styles.emptyMap}><span aria-hidden="true">✧</span><h3>Taivas odottaa paikkaa</h3><p>Tallenna tai valitse havaintopaikka yllä olevista asetuksista.</p></div>}
@@ -177,7 +186,7 @@ export function SkyMapPanel({ place, contextPending, children }: MapProps) {
         </section>
         <ObjectCard selection={selection} />
         {!chatAnswer && followUp}
-        {snapshot && <section className={styles.sources}><h3>Aineisto ja tarkkuus</h3><p>Astronomy Engine 2.1.19 · HYG 4.1, 5 070 tähteä (V ≤ 6).</p><p>HYG: Astronexus ja tekijät, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). Aineisto on rajattu ja muunnettu. Lähde: github.com/astronexus/HYG-Database, hyg/CURRENT/hygdata_v41.csv; revisio c7f7f883fe678cc7680169a50ccd7dcc49b060ce.</p><p>Korkeus ja suunta näytetään 0,1°:n, Dec 0,01°:n ja RA 0,001 tunnin välein. Pyöristys ei takaa vastaavaa havaintotarkkuutta. Korkeus on geometrinen, ilman ilmakehän taittumista.</p></section>}
+        {snapshot && <section className={styles.sources}><h3>Aineisto ja tarkkuus</h3><p>Astronomy Engine 2.1.19 · HYG 4.1, 5 070 tähteä (V ≤ 6).</p><p>HYG: Astronexus ja tekijät, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). Aineisto on rajattu ja muunnettu. Tähtiapurin tekijät yhdistivät valitut HYG-tähdet omiksi viivakuvioiksi (CC BY-SA 4.0). Lähde: github.com/astronexus/HYG-Database, hyg/CURRENT/hygdata_v41.csv; revisio c7f7f883fe678cc7680169a50ccd7dcc49b060ce.</p><p>Korkeus ja suunta näytetään 0,1°:n, Dec 0,01°:n ja RA 0,001 tunnin välein. Pyöristys ei takaa vastaavaa havaintotarkkuutta. Korkeus on geometrinen, ilman ilmakehän taittumista.</p></section>}
       </aside>
     </div>
   </section>

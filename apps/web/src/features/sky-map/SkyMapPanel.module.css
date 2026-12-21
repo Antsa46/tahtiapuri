@@ -25,6 +25,9 @@
 .activeContext strong { font-size: 16px; color: #e3ebf4; font-weight: 500; }
 .timeActions { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 8px; font-size: 11px; }
 .timeActions button { padding: 5px 10px; white-space: nowrap; }
+.figures { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 14px 0 4px; }
+.figures label { display: inline-flex; gap: 6px; align-items: center; padding: 5px 0; color: #b6cde3; font-size: 13px; cursor: pointer; }
+.figures input { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: #88bce7; cursor: pointer; }
 .mapFrame { position: relative; width: 100%; aspect-ratio: 1; }
 .canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 .emptyMap { position: absolute; inset: 20%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #a3b6cd; pointer-events: none; }

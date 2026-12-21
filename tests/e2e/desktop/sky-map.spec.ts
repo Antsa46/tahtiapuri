@@ -182,6 +182,82 @@ for (const action of ["cancel", "switch-place"] as const) {
     }
   });
 }
+test("asterism lines follow Dubhe and Merak across time and place without taking clicks", async ({}, info) => {
+  const app = await launch(info.outputPath("data"));
+  let pid: number | undefined;
+  try {
+    pid = await backendPid(app);
+    const page = await app.firstWindow();
+    const requests: string[] = [];
+    page.on("request", r => requests.push(r.url()));
+    await fillObservation(page);
+    const chart = page.getByRole("img", { name: /^Taivaskartta:/ });
+    const toggle = page.getByRole("checkbox", { name: "Otava", exact: true });
+    await expect(toggle).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Orionin vyö" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Kesäkolmio" })).toBeChecked();
+    async function checkPointerStars(input: typeof observation) {
+      const pair = await page.evaluate(async request => {
+        const result = await window.tahtiapuri.sky!.snapshot(request);
+        if (!result.ok) throw new Error("Missing observation");
+        const { objects } = result.snapshot;
+        function position(name: string) {
+          const star = objects.find(o => o.name === name);
+          if (!star || star.horizontal.altitudeDeg < 0 || star.horizontal.azimuthDeg === null) throw new Error(name);
+          const r = (90 - star.horizontal.altitudeDeg) / 90 * 346;
+          const a = star.horizontal.azimuthDeg * Math.PI / 180;
+          return { x: 400 - r * Math.sin(a), y: 400 - r * Math.cos(a) };
+        }
+        return { a: position("Dubhe"), b: position("Merak") };
+      }, input);
+      // Sample along the middle of the expected segment, away from either star.
+      const strip = () => chart.evaluate((node, { a, b }) => {
+        const canvas = node as HTMLCanvasElement;
+        const ctx = canvas.getContext("2d")!, scale = canvas.width / 800;
+        return Array.from({ length: 7 }, (_, i) => {
+          const t = (i + 2) / 10;
+          const x = Math.floor((a.x + t * (b.x - a.x)) * scale);
+          const y = Math.floor((a.y + t * (b.y - a.y)) * scale);
+          const pixels = ctx.getImageData(x - 1, y - 1, 3, 3).data;
+          return pixels.reduce((sum, channel) => sum + channel, 0);
+        });
+      }, pair);
+      // Allow rasterization differences. At least five samples must change by
+      // more than one bright line pixel in both directions.
+      const brighter = (on: number[], off: number[]) => on.filter((value, i) => value - off[i]! > 350).length;
+      const on = await strip();
+      await toggle.uncheck();
+      await expect.poll(async () => brighter(on, await strip())).toBeGreaterThanOrEqual(5);
+      const off = await strip();
+      await toggle.check();
+      await expect.poll(async () => brighter(await strip(), off)).toBeGreaterThanOrEqual(5);
+      return pair.a;
+    }
+    const initial = await checkPointerStars(observation);
+    await page.getByRole("button", { name: "+1 h", exact: true }).click();
+    await expect(page.getByTestId("active-observation")).toContainText("04:30:00");
+    const later = { ...observation, atUtc: "2024-03-31T01:30:00.000Z" };
+    const shifted = await checkPointerStars(later);
+    expect(shifted).not.toEqual(initial);
+    await addPlace(page, "Synteettinen B", "70", "20");
+    await expect(page.getByTestId("active-observation")).toContainText("70° / 20°");
+    const target = await checkPointerStars({ ...later, observer: { latitudeDeg: 70, longitudeDeg: 20, elevationMeters: 0 } });
+    expect(target).not.toEqual(shifted);
+    await chart.scrollIntoViewIfNeeded();
+    const box = await chart.boundingBox();
+    if (!box) throw new Error("No chart");
+    await chart.click({ position: { x: target.x / 800 * box.width, y: target.y / 800 * box.height } });
+    const card = page.getByRole("region", { name: "Kohdetiedot", exact: true });
+    await expect(card).toHaveAttribute("data-object-id", "hyg-53905");
+    await expect(card.getByRole("heading")).toHaveText("Dubhe");
+    await expect(card).toContainText("04:30:00");
+    await page.getByRole("group", { name: "Tähtikuvioiden viivat" }).locator("..").screenshot({ path: info.outputPath("asterisms.png") });
+    expect(requests.every(url => url.startsWith("tahtiapuri://app/"))).toBe(true);
+  } finally {
+    try { await app.close(); }
+    finally { if (pid !== undefined) await expectGone(pid); }
+  }
+});
 test("canvas hit selection resolves to the backend object and chart context", async ({}, info) => {
   const app = await launch(info.outputPath("data"));
   try {

@@ -57,6 +57,21 @@ ja planeetat nimellä tai HYG-tunnisteella, enintään 100 tulosta kerrallaan.
 Taustakuvana ei käytetä keksittyjä tähtiä tai ulkoista kuvaa.
 Nimet ja lähdemerkinnät näytetään tekstinä, ei HTML:nä tai avattavina URL:eina.
 
+## Tähtikuvioiden viivat
+
+[T07-A](https://github.com/Antsa46/tahtiapuri/issues/37) näyttää Otavan,
+Orionin vyön ja Kesäkolmion. Nämä ovat taivaan tunnistamista helpottavia
+kuvioita. Kartta ei esitä tähdistöjen virallisia rajoja. Käyttäjä voi
+piilottaa ja palauttaa kunkin kuvion erikseen. Valinta säilyy aikaa ja
+paikkaa vaihdettaessa saman karttanäkymän ajan.
+
+Canvas yhdistää [paikallisen viiva-aineiston](../../resources/catalogs/README.md#tähtikuviot)
+vierekkäiset HYG-tunnisteet saman kartan laskettuihin pisteisiin. Kun tähti
+puuttuu tai jää horisontin alle, molemmat siihen päättyvät viivat jäävät pois.
+Uusi kartta muodostaa yhteydet uudelleen. Viivat piirretään ennen tähtiä.
+Osuma valitsee edelleen tähden ja sen kohdekortin. Valintaruudut eivät
+lähetä pyyntöjä backendille eivätkä muuta aikaa, paikkaa tai keskustelua.
+
 ## Ajan ja paikan käyttö
 
 Ilman käyttäjän antamaa kelvollista havaintopaikkaa ei esitetä oletettua
@@ -166,9 +181,9 @@ Astronomy Engine 2.1.19:n Aurinkokunnan kohteita. Lähde, tekijät,
 CC BY-SA 4.0, rajaus/muunnos ja lähderevisio näytetään kartan aineistotiedoissa.
 Alkuperäinen lisenssiteksti ja muunnostiedot ovat
 [resources/catalogs](../../resources/catalogs/README.md)-puussa.
-T07 ei toimita uutta kuvastoa, fonttia, tähdistöviivoja tai lisäaineistoa.
-[T07-A](https://github.com/Antsa46/tahtiapuri/issues/37) kattaa viivojen
-aineiston, kohdistuksen ja kohdevalinnan erikseen.
+Viivaketjut käyttävät saman katalogin tunnisteita. Testi vertaa jokaisen
+viivan päätepisteiden nimiä katalogiin. Electronissa piirto tarkistetaan
+Otavan Dubhen ja Merakin väliltä, myös ajan ja havaintopaikan vaihdon jälkeen.
 
 Kohdistetut testit kattavat suunnat, korkeudet, horisonttirajan, osumat,
 UTC/DST:n, muuttuvan paikan, validoinnin, aikaleimat ja aineiston virheen.

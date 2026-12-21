@@ -1,6 +1,10 @@
 import type { SkySnapshot } from "@tahtiapuri/validation/sky";
+import { asterismSegments } from "./asterisms.js";
 import { MAP_CENTER as C, MAP_RADIUS as R, MAP_SIZE, mapPoints, pickMapPoint, type MapPoint } from "./projection.js";
-export interface SkyMapAdapter { update(snapshot: SkySnapshot | null, selectedId: string | null): void; dispose(): void }
+export interface SkyMapAdapter {
+  update(snapshot: SkySnapshot | null, selectedId: string | null, figures: readonly string[]): void;
+  dispose(): void;
+}
 export function createCanvasSkyMap(canvas: HTMLCanvasElement, onSelect: (id: string) => void): SkyMapAdapter {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas unavailable");
@@ -16,7 +20,7 @@ export function createCanvasSkyMap(canvas: HTMLCanvasElement, onSelect: (id: str
   }
   canvas.addEventListener("click", click);
   return {
-    update(snapshot, selectedId) {
+    update(snapshot, selectedId, figures) {
       if (disposed) return;
       points = snapshot ? mapPoints(snapshot.objects) : [];
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
@@ -37,6 +41,15 @@ export function createCanvasSkyMap(canvas: HTMLCanvasElement, onSelect: (id: str
       ctx.setLineDash([]); ctx.fillStyle = "#bbc9d9"; ctx.font = "600 18px Segoe UI, sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (const [name, x, y] of [["Pohjoinen", C, C - R - 25], ["Etelä", C, C + R + 25], ["Itä", C - R - 29, C], ["Länsi", C + R + 28, C]] as const) ctx.fillText(name, x, y);
+      if (figures.length) {
+        ctx.strokeStyle = "#699ecc"; ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        for (const { name, from, to } of asterismSegments(points)) {
+          if (!figures.includes(name)) continue;
+          ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y);
+        }
+        ctx.stroke();
+      }
       // Bright objects are painted last; every point is calculated, never decorative.
       for (const p of [...points].sort((a, b) => (b.object.magnitude.value ?? 6) - (a.object.magnitude.value ?? 6))) {
         ctx.fillStyle = p.object.kind === "sun" ? "#f2c875" : p.object.kind === "moon" ? "#e5e7da" : p.object.kind === "planet" ? "#eac997" : "#d4e1f4";

@@ -61,6 +61,8 @@ SDK:n Git-aliriippuvuuden rajatun yliajon syy, lähteet ja tarkistusraja ovat
 T07:n kartta käyttää selaimen Canvas 2D -rajapintaa ja samoja HYG/Astronomy Engine
 -resursseja. D3-Celestialia tai uusia kuva-/fontti-/katalogiriippuvuuksia ei
 otettu käyttöön. Kartan aineistomerkinnät kuvataan [tähtikarttasopimuksessa](../architecture/sky-map.md).
+T07-A:n [viivaketjujen aineisto](../../resources/catalogs/README.md#tähtikuviot)
+käyttää HYG-tunnisteita ja samaa CC BY-SA 4.0 -lisenssiä.
 
 Natiivin CPU-kokeen alkuperä, DLL-rajaus ja avoin MSVC-toimitusriippuvuus
 kuvataan [koedokumentissa](../experiments/native-cpu-model-probe.md).

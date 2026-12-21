@@ -49,7 +49,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Havaintopaikkojen asetukset, viimeksi käytetty paikka, observing-IPC ja siirron esivalmistelu | [architecture/observing-places.md](architecture/observing-places.md) |
 | Käyttäjätiedot, keskusteluhistoria ja mallin konteksti, poisto, välimuistit ja vienti/palautus | [architecture/data-lifecycle-plan.md](architecture/data-lifecycle-plan.md) |
 | Tähtilaskenta, UTC/paikallisaika, koordinaatit, magnitudit ja paikallinen katalogi | [architecture/sky-calculation.md](architecture/sky-calculation.md) |
-| Paikallisen tähtikartan projektio, kohdevalinta, aika/paikka ja kartan IPC | [architecture/sky-map.md](architecture/sky-map.md) |
+| Paikallisen tähtikartan projektio, tähtikuviot, kohdevalinta, jatkokysymys, aika ja paikka sekä kartan IPC | [architecture/sky-map.md](architecture/sky-map.md) |
 | AI:n sijoittelu, ohjelmakoodin työnkulku, agenttiroolit ja delegointi | [architecture/assistant-orchestration-plan.md](architecture/assistant-orchestration-plan.md) |
 | Käyttöliittymätekniikka, sääpalveluvertailu ja riippuvuuskartta | [architecture/technology-and-ui-plan.md](architecture/technology-and-ui-plan.md) |
 | Kevyt backend, ensimmäisen rungon vaiheistus ja rakennuksen tarkistukset | [architecture/initial-skeleton-plan.md](architecture/initial-skeleton-plan.md) |
