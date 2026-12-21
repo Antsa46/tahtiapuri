@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
+import { attemptCudaPayloadCatalog, attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
 function pin(text) {
@@ -14,6 +14,7 @@ const attemptId = 'tahtiapuri-desktop-launcher-app-attempt-forecast-v1';
 const trusted = Object.freeze({ compilerVersion: '12.3.45678', sdkVersion: '10.1.23456.7',
   compilerSha256: hash('compiler'), linkerSha256: hash('linker') });
 const attempt = inputs => attemptPayloadCatalog(inputs, trusted);
+const cudaAttempt = inputs => attemptCudaPayloadCatalog(inputs, trusted);
 function manifests() {
   const pins = { schema: 1, files: [file('z.bin'), file('A/a')] };
   const sdk = { schema: 1, profile: 'ordinary-cpu-cuda-win-x64',
@@ -48,20 +49,20 @@ function attemptFixture(edit = () => {}) {
   return { build: pin(JSON.stringify(build, null, 2) + '\r\n'), pins: packages, sdk: runtime };
 }
 
-function checkTranscript(catalog, inputs) {
+function checkTranscript(catalog, inputs, mode = 'isolated-cpu\n', modeBytes = 13) {
   const { build, sdk, pins } = inputs;
   const rows = [
     'tahtiapuri-payload-v1', 'D\t',
     ['F', 'build-manifest.json', build.bytes.length, build.sha256].join('\t'),
     'D\tdata', 'F\tdesktop-launcher.exe\t1\t' + hash('L'), 'D\tdesktop-state', 'D\tmodel',
-    'F\tmodel-execution.v1\t13\t' + hash('isolated-cpu\n'), 'F\tmodel/mock.gguf\t1\t' + hash('x'),
+    ['F', 'model-execution.v1', modeBytes, hash(mode)].join('\t'), 'F\tmodel/mock.gguf\t1\t' + hash('x'),
     'D\tordinary-sdk', 'F\tordinary-sdk/b\t1\t' + hash('x'), 'D\tpackage',
     ['F', 'package-pins.json', pins.bytes.length, pins.sha256].join('\t'),
     'D\tpackage/A', 'F\tpackage/A/a\t1\t' + hash('x'), 'F\tpackage/z.bin\t1\t' + hash('x'),
     ['F', 'sdk-manifest.json', sdk.bytes.length, sdk.sha256].join('\t'), ''
   ];
   assert.deepEqual(catalog(inputs), { sha256: hash(rows.join('\n')), files: 9, directories: 7,
-    bytes: build.bytes.length + sdk.bytes.length + pins.bytes.length + 18 });
+    bytes: build.bytes.length + sdk.bytes.length + pins.bytes.length + 5 + modeBytes });
   assert.deepEqual(catalog({ sdk, build, pins }), catalog(inputs));
 }
 
@@ -105,6 +106,22 @@ test('the caller selects the compile-only catalog and neither schema accepts the
     ({ pins }) => { pins.files.push(file('Z.bin')); },
     ({ sdk }) => { sdk.files.push(file('../escape')); },
   ]) assert.throws(() => attempt(attemptFixture(edit)), /Invalid weather payload/);
+});
+
+test('only the caller selects isolated CUDA for the same compile-only manifests', () => {
+  const inputs = attemptFixture();
+  checkTranscript(cudaAttempt, inputs, 'isolated-cuda\n', 14);
+  assert.notEqual(cudaAttempt(inputs).sha256, attempt(inputs).sha256);
+  assert.throws(() => cudaAttempt(fixture()));
+  assert.throws(() => attemptCudaPayloadCatalog(inputs));
+  assert.throws(() => attemptCudaPayloadCatalog(inputs, { ...trusted, linkerSha256: hash('other') }));
+  for (const mode of ['isolated-cpu', 'isolated-cuda', 'ordinary-cuda']) {
+    const selfSelected = attemptFixture(({ build }) => { build.mode = mode; });
+    for (const catalog of [attempt, cudaAttempt]) {
+      assert.throws(() => catalog(selfSelected), /Invalid weather payload/);
+      assert.throws(() => catalog({ ...inputs, mode }), /Invalid weather payload/);
+    }
+  }
 });
 
 test('compile-only tools require an independent, role-specific version and digest match', () => {

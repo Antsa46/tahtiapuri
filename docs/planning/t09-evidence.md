@@ -17,7 +17,43 @@ yhteinen näyttö ja verkkoraja ovat avoinna.
   ja [S3](#omistajan-menetys) säilyvät oman rajauksensa näyttönä.
   Käytä [koontieroa](#koontiero-illan-katsauksen-jälkeen) uusintojen
   rajaamiseen. [Työjärjestys](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
-  erottaa profiilin arvioinnin yhteispaketin hyväksynnästä.
+  erottaa [koontien ja tilin tarkistuksen](#koontien-ja-tilin-tarkistus-ennen-yhteisajoa) yhteispaketin hyväksynnästä.
+
+## Koontien ja tilin tarkistus ennen yhteisajoa
+
+**F säilyy vertailuna.** Sama tarkistin laskee erikseen eristetyn CPU:n
+ja CUDA:n toimitusluettelot. Kummankin 1 001 tiedoston luettelo täsmäsi
+omaan aiempaan tarkisteeseensa. Ajotavan määrää tarkistaja. Koontien
+199 ja F sovellustiedostojen luetteloissa 200 tiedostoa säilyi ennallaan,
+40 muuttui, kahdeksan tuli lisää ja kaksi jäi pois. Vanhaa hyväksyntää
+ei voi siirtää uuteen toimitukseen.
+
+**Mallin käynnistys.** Muutettu käynnistin lukee pysäytetyn lapsen
+käyttäjätunnisteen alkuperäisestä prosessikahvasta. Jos tunnisteen luku
+epäonnistuu tai käyttäjä eroaa käynnistimen käyttäjästä, lapsi ei saa
+jatkaa. AppContainer-profiili tarkistetaan erikseen. Tunniste pysyy
+prosessissa. Muutos koskee molempia välittäjiä ja edellyttää uutta koontia.
+Aiempi F-ajo ei todista uuden tarkistuksen toimintaa.
+
+- CPU- ja CUDA-välittäjien lähteet kääntyivät erikseen. Komponenttikoe
+  tarkisti saman käyttäjän, eri tunnisteen ja puutteellisten tietojen
+  käsittelyn omassa prosessissa. Julkaistavan testin yhdeksän kuittausta
+  täsmäsivät. Paikallinen versio sisälsi myös yhden aiemman lisäkokeen.
+- Testiohjelmat sulkeutuivat. Siivous pysähtyi tiedostojen muuttuneeseen
+  linkkimäärään. Työtila säilytettiin. Ajon siivous on avoin.
+- Seuraavassa yhteisajossa on osoitettava erikseen yhteys valvojan
+  tarkistamaan koetiliin ja kyseisen työntekijän todelliset yhteysestot.
+  Sama käyttäjä kahdessa prosessissa ei osoita kumpaakaan.
+
+**Sääpyynnön kertakäyttö.** Verkkoyhteydetön muistissa ajettava koe vei
+tarkistetun koontikuitin [alkuperäisen pyynnön tarkistuksiin](#kertakuitin-kulutus-alkuperäiselle-pyynnölle).
+Kahdeksassa tapauksessa tarkistettiin keskeytysvaihe, käyttömerkintä
+ja luovutusten määrä. Vain normaalitapaus salli yhden luovutuksen.
+Kokeessa käytettiin aiemman 203-sarjan tarkisteita ja synteettisiä
+tunnisteita. Yhdeksän virheellistä syötettä hylättiin. Niihin sisältyivät
+F:n käynnistimen sekä CPU- ja CUDA-luetteloiden vaihdot aiempaan aineistoon.
+Koe ei myönnä verkkolupaa. Windowsin luvanvaihto, peruutuksen kuittaus
+ja palautuminen edellyttävät edelleen yhteispaketin ajoa.
 
 ## Mallin käyttäjäpolku palautusmuutoksen jälkeen
 
@@ -69,7 +105,7 @@ poikkeavat yhteispaketista. Sen omasta laskentakutsusta ei ole kuittia.
 
 ## CUDA-profiilin vertailun näyttö
 
-[Profiilisuositus](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
+[Profiilivalinta](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
 perustuu aiempiin ajoihin ja niiden lähteisiin. F:n viiden ajon 94 tarkistetta
 täsmäsivät uudelleen. Tarkistimme myös CUDA-koonnin 14 lähdetiedostoa
 koontiluetteloa vasten. Uutta malliajoa tai eristysprofiilin muutosta ei tehty.

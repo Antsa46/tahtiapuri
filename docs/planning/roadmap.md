@@ -59,9 +59,9 @@ flowchart TD
    yhdistää kartan ja illan katsauksen. Tehtävän #11 paikallinen osa
    kattaa ennusteen tulkinnan, asetukset ja välimuistin erillisessä
    testiprofiilissa synteettisellä aineistolla.
-2. **Yhteinen näyttö.** Aloita [#33:ssa](https://github.com/Antsa46/tahtiapuri/issues/33)
-   [CUDA-profiilin valinnasta](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys).
-   Omistaja päättää profiilista suosituksen perusteella ennen uutta koontia.
+2. **Yhteinen näyttö.** Käytä [#33:ssa](https://github.com/Antsa46/tahtiapuri/issues/33)
+   CUDA-työntekijälle [nykyistä AppContainer-profiilia](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
+   ilman lisäoikeuksia. Säilytä F vertailuna.
    Vertaa valitun koonnin muutoksia aiempaan näyttöön ja varmista [puuttuvat ehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
    verkottomasti. [CPU-osanäyttö](t09-evidence.md#mallin-verkkokokeen-rajat) ei korvaa työntekijän omia yhteysestoja.
    [#34:ssä](https://github.com/Antsa46/tahtiapuri/issues/34) yksi oikea FMI-haku

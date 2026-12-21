@@ -78,8 +78,9 @@ Pidä [F-paketin käyttäjäpolku](t09-evidence.md#mallin-käyttäjäpolku-palau
 vertailuna. Tehtävän #33 ehdosta 1 on näyttö F:llä. Ehtojen 2 ja 3 ratkaisu puuttuu.
 Vertailukoonnin 199 tulokset ja myöhempi työpuu eivät kuulu F:ään.
 
-1. Käy [CUDA-profiilin suositus](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
-   läpi omistajan kanssa. Pidä F ennallaan. Profiilin valinta rajaa seuraavan kokeen.
+1. Pidä F ennallaan. Omistaja valitsi CUDA-työntekijän verkottomaan kokeeseen
+   [nykyisen AppContainer-profiilin](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
+   ilman lisäoikeuksia. Kummankin työntekijän oikeudet osoitetaan erikseen.
 2. Ennen uutta koontia nimeä valittu profiili, muuttuneet osat ja
    säilyvä näyttö. Erota [hyväksytty CPU-osanäytön toteutussuunnitelma](t09-evidence.md#mallin-verkkokokeen-rajat)
    puuttuvasta mittauksesta ja kummankin työntekijän omista IPv4- ja IPv6-estoista.

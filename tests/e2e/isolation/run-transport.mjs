@@ -40,7 +40,7 @@ async function runOwnerInput() {
   try {
     const exit=await bounded(report.exited,10000,'Owner input test deadline exceeded.');
     report.checkComplete();assert.deepEqual(exit,{code:0,signal:null});assert.equal(report.stderr,'');
-    assert.deepEqual(report.records,['frame-and-owner-eof','partial-frame-deadline','wrong-session','unknown-owner-operation',
+    assert.deepEqual(report.records,['worker-account','frame-and-owner-eof','partial-frame-deadline','wrong-session','unknown-owner-operation',
       'bounded-owner-queue','queued-shutdown-visible-during-prepare','stop-partial-reader','watchdog-independent-of-owner-read'].map(name=>({type:'owner-input',passed:true,case:name})));
     summary.ownerInput={passed:true,exit,records:report.records};
   } catch(error) {

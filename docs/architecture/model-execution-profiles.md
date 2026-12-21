@@ -135,9 +135,8 @@ Koko paketin oikeusnäyttö on avoin.
 
 ## CUDA-ajon LPAC-selvitys
 
-**Suositus #33:een.** Arvioi seuraavassa verkottomassa yhteiskokeessa
-nykyistä CUDA-työntekijän AppContainer-profiilia ilman lisäkyvykkyyksiä.
-Profiilin valinta odottaa omistajan päätöstä. Käyttöön hyväksyminen vaatii
+**Päätös #33:n verkottomaan kokeeseen.** CUDA-työntekijä jatkaa nykyisessä
+AppContainer-profiilissa ilman lisäoikeuksia. Käyttöön hyväksyminen vaatii
 edelleen [oikeusrajat](security-and-permissions-plan.md#eristetyn-ajotavan-oikeusmatriisin-tavoite)
 ja [saman paketin näytön](../planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön).
 Pidä F vertailuna. Epävarmassa tilanteessa CUDA jää pois käytöstä.

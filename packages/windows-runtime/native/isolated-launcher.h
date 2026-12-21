@@ -205,7 +205,13 @@ inline int run(int argc,wchar_t** argv,const LaunchSpec& spec) {
             if(!IsProcessInJob(child.value,job.value,&member)||!member||activeCount(job.value)!=1||
                 !GetProcessAffinityMask(child.value,&affinity,&system)||affinity!=1||GetPriorityClass(child.value)!=BELOW_NORMAL_PRIORITY_CLASS||
                 sentinelInherited(child.value,sentinel.value)) throw WinError("process-readback",ERROR_ACCESS_DENIED);
-            const auto token=inspectToken(child.value);
+            // The original child is still suspended. Account equality does not
+            // by itself identify a filter target or prove a connection denial.
+            Handle ownerToken;
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &ownerToken.value))
+                throw WinError("launcher-user-token");
+            SE_TOKEN_USER account{};
+            const auto token=inspectToken(child.value, windows_runtime::readUserSid(ownerToken.value, account));
             if((sid&&(!token.app||token.capabilities!=0||token.integrity!=SECURITY_MANDATORY_LOW_RID||
                 (token.lpac>=0&&token.lpac!=(mode==L"lpac"?1:0))||(token.lpac<0&&token.lpacQueryError!=ERROR_INVALID_PARAMETER)))||
                 (!sid&&(token.app||token.capabilities))) throw WinError("token-readback",ERROR_ACCESS_DENIED);

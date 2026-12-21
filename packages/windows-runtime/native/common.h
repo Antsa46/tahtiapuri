@@ -11,6 +11,7 @@
 #include <vector>
 #include <stdexcept>
 #include <algorithm>
+#include <cstddef>
 struct WinError : std::runtime_error {
     DWORD code;
     WinError(const char* stage, DWORD value = GetLastError()) : std::runtime_error(stage), code(value) {}
@@ -44,10 +45,37 @@ inline std::vector<BYTE> tokenInfo(HANDLE token, TOKEN_INFORMATION_CLASS kind) {
     return result;
 }
 struct TokenView { bool app = false; int lpac = 0; DWORD lpacQueryError = 0; DWORD lpacQueryBytes = 0; DWORD capabilities = 0; DWORD integrity = 0; std::wstring sid; };
-inline TokenView inspectToken(HANDLE process) {
+// Read TokenUser from the same query handle as the other worker checks.
+// Keep the account SID local. The AppContainer SID is a different identity.
+namespace windows_runtime {
+inline PSID checkedUserSid(SE_TOKEN_USER& user, DWORD bytes) {
+    constexpr auto offset = offsetof(SE_TOKEN_USER, Sid);
+    if (bytes > sizeof(user) || bytes < offset + offsetof(SID, SubAuthority) ||
+        user.User.Sid != &user.Sid || user.Sid.SubAuthorityCount > SID_MAX_SUB_AUTHORITIES ||
+        GetSidLengthRequired(user.Sid.SubAuthorityCount) > bytes - offset || !IsValidSid(user.User.Sid))
+        throw WinError("worker-user-data", ERROR_INVALID_DATA);
+    return user.User.Sid;
+}
+
+inline PSID readUserSid(HANDLE token, SE_TOKEN_USER& user) {
+    DWORD bytes = 0;
+    if (!GetTokenInformation(token, TokenUser, &user, sizeof(user), &bytes))
+        throw WinError("worker-user-query");
+    return checkedUserSid(user, bytes);
+}
+
+inline void requireTokenUser(HANDLE token, PSID expected) {
+    SE_TOKEN_USER user{};
+    if (!expected || !IsValidSid(expected) || !EqualSid(readUserSid(token, user), expected))
+        throw WinError("worker-user-mismatch", ERROR_ACCESS_DENIED);
+}
+}
+
+inline TokenView inspectToken(HANDLE process, PSID expectedUser = nullptr) {
     HANDLE raw = nullptr;
     if (!OpenProcessToken(process, TOKEN_QUERY, &raw)) throw WinError("open-token");
     Handle token(raw); TokenView view;
+    if (expectedUser) windows_runtime::requireTokenUser(token.value, expectedUser);
     auto ac = tokenInfo(token.value, TokenIsAppContainer); view.app = *reinterpret_cast<DWORD*>(ac.data()) != 0;
     if (view.app) {
         DWORD low = 0, bytes = 0;

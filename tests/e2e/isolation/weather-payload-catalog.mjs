@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 
 const GiB = 2 ** 30;
 const attemptId = 'tahtiapuri-desktop-launcher-app-attempt-forecast-v1';
-const mode = Buffer.from('isolated-cpu\n');
+const isolatedCpu = Buffer.from('isolated-cpu\n');
+const isolatedCuda = Buffer.from('isolated-cuda\n');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const sdkScopes = new Set(['@huggingface', '@kwsites', '@node-llama-cpp', '@simple-git', '@tinyhttp']);
 
@@ -93,19 +94,23 @@ function attemptBuild(app, pins, sdk, trusted) {
   digest(app.appPayloadSha256);
 }
 
-// The caller chooses the schema. Neither catalog authorizes a launch.
+// The caller chooses the schema and expected mode. No catalog authorizes a launch.
 export function payloadCatalog(inputs) {
-  return catalog(inputs, historicalBuild);
+  return catalog(inputs, isolatedCpu, historicalBuild);
 }
 
 // Tool versions and digests must come from an independent review of the build tools.
 export function attemptPayloadCatalog(inputs, trusted) {
-  return catalog(inputs, attemptBuild, trusted);
+  return catalog(inputs, isolatedCpu, attemptBuild, trusted);
+}
+
+export function attemptCudaPayloadCatalog(inputs, trusted) {
+  return catalog(inputs, isolatedCuda, attemptBuild, trusted);
 }
 
 // Inputs are the exact reviewed manifest bytes and their independently pinned digests.
 // No file paths are resolved, no files opened and no privileges acquired here.
-function catalog(inputs, checkBuild, trusted) {
+function catalog(inputs, mode, checkBuild, trusted) {
   record(inputs, 'build pins sdk');
   const build = verified(inputs.build);
   const pins = verified(inputs.pins);

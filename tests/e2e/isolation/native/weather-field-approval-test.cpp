@@ -142,11 +142,18 @@ void interruption() {
     check(ok.releases==1 && ok.writes==1 && !ok.locked);
 }
 // Use the owner's actual admission order without a process, clock or filesystem.
-void requestAdmission() {
+void requestAdmission(const Binding& binding,const string& receipt) {
     enum class Stop { payload,request,start,changed,lateCancel,readback,after,none };
-    for (const auto stop : {Stop::payload,Stop::request,Stop::start,Stop::changed,
-                            Stop::lateCancel,Stop::readback,Stop::after,Stop::none}) {
+    struct Case { Stop stop; unsigned checks,starts,reads; };
+    constexpr Case cases[] = {
+        {Stop::payload,0,0,1}, {Stop::request,1,0,1}, {Stop::start,1,1,1},
+        {Stop::changed,1,1,2}, {Stop::lateCancel,2,1,2}, {Stop::readback,2,1,3},
+        {Stop::after,3,1,3}, {Stop::none,3,1,3}
+    };
+    for (const auto& test : cases) {
+        const auto stop=test.stop;
         Disk d;
+        d.bytes=receipt;
         struct Payload {
             Stop stop;
             unsigned scans=0;
@@ -158,7 +165,7 @@ void requestAdmission() {
         unsigned checks=0,starts=0;
         {
             Exclusive file(d,grant);
-            Gate gate(file,grant,pins);
+            Gate gate(file,grant,binding);
             const auto run=[&] {
                 gate.consumeForRequest(payload,[&] {
                     ++checks;
@@ -181,13 +188,15 @@ void requestAdmission() {
             refuses(run);
             refuses([&]{ gate.consume(); });
         }
+        // A refusal at the wrong stage must not satisfy a cancellation case.
+        check(payload.scans==1 && checks==test.checks && starts==test.starts && d.reads==test.reads);
         const bool spent=stop==Stop::readback || stop==Stop::after || stop==Stop::none;
         check(!d.locked && d.durable==spent && d.writes==(spent ? 1u : 0u));
         check(d.releases==(stop==Stop::none ? 1u : 0u));
         if (spent) {
-            check(d.bytes==ready+"spent\n");
-            refuses([&]{ attempt(d); });
-        } else if (stop!=Stop::changed) check(d.bytes==ready);
+            check(d.bytes==receipt+"spent\n");
+            refuses([&]{ attempt(d,grant,binding); });
+        } else if (stop!=Stop::changed) check(d.bytes==receipt);
     }
 }
 void faults() {
@@ -411,7 +420,10 @@ void holdBuild() {
         check(std::cin.get()=='\n');
     }
     check(std::cin.get()==std::char_traits<char>::eof() && std::cin.eof() && !std::cin.bad());
-    check(review.finish(plan,manifest,observed)==expected(grant,observed));
+    const auto receipt=review.finish(plan,manifest,observed);
+    check(receipt==expected(grant,observed));
+    // Exercise the reviewed binding in independent, in-memory request scenarios.
+    requestAdmission(observed,receipt);
     std::cout<<"reviewed once\n";
 }
 
@@ -499,7 +511,7 @@ int main(int argc,char** argv) {
     if (argc!=1) return 2;
     preparation();
     interruption();
-    requestAdmission();
+    requestAdmission(pins,ready);
     faults();
     mismatch();
     std::cout<<"field approval protocol passed, ready bytes "<<ready.size()
