@@ -1488,6 +1488,29 @@ profiili ja koetili poistuivat. Kuuntelijat, niiden omistaja, ohjausyhteys
 ja vieras sulkeutuivat. Koelukko vapautui. Riippumaton katselmus vahvisti
 siivouksen ja sovellustuloksen erottelun.
 
+#### WSAStartup 10107 ja aiemman näytön käyttö
+
+[Alkuperäisen vertailun](../experiments/lpac-startup-probe.md#registryread-vertailun-mitattu-tulos)
+15 käynnistystulosta ja viisi rekisteritulosta tarkistettiin uudelleen
+tuloslukijoilla. Samassa viiden alustuskokeen sarjassa molemmat verrokit,
+AppContainer ja erillinen LPAC:n `registryRead`-vertailu palauttivat nollan.
+LPAC ilman lisäoikeuksia palautti 10107. Tulos rajaa tutkittavaa vaihetta.
+Se ei yksilöi syytä eikä oikeuta laajentamaan mallin oikeuksia.
+
+Sarjan 206 tallenteen 20 tiedostoa täsmäsivät. Neljä tarkistuslähdettä
+täsmäsivät versioon `254c11d`. Kahden PowerShell-tarkistuksen nykyversio
+eroaa siitä. Mittauskopion sidonta, vastaus ja sulku tarkistettiin erikseen
+vanhasta aineistosta. F:n koetilivertailu voitiin toistaa sen omista
+tallenteista. Eri ajojen tuloksia ei yhdistetä yhden ajon hyväksynnäksi.
+
+**Päätös.** Säilytä tuotantopolku ja nykyiset oikeudet. Älä uusi vertailua
+tai sarjaa 206 saman kysymyksen vuoksi. Mittauskopio muuttaa Electronin
+aloitustiedostoa. Tarkista ennen ajoa juuri sen koonti ja omistajuus.
+Yhdistä työntekijän suora [alustustulos](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsastartup)
+saman yrityksen valvojaotokseen. Jos virhekuittia ei tule, tulos jää
+avoimeksi ilman muuta suoraa havaintoa. Käytä edellä kuvattuja erillisiä
+kriteerejä yhteysestoille.
+
 ## Toimitus ja isännän palautuminen
 
 S2:n ja S3:n kokeissa oli eri luettelo. Sido varaus, kertakäyttö ja

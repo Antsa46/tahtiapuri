@@ -154,6 +154,9 @@ erillään sovelluksen paikallisista malleista.
 - Nimeä alussa yksi todennettava tulos, päätehtävän hyväksymisehto, lähtöversio,
   rajaus ja pysähtymisehto. Pilko useita itsenäisiä tuloksia vaativa goal.
   Tarkista ensin, mitä valmista voi käyttää ja mitä edellinen näyttö kattaa.
+  Ongelman toistuessa, näytön ollessa ristiriitaista tai ennen kallista
+  uusintaa tai uutta testiapuria nimeä yksi
+  [aiemman näytön etsijä](docs/ai/prior-evidence.md).
 - Tee pieni selkeä muutos itse. Anna laajempi rajattu työ yhdelle toteuttajalle
   kerrallaan. Kerro vastuualue, sallitut tiedostot, sopimukset, tarvittavat
   tarkistukset ja mitä jätetään tekemättä. Lisää rinnakkaisia toteuttajia vain

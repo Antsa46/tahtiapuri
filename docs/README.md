@@ -17,6 +17,7 @@ vastuurajan, lue myös toisen osapuolen sopimus.
 | Verkoton illan katsaus ja koeympäristön valinta | [Työjärjestys](planning/roadmap.md#työpöytäversion-työjärjestys), [UC-01](product/observing-session-use-cases.md#uc-01-käynnistys-ja-illan-katsaus) ja [työpöytäkokeet](ai/testing-rules.md#työpöytä-ja-kertakäyttöinen-koeympäristö) |
 | T09:n työjärjestys ja hyväksymisnäyttö | [Seitsemän päätöstä](planning/decisions.md#seitsemän-päätöstä-käyttöversiosta), [jatko](planning/t09-simplification.md#paluu-t09n-verkottomaan-näyttöön), [F-paketin tulos](planning/t09-evidence.md#mallin-käyttäjäpolku-palautusmuutoksen-jälkeen), [CPU-osanäyttö](planning/t09-evidence.md#mallin-verkkokokeen-rajat), [CUDA-selvitys](architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys) ja [näytön rajat](planning/t09-evidence.md) |
 | Kehityksen GPT-mallit, issuekohtaiset tokenit ja projektin kertymä | [ai/development-models.md](ai/development-models.md) |
+| Aiemman ratkaisun ja testien etsintä, näytön rajat ja uudelleenkäyttö | [Etsijän tehtävä ja esimerkki](ai/prior-evidence.md) |
 | Käyttäjä, paikallisen mallin oppimistavoite, illan katsaus, rajaus ja työmäärän reunaehdot | [product/project-definition.md](product/project-definition.md) |
 | Nykyhetken kartta, katsaus, keskustelun karttaohjaus, sääasetukset ja poikkeukset | [product/observing-session-use-cases.md](product/observing-session-use-cases.md) |
 | Valittu kansiorakenne A, moduulit, kerrokset ja prosessien kulkureitit | [architecture/base-architecture.md](architecture/base-architecture.md) |

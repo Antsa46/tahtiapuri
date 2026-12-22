@@ -108,6 +108,23 @@ Käytä [työjärjestystä](roadmap.md#työpöytäversion-työjärjestys) ja
 rajaamiseen. Pidä häiriökokeet verkottomassa kertakäyttöympäristössä.
 Jätä uusi apuohjelma tekemättä, jos sama havainto saadaan sovelluksesta.
 
+### Sääluvan valmistelu verkottomassa kokeessa
+
+Rajaa nykyisen valmistelijan uusi sovelluspaketin tarkistus verkottomaan
+Windows Sandboxiin.
+Säilytä [alkuperäinen varaus](t09-evidence.md#normaalin-sulun-ja-peruutuksen-erilliset-varaukset)
+koontien yli. Vertaa lopullisia ohjelmia ja koko sovelluksen tiedostoja
+ennalta sidottuun toimitukseen ennen kertaluvan vahvistamista. Käytä
+olemassa olevia tiedosto- ja roolitarkistuksia. Säilytä käynnistimen oma
+toimituksen ja alkuperäisen pyynnön tarkistus ennen luvan kulutusta.
+
+Osoita erillisillä varauksilla, että oikea toimitus voidaan vahvistaa
+kerran ja että poikkeava toimitus pysähtyy jo ennen vahvistusta.
+Jälkimmäisessä tapauksessa tarkista hylkäyksen syy, käyttökelpoisen
+kuitin puuttuminen ja siivous. Pelkkä käynnistymättä jääminen ei riitä.
+Koetili ja verkkoluvat pysyvät omien valvojiensa vastuulla. Isäntäkoneen
+oikeudet säilyvät ennallaan. Oikea sääpyyntö kuuluu erikseen vaiheeseen S5.
+
 ### Mitä vertailukoonnista säilyy
 
 [Koonti 199](t09-evidence.md#yhteisen-koepaketin-työntekijät) yhdistää
