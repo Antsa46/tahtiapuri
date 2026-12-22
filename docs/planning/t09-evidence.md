@@ -1621,6 +1621,30 @@ saman yrityksen valvojaotokseen. Jos virhekuittia ei tule, tulos jää
 avoimeksi ilman muuta suoraa havaintoa. Käytä edellä kuvattuja erillisiä
 kriteerejä yhteysestoille.
 
+#### CPU-mittauksen koontisyötteet
+
+[Vertailupaketin F](#f-toimituksen-tarkistus-ennen-uutta-koontia) neljä
+CPU-tiedostoa täsmäsivät säilyneeseen AVX2-koontiin. Työpuun samannimisessä
+kansiossa välittäjä, työntekijä ja ajonaikainen kuvaus poikkesivat F:stä.
+Tarkista tiedostot toimitusluettelosta ennen käyttöä.
+
+Alkuperäisen koonnin kaikki 19 tiedostoa ja 16 lähteen arkistokopiot
+täsmäsivät. Pohjakoonti ja sen varmennuskuitti tarkistettiin kumpikin
+omaa tarkistettaan vasten. Myös AVX2-arkiston 15 tiedostoa ja neljän
+linkityskirjaston kopiot täsmäsivät. Mittauksen viisi JavaScript-syötettä
+vastasivat F:ää. Nykyisen käynnistimen 33 syötettä täsmäsivät sen omaan
+luetteloon. Kaikki 29 mittausta, valvojaa ja sulkua koskevaa paikallista
+testiä läpäistiin. Riippumaton katselmus vahvisti rajauksen.
+
+**Jatko.** Säilytä nykyinen koetilin tarkistus. Kaksi natiiviotsaketta
+on muuttunut F:n jälkeen. Nykyinen koontikutsu valitsee jo AVX2:n.
+Sarjan 206 valmistelu odottaa vanhaa pakettia ja koontikutsua, johon
+AVX2-valinta lisätään vasta valmistelussa. Kokoa mittaus erillään ja
+todenna sen työntekijän, välittäjän ja käynnistimen sidonta uudelleen.
+Sovellusta ei vielä koottu tai käynnistetty.
+[CPU-osanäyttö](#mallin-verkkokokeen-rajat) ja varsinaisten
+yhteysestojen osoittaminen ovat yhä kesken.
+
 ## Toimitus ja isännän palautuminen
 
 S2:n ja S3:n kokeissa oli eri luettelo. Sido varaus, kertakäyttö ja
