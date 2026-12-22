@@ -1645,6 +1645,30 @@ Sovellusta ei vielä koottu tai käynnistetty.
 [CPU-osanäyttö](#mallin-verkkokokeen-rajat) ja varsinaisten
 yhteysestojen osoittaminen ovat yhä kesken.
 
+#### Erillinen CPU-mittauskoonti
+
+Työntekijä ja välittäjä käännettiin erillisessä kansiossa yhdellä ytimellä.
+Kaikki 23 valmisteltua tiedostoa täsmäsivät uudelleen koostettuihin tavuihin.
+Kääntäjän raporteissa oli työntekijällä 13 ja välittäjällä 10 odotettua
+paikallista otsaketta. Välittäjän työntekijätarkiste vastasi uutta ohjelmaa.
+Työntekijä toi Winsockista vain alustuksen ja lopetuksen. Välittäjällä
+ei ollut suoria Winsock-tuonteja. Kumpaakaan ohjelmaa ei käynnistetty.
+
+[Vertailutoimituksen](#f-toimituksen-tarkistus-ennen-uutta-koontia) 203
+säilynyttä syötettä täsmäsivät. Mittauksen sovellusluettelossa 163 riviä
+172:sta säilyi ennallaan. Muutokset koskivat viittä JavaScript-tiedostoa,
+kahta CPU-ohjelmaa, CPU:n kuvausta ja hyväksyntätiedostoa.
+Kummankin luettelo hyväksyttiin omalla aloitustiedostollaan. Vääriä
+yhdistelmiä hylättiin kolme. Käynnistimen 33 syötteestä kolme muuttui
+F:ään nähden ja yksi lisättiin. Aloitustiedosto kuuluu kumpaankin
+luetteloon. Mittauskopion 204 eri lähtötiedostoa tarkistettiin.
+
+Riippumaton katselmus kattoi natiivikoosteen ja lähdeluettelon. Edessä ovat
+[suojatun sovelluskoonnin ja sen omistajan tarkistus](#koontikansion-tunnistaminen-uudessa-prosessissa)
+sekä saman yrityksen valvojaotos, verrokit ja sulku. Mittaus ei muuta
+F:n tulosta. [Käyttöversion ajotaparaja](../architecture/model-execution-profiles.md#sovitut-valinnat)
+säilyy myös silloin, kun vertailupaketin mukana on aiemman SDK:n tiedostoja.
+
 ## Toimitus ja isännän palautuminen
 
 S2:n ja S3:n kokeissa oli eri luettelo. Sido varaus, kertakäyttö ja
