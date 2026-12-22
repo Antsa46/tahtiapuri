@@ -1690,11 +1690,37 @@ yhdistelmiä hylättiin kolme. Käynnistimen 33 syötteestä kolme muuttui
 F:ään nähden ja yksi lisättiin. Aloitustiedosto kuuluu kumpaankin
 luetteloon. Mittauskopion 204 eri lähtötiedostoa tarkistettiin.
 
-Riippumaton katselmus kattoi natiivikoosteen ja lähdeluettelon. Edessä ovat
-[suojatun sovelluskoonnin ja sen omistajan tarkistus](#koontikansion-tunnistaminen-uudessa-prosessissa)
-sekä saman yrityksen valvojaotos, verrokit ja sulku. Mittaus ei muuta
+Riippumaton katselmus kattoi natiivikoosteen ja lähdeluettelon.
+[Suojattu koonti](#suojatun-cpu-mittauspaketin-tarkistus) tarkistettiin erikseen. Mittaus ei muuta
 F:n tulosta. [Käyttöversion ajotaparaja](../architecture/model-execution-profiles.md#sovitut-valinnat)
 säilyy myös silloin, kun vertailupaketin mukana on aiemman SDK:n tiedostoja.
+
+#### Suojatun CPU-mittauspaketin tarkistus
+
+[Kaksivaiheinen varaus](#koontivaraus-ennen-kopiointia) toimi myös koko
+mittauspaketilla. Eri prosessi avasi tyhjän koontikansion ennen kirjoitusta.
+Kolmas prosessi tunnisti valmistuneen kansion, sen ylähakemiston ja alkuperäisen
+omistajuuskuitin. Molemmat tilahakemistot olivat tyhjät.
+
+Käynnistimen 33 syötettä täsmäsivät ennakkoon hyväksyttyyn luetteloon.
+Kääntäjän 332 otsakeviitteestä 22 osoitti paikallisiin lähdeotsakkeisiin,
+kaksi luetteloista muodostettuihin otsakkeisiin ja loput käännöstyökalujen
+sekä SDK:n otsakkeisiin. Riippumaton tarkastaja muodosti molemmat tuotetut
+otsakkeet uudelleen ja vertasi niitä tavutasolla. Käännöskuitti sitoi
+raportin, otsakkeet, lähteet, koonnin ja varauksen toisiinsa.
+
+Levyltä luettiin takaisin 1 000 tiedostoa ulkoinen SDK-luettelo mukaan
+lukien. Paketin 248 tiedostosta 172 täsmäsi sovellusluetteloon ja 76
+alustan odotettuihin tiedostoihin. F:stä poikkesi suunnitellusti
+[yhdeksän tiedostoa](#erillinen-cpu-mittauskoonti). F:n tiedostojen
+tunnisteet ja metatiedot tarkistettiin. Koontiprosessin päätyttyä poistettiin
+kolme varmennettua työkopiota ja niiden tyhjät hakemistot. Alkuperäiset
+syötteet, F ja mittauspaketti säilytettiin.
+
+Toimitukseen kuuluva ajotapatiedosto huomioitiin laskennallisesti.
+Pakettia ei toimitettu vieraaseen eikä käynnistetty. Seuraavaksi varmista
+suojattu toimitus ja saman yrityksen valvojaotos, työntekijän alustustulos,
+verrokit ja sulku. Koonti ei osoita verkkorajoja tai palautumista.
 
 ## Toimitus ja isännän palautuminen
 
