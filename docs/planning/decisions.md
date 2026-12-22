@@ -51,7 +51,7 @@ Se ei ole luettelo läpäistyistä kokeista.
 | Paikat, asetukset ja historia | Paikat tallennetaan paikallisesti. Sääasetus ja viimeisin ennuste per paikka on kokeiltu testiprofiilissa. Keskustelut säilyvät käyttäjän poistoon asti. Backend kokoaa [rajatut otteet nykyisestä ja aiemmista keskusteluista](../architecture/data-lifecycle-plan.md#keskusteluhistoria-ja-mallin-konteksti). Ensimmäinen säätila on manuaalinen. | [Tiedon elinkaari](../architecture/data-lifecycle-plan.md), [havaintopaikat](../architecture/observing-places.md) |
 | Testaus | Pienet testit lähteen vieressä, laajat testit ja yhteiset aineistot tests/-puussa. Paikalliset ajot ilman etä-CI:tä. Kokeet rajataan ennen ajoa ja suunta tarkistetaan 4 ja 8 aktiivisen työtunnin välein. | [Vaiheistus](roadmap.md#työpöytäversion-työjärjestys), [testausohje](../ai/testing-rules.md#tarkistusten-raportointi) ja [suunnan tarkistus](../../AGENTS.md#suunnan-tarkistus-ja-raportointi) |
 | Kehitystyö | Sovittu työnjohtajamalli, rajattu toteutus ja riippumaton kriittisten muutosten katselmus. Työnjohtaja tarkistaa suunnan ja siivoustarpeen oma-aloitteisesti sekä raportoi muutoksen viime käyttäjäraportista. | [Työohje](../../AGENTS.md#suunnan-tarkistus-ja-raportointi), [mallit ja päättelytasot](../ai/development-models.md) |
-| T09:n yksinkertaistaminen | Vertailupaketti säilyy. Laskentakutsun mittaus ja CPU-osanäyttö arvioidaan erikseen. CPU-osanäytön toteutussuunnitelma on hyväksytty. Työntekijöiden omat yhteysestot vaativat erillisen näytön. | [T09-suunnitelma](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön), [näyttötaulukko](t09-evidence.md) |
+| T09:n yksinkertaistaminen | Vertailupaketti säilyy. Laskentakutsun mittaus ja CPU-osanäyttö arvioidaan erikseen. [CPU-mittauskopion alustus](t09-evidence.md#cpu-työntekijän-suora-alustushavainto) on todennettu. Työntekijöiden omat yhteysestot vaativat erillisen näytön. | [T09-suunnitelma](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön), [näyttötaulukko](t09-evidence.md) |
 | Työskentelyskill | Luonnos tukee myös väliraportointia. Asennusta tai automaattista käynnistymistä ei oleteta. Työohje pätee suoraan. | [task-start-finish](../ai/skills/task-start-finish/SKILL.md) |
 
 [Ajotapojen sopimus ja toteutusjärjestys](../architecture/model-execution-profiles.md)
@@ -66,8 +66,8 @@ erottelee hyväksytyt valinnat ajonaikaisesta näytöstä.
 - T06:n [tähtilaskenta](../architecture/sky-calculation.md) käyttää Astronomy Engine 2.1.19:ää ja HYG 4.1:n paikallista mag≤6-aineistoa. FMI-kysely ja käynnistyskatsauksen aikarajat ovat avoimia.
 - Mallivalinnan ja mallikansion muistaminen sekä uuden tiedoston valinta puuttuvan tilalle.
   [Toiminta ilman mallia](../product/observing-session-use-cases.md#sovittu-toiminta-ilman-paikallista-mallia) on sovittu.
-- CUDA-profiili ja tuettujen ajurimuutosten tarkka rajaus. CPU-osanäytön
-  [mittaus ja varsinaiset verkkoestot](t09-evidence.md#mallin-verkkokokeen-rajat) puuttuvat.
+- CUDA-profiilin käyttöversio ja tuettujen ajurimuutosten tarkka rajaus.
+  [Molempien mallityöntekijöiden yhteysestot](t09-evidence.md#mallin-verkkokokeen-rajat) ovat avoimia.
 - Keskustelujen tallennus ja poisto sekä säävälimuistin kytkentä käyttöversioon.
   MCP:n oikeusrajat yhteispaketissa. Erillinen sulkutulos ei ratkaise niitä.
 - Ensimmäinen synteettinen aineisto on [kokeen lähtötiedoissa](../experiments/model-pilot.md); T04:n tulokset ovat [vertailuraportissa](../experiments/model-comparison.md). Suorituskyvyn hyväksyttävät rajat ja luotettavan havaintoavustajan mallivalinta ovat avoimia.

@@ -63,7 +63,7 @@ flowchart TD
    CUDA-työntekijälle [nykyistä AppContainer-profiilia](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
    ilman lisäoikeuksia. Säilytä F vertailuna.
    Vertaa valitun koonnin muutoksia aiempaan näyttöön ja varmista [puuttuvat ehdot](t09-simplification.md#paluu-t09n-verkottomaan-näyttöön)
-   verkottomasti. [CPU-osanäyttö](t09-evidence.md#mallin-verkkokokeen-rajat) ei korvaa työntekijän omia yhteysestoja.
+   verkottomasti. [CPU:n alustushavainto](t09-evidence.md#cpu-työntekijän-suora-alustushavainto) ei korvaa työntekijän omia yhteysestoja.
    [#34:ssä](https://github.com/Antsa46/tahtiapuri/issues/34) yksi oikea FMI-haku
    hyväksytyn VPN:n kautta edellyttää hyväksyttyjä S2–S4-tuloksia ja voimassa
    olevaa päätöstä kertakokeesta. Hakua ei uusita automaattisesti.

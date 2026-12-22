@@ -7,8 +7,8 @@ ja [MCP-istunnon sulku](#mcp-istunnon-sulku-yhteispaketissa) ovat osatuloksia.
 yhteinen näyttö ja verkkoraja ovat avoinna.
 
 - **Oikeudet.** [Koetili täsmäsi F:n molemmissa ajotavoissa](#koetilin-ja-mallivälittäjän-vertailu).
-  [CPU-osanäytön](#mallin-verkkokokeen-rajat) varhaisen pysähdyksen mittaus
-  sekä CPU:n ja CUDA:n omat IPv4- ja IPv6-estot puuttuvat.
+  [CPU-mittauskopio pysähtyi alustukseen](#cpu-työntekijän-suora-alustushavainto).
+  CPU:n ja CUDA:n omat IPv4- ja IPv6-estot puuttuvat.
 - **Sää ja sulku.** Tarkista [kertakuitin käyttöjärjestys](#kertakuitin-ja-verkkolupien-järjestys),
   [vieraskohtaisesti varmennetut pyynnöt](#kertakuitin-käyttö-ja-toistuva-tiedostotunniste),
   [isännän palautuminen](#palautuminen-ilman-alkuperäisiä-kahvoja) sekä
@@ -1583,7 +1583,7 @@ epäselvä vaihe ei riitä. Erillinen tapahtumien kohdistus ja socketin
 luontikiellon todentaminen säilyvät erillisinä. Koettimen tulosta ei
 siirretä mallityöntekijään.
 
-**CPU-osanäytön toteutussuunnitelma on hyväksytty. Mittaus puuttuu.** Osoita
+**CPU-osanäyttö on rajattu [yhteen mittauskopioon](#cpu-työntekijän-suora-alustushavainto).** Osoita
 käytössä olevat rajoitukset ja varhainen pysähdys lisäämättä oikeuksia.
 Varmista saman paketin samassa yrityksessä työntekijän ja sääntöjen kohteen
 vastaavuus. Tarkista rajoitukset riippumattomasti ja kirjaa suora havainto
@@ -1616,7 +1616,7 @@ hyväksyi yhden uuden sulkukuitin ja hylkäsi 17 ristiriitaista tapausta.
 Arvioi alustus erikseen. Sulku voi onnistua, vaikka mittaus puuttuisi.
 Hyväksy vasta saman työn lopulliseen vastaukseen, tuoreeseen kuittiin
 ja koevalvojan omaan otokseen sidottu vaihehavainto. Epäselvä havainto
-jättää mittauksen avoimeksi. Uutta Windows-malliajoa ei ole tehty.
+jättää mittauksen avoimeksi. Tämä synteettinen testi ei käynnistänyt mallia.
 
 Sarjan 206 virhetilanteessa [sulun tarkistus](../../tests/e2e/isolation/assert-model-pilot-closed.ps1)
 ja [tulosteiden tarkistus](../../tests/e2e/isolation/assert-model-pilot-output.ps1)
@@ -1663,14 +1663,13 @@ vastasivat F:ää. Nykyisen käynnistimen 33 syötettä täsmäsivät sen omaan
 luetteloon. Kaikki 29 mittausta, valvojaa ja sulkua koskevaa paikallista
 testiä läpäistiin. Riippumaton katselmus vahvisti rajauksen.
 
-**Jatko.** Säilytä nykyinen koetilin tarkistus. Kaksi natiiviotsaketta
+**Valmistelun rajaus.** Säilytä nykyinen koetilin tarkistus. Kaksi natiiviotsaketta
 on muuttunut F:n jälkeen. Nykyinen koontikutsu valitsee jo AVX2:n.
 Sarjan 206 valmistelu odottaa vanhaa pakettia ja koontikutsua, johon
 AVX2-valinta lisätään vasta valmistelussa. Kokoa mittaus erillään ja
 todenna sen työntekijän, välittäjän ja käynnistimen sidonta uudelleen.
-Sovellusta ei vielä koottu tai käynnistetty.
-[CPU-osanäyttö](#mallin-verkkokokeen-rajat) ja varsinaisten
-yhteysestojen osoittaminen ovat yhä kesken.
+Tässä vaiheessa tarkistettiin vasta syötteet. [Myöhempi kokeilu](#cpu-työntekijän-suora-alustushavainto)
+vahvisti alustusvaiheen.
 
 #### Erillinen CPU-mittauskoonti
 
@@ -1743,8 +1742,37 @@ on saatava riippumattomasta lähteestä.
 Kohdennetut testit läpäisivät 31/31. Lukija hylkäsi 34 ristiriitaa sekä
 valvojaosumalla että ilman sitä. Kolmen aiemman ajon tallenteet hylättiin
 uuden yrityksen näyttönä. Riippumaton katselmus hyväksyi korjatun tulkinnan.
-Tässä vaiheessa ei käynnistetty vierasta tai sovellusta. Varsinainen toimitus,
-työntekijän alustus ja yhteysestot ovat yhä avoimia.
+Tässä vaiheessa ei käynnistetty vierasta tai sovellusta.
+
+#### CPU-työntekijän suora alustushavainto
+
+**Yksi verkoton yritys vahvisti pysähtymisvaiheen mittauskopiossa.**
+Työntekijä palautti [WSAStartup-kutsusta](https://learn.microsoft.com/en-us/windows/win32/api/winsock/nf-winsock-wsastartup)
+virheen 10107 tiedostorajojen tarkistuksen jälkeen, ennen mallin latausta.
+Koodi tallennettiin suoraan kutsun tuloksesta. Koe ei edellyttänyt juuri
+tätä koodia. [Virhe on yleisluonteinen](https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2).
+Sen syy ja työntekijän omat yhteysestot jäävät avoimiksi.
+
+- **Toimitus.** Valvoja ja ajon jälkeen tehty tarkistus tunnistivat saman
+  yrityksen ja toimituksen. Luettelossa oli 1 001 tiedostoa ja 297 kansiota.
+  Asetukset täsmäsivät ennakkoon sidottuun versioon. Verkko ja vGPU olivat
+  pois käytöstä. Viisi jakoa oli vain luettavia. Ainoa kirjoitettava jako oli
+  etukäteen tyhjäksi tarkistettu kuittikansio. Sieltä luettiin kaksi kuittia.
+- **Oikeudet ja havainto.** Välittäjä tarkisti AppContainerin, matalan
+  eheystason ja lisäoikeuksien puuttumisen ennen työntekijän jatkamista.
+  Valvojan otoksessa molemmat prosessit kuuluivat koetilille. Työntekijän
+  prosessi ja CPU-profiili yhdistyivät alustuskuittiin. Otos ei varmistanut
+  itsenäisesti kaikkia välittäjän tarkistamia oikeuksia tai LPAC-tilaa.
+- **Verrokit ja sulku.** Vieraan paikalliset IPv4- ja IPv6-verrokit toimivat
+  ennen sovellusajoa ja sen jälkeen. Neljä estoa koski koetilin erillistä
+  prosessia. Mallityöntekijä ei ehtinyt yhteysyritykseen. MCP pysyi kiinni.
+  Prosessiryhmät tyhjenivät. Koekopio, tilapäiset säännöt, koetili ja profiili
+  poistuivat. Kuuntelijat, niiden omistaja, ohjausyhteys ja vieras sulkeutuivat
+  normaalisti. Jälkitarkistus vahvisti vieraan poissaolon ja lukon vapautumisen.
+
+Riippumaton katselmus hyväksyi tämän osanäytön. Säilytä F:n hyväksyntä
+ennallaan. Sama koe ei ratkaise yhteysestoja, CUDA:n tilaa tai isännän
+palautumista. Älä uusi sitä saman kysymyksen vuoksi.
 
 ## Toimitus ja isännän palautuminen
 

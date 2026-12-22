@@ -82,8 +82,8 @@ Vertailukoonnin 199 tulokset ja myöhempi työpuu eivät kuulu F:ään.
    [nykyisen AppContainer-profiilin](../architecture/model-execution-profiles.md#cuda-ajon-lpac-selvitys)
    ilman lisäoikeuksia. Kummankin työntekijän oikeudet osoitetaan erikseen.
 2. Ennen uutta koontia nimeä valittu profiili, muuttuneet osat ja
-   säilyvä näyttö. Erota [hyväksytty CPU-osanäytön toteutussuunnitelma](t09-evidence.md#mallin-verkkokokeen-rajat)
-   puuttuvasta mittauksesta ja kummankin työntekijän omista IPv4- ja IPv6-estoista.
+   säilyvä näyttö. Hyödynnä [CPU-mittauskopion alustushavainto](t09-evidence.md#cpu-työntekijän-suora-alustushavainto).
+   Osoita kummankin työntekijän omat IPv4- ja IPv6-estot erikseen.
    Tarkista [koetilin vastaavuus](t09-evidence.md#koetilin-ja-mallivälittäjän-vertailu)
    nykyisellä koevalvojalla erikseen kummallekin ajotavalle.
 3. Tarkista [alkuperäisen pyynnön kuitti](t09-evidence.md#kertakuitin-kulutus-alkuperäiselle-pyynnölle),
