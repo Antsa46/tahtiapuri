@@ -289,6 +289,95 @@ function monitorClosure(trial, data, trusted) {
   return checkedMs;
 }
 
+function requestFlags(ordered) {
+  return {
+    stage: 'complete', code: ordered ? 0 : 2734, fresh: true, protected: true, catalogInitiallyFree: true,
+    startupReleased: true, enrolled: true, catalogHeldAtEnrollment: true, disabledAtEnrollment: true,
+    ownerAccessGranted: true, requestAbsentBefore: true, peersReserved: true, catalogHeldAtReservation: true,
+    requestAbsentAtL: true, ownerTransferred: true, childReadBack: true, requestObservedAfterL: true,
+    ownerAccessRevoked: true, requestRemovalObserved: true, chainVerified: true, boundCaller: true,
+    processClosed: true, noRemainingImage: true, ownedProfileDeleted: true, profileKeyGone: true,
+    profileHiveGone: true, profileCopyGone: true, profileAbsent: true, accountRemoved: true,
+    proofRootReleased: true, closeAbsent: true,
+    ...(ordered ? { closeObserved: true, coordinatorClosed: true, orderedReturnVerified: true }
+      : { noClosePublished: true, coordinatorCancelled: true, replyCancellationVerified: true }),
+  };
+}
+
+// The archive caller independently reviews and pins the run-specific monitor
+// and post-check scripts. Never execute them or derive these pins from a plan.
+function checkGuestMonitor(data, trusted, ids, header) {
+  const { attempt, sandboxId } = ids;
+  const observer = read(data.observer, trusted.observer);
+  const host = read(data.host, trusted.host);
+  const post = read(data.post, trusted.post);
+  // The exact configuration belongs to the reviewed inputs. Neither a plan
+  // flag nor a monitor script supplied by the guest establishes disconnection.
+  const config = pinned(data.config, trusted.config, 8192).toString('utf8');
+  check(config.split('<Networking').length === 2 && config.includes('<Networking>Disable</Networking>'));
+  const monitor = pinned(data.monitor, trusted.monitor, 32768).toString('utf8');
+  const script = pinned(data.postScript, trusted.postScript, 16384).toString('utf8');
+  for (const text of [monitor, script]) {
+    check(text.includes("attempt='" + attempt + "'") && text.includes("$id='" + sandboxId + "'"));
+  }
+  for (const pin of [trusted.driver, trusted.inputs, trusted.admin]) check(monitor.includes(digest(pin)));
+  const { durationMs } = observer;
+  exact(observer, {
+    ...ids, driverPin: trusted.driver, inputsPin: trusted.inputs, ok: true, submitted: true, ownerClosed: true,
+    driverExit: 0, connectClosed: true, connectExit: 0, connectStreams: true, guestAbsent: true, lockFree: true,
+    streamsClosed: true, hostPin: trusted.host, receiptsBound: true, durationMs,
+  });
+  const { availableKiB, beginMs, launcherMs, supervisorMs, reviewMs } = host;
+  check(Number.isSafeInteger(availableKiB) && availableKiB >= 12 * 1024 ** 2);
+  check([beginMs, launcherMs, supervisorMs, reviewMs, durationMs].every(Number.isSafeInteger));
+  check(0 < beginMs && beginMs < launcherMs && launcherMs < supervisorMs && supervisorMs <= reviewMs &&
+    reviewMs < durationMs && reviewMs - beginMs < 205000);
+  exact(host, {
+    ...ids, mode: 's4', availableKiB, memoryMiB: 9216, adminPin: trusted.admin, started: true, guestClosed: true,
+    receiptSeen: true, header, beginMs, launcherMs, supervisorMs, reviewMs, guestStage: 'complete', control: 's4',
+    safeStopVerified: true, guestVerified: true, stopExit: 0, stopTimedOut: false, absentAfterStop: true,
+  });
+  exact(post, { ...ids, sameGuestAbsent: true, trialLockFree: true, checkedUtc: post.checkedUtc });
+  instant(post.checkedUtc);
+}
+
+function preparation(children) {
+  check(Array.isArray(children) && children.length === 2);
+  for (const [i, child] of children.entries()) {
+    const { pid, birth } = child;
+    check(Number.isSafeInteger(pid) && pid > 0 && typeof birth === 'string' && /^[1-9][0-9]{17}$/.test(birth));
+    exact(child, { pid, birth, exit: 0, writer: 0, prefix: 3, total: 1, beforeInput: '1/1/0',
+      firstCounts: '1/0/0', lastCounts: '1/0/0', ...(i === 0 ? { stage: 'seed' }
+        : { stage: 'prepare', held: true, beforePlan: '1/1/0', beforeReview: '1/1/0' }) });
+  }
+  check(children[0].birth < children[1].birth);
+  return children;
+}
+
+// S4 lacks an outer wall-clock receipt. Verify only one monitored lifetime,
+// using its original reservation, both build reviews and the recorded result.
+export function checkReservedGuest(build, { decision, record }, { data, trusted }, ordered) {
+  const { plan, header, payload, receiptId } = build;
+  const ids = { attempt: identity(trusted.attempt), sandboxId: identity(trusted.sandboxId) };
+  check(ids.attempt === plan.attempt && ids.sandboxId === plan.sandboxId);
+  checkGuestMonitor(data, trusted, ids, header);
+  const review = plan.requestReceipt.manifest;
+  check(pinned(data.handoff, trusted.handoff, 640).equals(Buffer.from(decision + record)));
+  check(pinned(data.reviews, trusted.reviews, 1024).equals(Buffer.from(review + review)));
+  const guest = read(data.guest, trusted.guest);
+  const key = ordered ? 'ordered' : 'cancellation';
+  exact(guest[key], requestFlags(ordered));
+  exact(guest, {
+    ...ids, schema: 3, purpose: 'tahtiapuri-offline-s4', stage: 'complete', negative: false,
+    electron: ordered ? 'ordered-request' : 'cancel-request', children: preparation(guest.children),
+    payload: payload.sha256, payloadFiles: payload.files, payloadDirectories: payload.directories,
+    settingChanged: false, rejection: '', receipt: receiptId, decision, roots: record.slice(112, 208), review,
+    response: 'published ' + receiptId, decisionIssued: true, receiptBytes: 728, published: true,
+    pending: false, pins: 7, [key]: guest[key], spentBytes: 734, handlesClosed: true, timestampUtc: guest.timestampUtc,
+  });
+  instant(guest.timestampUtc);
+}
+
 function requestOutcome(data, trusted, ordered, payload) {
   const trial = authenticatedTrial(data, trusted, 'account-closure', 'cleanupVerified', true);
   const { plan, attempt, sandboxId, timestampUtc, guest } = trial;
@@ -303,22 +392,12 @@ function requestOutcome(data, trusted, ordered, payload) {
       !Object.hasOwn(plan, 'heldForecast') && !Object.hasOwn(plan, 'startReceipt'));
   }
   const purpose = ordered ? 'tahtiapuri-offline-ordered-close' : 'tahtiapuri-offline-cancel-reply';
-  const flags = ordered ? {
-    wrongRouteRejected: true, startReceiptReady: true, startReceiptTaken: true, startReceiptSpent: true,
-    startReceiptReleased: true, startReceiptRemoved: true, closeObserved: true, coordinatorClosed: true,
-    orderedReturnVerified: true,
-  } : { noClosePublished: true, coordinatorCancelled: true, replyCancellationVerified: true };
   exact(guest, {
-    schema: 1, purpose, attempt, sandboxId, timestampUtc, stage: 'complete', code: ordered ? 0 : 2734,
-    fresh: true, protected: true, catalogInitiallyFree: true, startupReleased: true, enrolled: true,
-    catalogHeldAtEnrollment: true, disabledAtEnrollment: true, ownerAccessGranted: true, requestAbsentBefore: true,
-    peersReserved: true, catalogHeldAtReservation: true, requestAbsentAtL: true, ownerTransferred: true,
-    childReadBack: true, requestObservedAfterL: true, ownerAccessRevoked: true, requestRemovalObserved: true,
-    chainVerified: true, boundCaller: true, recoveryComplete: true, baselineAbsent: true, processClosed: true,
-    noRemainingImage: true, removed: true, requestLocked: true, requestRemoved: true, slotsRemoved: true,
-    controlFilesRemoved: true, ownedProfileDeleted: true, profileKeyGone: true, profileHiveGone: true,
-    profileCopyGone: true, profileAbsent: true, accountRemoved: true, proofRootReleased: true, closeAbsent: true,
-    ...flags,
+    schema: 1, purpose, attempt, sandboxId, timestampUtc, ...requestFlags(ordered),
+    recoveryComplete: true, baselineAbsent: true, removed: true, requestLocked: true, requestRemoved: true,
+    slotsRemoved: true, controlFilesRemoved: true,
+    ...(ordered ? { wrongRouteRejected: true, startReceiptReady: true, startReceiptTaken: true,
+      startReceiptSpent: true, startReceiptReleased: true, startReceiptRemoved: true } : {}),
   });
   const durationMs = observerDuration(data, trusted, trial, true);
   const checked = monitorClosure({ ...trial, durationMs }, data, trusted);

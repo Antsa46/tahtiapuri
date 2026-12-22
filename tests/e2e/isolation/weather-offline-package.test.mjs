@@ -6,7 +6,8 @@ import { finalManifest, requestHeader, reservationHeader } from './weather-offli
 import { attemptPayloadCatalog } from './weather-payload-catalog.mjs';
 import { verifySyntheticRequestEvidence } from './weather-payload-results.mjs';
 import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestBasis, offlineRequestPackages,
-  offlineReservedRequestPackages, offlineSyntheticRequestPackages, offlineWeatherPackage } from './weather-offline-package.mjs';
+  offlineReservedRequestPackages, offlineSyntheticRequestPackages, offlineWeatherPackage,
+  verifyReservedGuestRuns } from './weather-offline-package.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const ref = value => ({ sha256: hash(value) });
@@ -133,7 +134,7 @@ function reservedRequest(request, options = {}) {
   const first = request === 'ordered';
   const id = digit => digit.repeat(8) + '000040008000000000000000';
   const grant = options.grant ?? id(first ? '5' : '6');
-  const identity = role => hash(request + role).slice(0, 48);
+  const identity = role => hash((options.volume ?? request) + role).slice(0, 48);
   const decision = grant + identity('decision');
   const route = '67452301ab89de4c8fed0123456789ab';
   const pins = { attempt: options.attempt ?? id(first ? '1' : '2'), route, desktop: basis.desktop,
@@ -161,6 +162,125 @@ function reservedRequest(request, options = {}) {
   }, { request, model: options.model });
   return { input, reservation: { record, route, basis, decision } };
 }
+
+function guestEvidence({ input, reservation }, ordered) {
+  const plan = JSON.parse(input.data.plan);
+  const { attempt, sandboxId } = plan;
+  const ids = { attempt, sandboxId };
+  const { record, decision } = reservation;
+  const review = plan.requestReceipt.manifest;
+  const receipt = record.slice(32, 80);
+  const { files, directories, sha256 } = attemptPayloadCatalog(input.data.payload, fixtureTools);
+  const trusted = { ...ids, admin: hash('app' + attempt), inputs: hash('input' + attempt), driver: hash('driver' + attempt) };
+  const data = {};
+  const put = (key, value) => {
+    data[key] = Buffer.from(typeof value === 'string' ? value : JSON.stringify(value));
+    trusted[key] = hash(data[key]);
+  };
+  const script = "attempt='" + attempt + "'\n$id='" + sandboxId + "'";
+  put('config', '<Configuration><Networking>Disable</Networking><Test>' + attempt + '</Test></Configuration>');
+  put('monitor', [script, trusted.driver, trusted.inputs, trusted.admin].join('\n'));
+  put('postScript', script);
+  put('handoff', decision + record);
+  put('reviews', review + review);
+  const header = JSON.parse(input.data.builds[owner]).sourceFiles.at(-1).sha256;
+  put('host', { ...ids, mode: 's4', availableKiB: 12582912, memoryMiB: 9216, adminPin: trusted.admin, started: true,
+    guestClosed: true, receiptSeen: true, header, beginMs: 1, launcherMs: 2, supervisorMs: 3, reviewMs: 4,
+    guestStage: 'complete', control: 's4', safeStopVerified: true, guestVerified: true, stopExit: 0,
+    stopTimedOut: false, absentAfterStop: true });
+  put('observer', { ...ids, driverPin: trusted.driver, inputsPin: trusted.inputs, ok: true, submitted: true,
+    ownerClosed: true, driverExit: 0, connectClosed: true, connectExit: 0, connectStreams: true, guestAbsent: true,
+    lockFree: true, streamsClosed: true, hostPin: trusted.host, receiptsBound: true, durationMs: 5 });
+  put('post', { ...ids, sameGuestAbsent: true, trialLockFree: true, checkedUtc: '2024-01-01T10:00:00.0000000Z' });
+  const seed = { exit: 0, beforeInput: '1/1/0', prefix: 3, total: 1, firstCounts: '1/0/0', lastCounts: '1/0/0',
+    writer: 0, pid: 1, birth: '600000000000000001', stage: 'seed' };
+  const prepare = { ...seed, pid: 2, birth: '600000000000000002', stage: 'prepare',
+    held: true, beforePlan: '1/1/0', beforeReview: '1/1/0' };
+  const path = { fresh: true, protected: true, catalogInitiallyFree: true, startupReleased: true, enrolled: true,
+    catalogHeldAtEnrollment: true, disabledAtEnrollment: true, ownerAccessGranted: true, requestAbsentBefore: true,
+    peersReserved: true, catalogHeldAtReservation: true, requestAbsentAtL: true, ownerTransferred: true,
+    childReadBack: true, requestObservedAfterL: true, ownerAccessRevoked: true, requestRemovalObserved: true,
+    chainVerified: true, boundCaller: true, stage: 'complete', processClosed: true, noRemainingImage: true,
+    ownedProfileDeleted: true, profileKeyGone: true, profileHiveGone: true, profileCopyGone: true,
+    profileAbsent: true, accountRemoved: true, proofRootReleased: true, closeAbsent: true,
+    ...(ordered ? { code: 0, closeObserved: true, coordinatorClosed: true, orderedReturnVerified: true }
+      : { code: 2734, noClosePublished: true, coordinatorCancelled: true, replyCancellationVerified: true }) };
+  put('guest', { ...ids, schema: 3, purpose: 'tahtiapuri-offline-s4', stage: 'complete', negative: false,
+    electron: ordered ? 'ordered-request' : 'cancel-request', children: [seed, prepare], payload: sha256,
+    payloadFiles: files, payloadDirectories: directories, settingChanged: false, rejection: '', receipt,
+    decision, roots: record.slice(112, 208), review, response: 'published ' + receipt, decisionIssued: true,
+    receiptBytes: 728, published: true, pending: false, pins: 7, [ordered ? 'ordered' : 'cancellation']: path,
+    spentBytes: 734, handlesClosed: true, timestampUtc: '2024-01-01T09:59:59.0000000Z' });
+  return { data, trusted };
+}
+
+function repeatedIds(options = {}) {
+  const a = reservedRequest('ordered');
+  const b = reservedRequest('cancel', { volume: 'ordered', ...options });
+  const reservations = { ordered: a.reservation, cancellation: b.reservation };
+  const evidence = { ordered: guestEvidence(a, true), cancellation: guestEvidence(b, false) };
+  const args = [a.input, b.input, fixtureTools, reservations];
+  const assess = (value = evidence) => verifyReservedGuestRuns(...args, value);
+  return { args, assess, evidence };
+}
+
+test('repeated file identities need two supervised lifecycles and never pass the package comparator', () => {
+  const { args, assess, evidence } = repeatedIds();
+  const invalid = /^Error: Invalid offline weather package\.$/;
+  assert.throws(() => offlineReservedRequestPackages(...args), invalid);
+  assert.deepEqual(assess(), { scope: 'offline-separate-guest-lifecycles', payload: args[0].trusted.payload,
+    ordered: 'closed', cancellation: 'before-signal', packagePairProven: false });
+  assert.throws(() => offlineReservedRequestPackages(...args), invalid);
+  assert.throws(() => assess({ ...evidence, cancellation: evidence.ordered }), invalid);
+  const first = JSON.parse(args[0].data.plan);
+  assert.throws(() => repeatedIds({ editPlan: p => { p.sandboxId = first.sandboxId; } }).assess(), invalid);
+  assert.throws(() => repeatedIds({ attempt: first.attempt.replaceAll('-', '') }).assess(), invalid);
+  assert.throws(() => repeatedIds({ grant: args[3].ordered.record.slice(0, 32) }).assess(), invalid);
+  assert.throws(() => repeatedIds({ model: 'other' }).assess(), invalid);
+  for (const [key, bytes] of Object.entries(evidence.ordered.data)) {
+    const { data, trusted } = evidence.ordered;
+    for (const value of [undefined, Buffer.from(bytes).fill(0, 0, 1), evidence.cancellation.data[key]]) {
+      const altered = { ...data, [key]: value };
+      assert.throws(() => assess({ ...evidence, ordered: { data: altered, trusted } }), invalid);
+    }
+  }
+});
+
+test('repinned but inconsistent lifecycles cannot stand in for the supervised original request', () => {
+  const { assess, evidence } = repeatedIds();
+  for (const role of ['ordered', 'cancellation']) {
+    function rejectChange(key, change) {
+      const { data, trusted } = evidence[role];
+      const edited = { data: { ...data }, trusted: { ...trusted } };
+      function replace(name, bytes) {
+        edited.data[name] = bytes;
+        edited.trusted[name] = hash(bytes);
+      }
+      const doc = JSON.parse(data[key]);
+      change(doc);
+      replace(key, Buffer.from(JSON.stringify(doc)));
+      if (key === 'host') {
+        replace('observer', Buffer.from(JSON.stringify({ ...JSON.parse(data.observer), hostPin: edited.trusted.host })));
+      }
+      assert.throws(() => assess({ ...evidence, [role]: edited }), /^Error: Invalid offline weather package\.$/);
+    }
+    for (const [key, changes] of Object.entries({
+      host: { started: false, guestClosed: false, stopTimedOut: true, reviewMs: 2, header: hash('other') },
+      post: { sameGuestAbsent: false, trialLockFree: false, checkedUtc: 'invalid' },
+      observer: { submitted: false, hostPin: hash('other'), guestAbsent: false, connectClosed: false, observerRecovery: true },
+      guest: { pending: true, spentBytes: 728, handlesClosed: false, receipt: '0'.repeat(48), review: '', decision: '' },
+    })) {
+      for (const [name, value] of Object.entries(changes)) rejectChange(key, doc => { doc[name] = value; });
+      rejectChange(key, doc => { doc.sandboxId = evidence[role].trusted.attempt; });
+    }
+    rejectChange('guest', doc => { doc.children[1].held = false; });
+    for (const key of ['requestObservedAfterL', 'requestRemovalObserved', 'processClosed', 'accountRemoved',
+      'profileHiveGone', 'profileAbsent', role === 'ordered' ? 'closeObserved' : 'noClosePublished']) {
+      rejectChange('guest', doc => { doc[role][key] = false; });
+    }
+    rejectChange('guest', doc => { doc[role].code = role === 'ordered' ? 2734 : 0; });
+  }
+});
 
 test('reserved requests share a delivery and may use the same route in distinct guests', () => {
   const { input: ordered, reservation: a } = reservedRequest('ordered');

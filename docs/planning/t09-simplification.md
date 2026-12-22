@@ -125,8 +125,12 @@ oikea toimitus tuotti yhden kuitin ja poikkeava pysähtyi ennen vahvistusta.
 Jälkimmäisessä tapauksessa tarkista hylkäyksen syy, käyttökelpoisen
 kuitin puuttuminen ja siivous. Pelkkä käynnistymättä jääminen ei riitä.
 [Peruutus ja normaali sulku](t09-evidence.md#kertakuitin-käyttö-ja-toistuva-tiedostotunniste)
-etenivät erikseen. Säilytä kummankin ajon omat tarkistukset ja
-pakettivertailun hylkäys. Koetili ja verkkoluvat pysyvät omien
+arvioidaan erillisinä vierasajoina. Vaadi isännän vahvistama käynnistys,
+yksi tunnistettu vieras, alkuperäinen varaus ja kuitti, pyyntö,
+sulku ja jälkitarkistus. Yritysten, vieraiden ja päätösten tunnusten
+tulee erota. Tarkista tiedostotunnisteet kunkin vieraan sisällä.
+Säilytä pakettivertailun hylkäys. Vieraskohtainen tulos ei muuta
+isäntäkoneen tunnistusvaatimuksia. Koetili ja verkkoluvat pysyvät omien
 valvojiensa vastuulla. Isäntäkoneen oikeudet säilyvät ennallaan.
 Oikea sääpyyntö kuuluu erikseen vaiheeseen S5.
 

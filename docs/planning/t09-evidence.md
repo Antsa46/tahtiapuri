@@ -10,7 +10,7 @@ yhteinen näyttö ja verkkoraja ovat avoinna.
   [CPU-osanäytön](#mallin-verkkokokeen-rajat) varhaisen pysähdyksen mittaus
   sekä CPU:n ja CUDA:n omat IPv4- ja IPv6-estot puuttuvat.
 - **Sää ja sulku.** Tarkista [kertakuitin käyttöjärjestys](#kertakuitin-ja-verkkolupien-järjestys),
-  [alkuperäinen pyyntö](#kertakuitin-kulutus-alkuperäiselle-pyynnölle),
+  [vieraskohtaisesti varmennetut pyynnöt](#kertakuitin-käyttö-ja-toistuva-tiedostotunniste),
   [isännän palautuminen](#palautuminen-ilman-alkuperäisiä-kahvoja) sekä
   [siivouksen jälkitarkistus](#siivouksen-jälkitarkistus).
 - **Vertailut.** [Koonti 199](#yhteisen-koepaketin-työntekijät),
@@ -1370,6 +1370,28 @@ ei yksin osoita luvan uudelleenkäyttöä. Säilytä
 hylkäys. Pelkkä suunnitelmaan kirjoitettu vierastunnus ei osoita erillisiä
 ajoja. Älä uusi kokeita saadaksesi erilaiset tunnisteet.
 
+**Vieraskohtainen varmennus (B).** Molempien ajojen alkuperäiset tallenteet
+läpäisivät [erillisen tarkistuksen](../../tests/e2e/isolation/weather-offline-package.mjs)
+ja riippumattoman katselmuksen. Pakettivertailu hylkäsi parin edelleen.
+Käytä näitä tuloksia vain alkuperäisen pyynnön peruutuksen ja normaalin
+sulun arviointiin kyseisissä verkottomissa vieraissa.
+
+1. Ennen uutta arviointia tallennetut tarkisteet sitoivat kummankin ajon
+   tiedostot. Tarkistaja vertasi valvojan ja jälkitarkistuksen ohjelmia
+   erikseen tarkastettuihin versioihin. Isännän valvoja edellytti tyhjää
+   lähtötilaa, käynnistystunnuksen vahvistusta ja yhtä tunnistettua vierasta.
+2. [Tuloslukija](../../tests/e2e/isolation/weather-payload-results.mjs)
+   yhdisti saman yrityksen varausviestin, koontien tarkisteet, valmistelijan
+   tuloksen ja Electron-pyynnön. Tarkistusviestin kaksi kappaletta täsmäsivät.
+   Ne eivät osoita kahta riippumatonta tarkastusta.
+3. Valvojan kuitti sitoi isännän tuloksen. Vieraan tulostiedosto ja
+   erillinen jälkitarkistus sidottiin tarkisteilla ajojen jälkeen.
+   Molemmissa vieras poistui ja lukko vapautui. Lukija hylkäsi 38
+   muunneltua vertailua, myös keskenään vaihdetut ajotiedot.
+
+Koontien järjestys selvisi kunkin ajon sisältä. Isännän erillinen
+aikakuitti puuttuu, joten ensimmäisen jälkitarkistuksen ja toisen
+käynnistyksen keskinäistä järjestystä ei päätellä vieraskelloista.
 Kokeissa ei mitattu liikennettä eikä yritetty käyttää kulutettua kuittia
 uudelleen. Isännän palautuminen on avoinna. Sääpalveluun ei otettu yhteyttä.
 

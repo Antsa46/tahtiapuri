@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { checkReservedGuest } from './weather-payload-results.mjs';
 import { finalManifest, requestHeader } from './weather-offline-build-review.mjs';
 import { attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 
@@ -140,14 +141,39 @@ export function offlineSyntheticRequestPackages(ordered, cancellation, trustedTo
 // Both records come from the independent preparer before either final image.
 // Matching a pair of builds cannot attest to open handles, publication or use.
 export function offlineReservedRequestPackages(ordered, cancellation, trustedTools, reservations) {
-  fields(reservations, ['ordered', 'cancellation']);
-  const { ordered: first, cancellation: second } = reservations;
-  for (const item of [first, second]) fields(item, ['record', 'route', 'basis', 'decision']);
+  const [first, second] = reservationPair(reservations);
   compareAttemptPair(ordered, cancellation, trustedTools, 'ordered', 'cancel',
     { reservation: first }, { reservation: second });
   return Object.freeze({ scope: 'offline-reserved-request-pair', ordered: ordered.trusted.plan,
     cancellation: cancellation.trusted.plan, payload: ordered.trusted.payload, reader: ordered.trusted.reader,
     originalDecisionProven: false });
+}
+
+function reservationPair(reservations) {
+  fields(reservations, ['ordered', 'cancellation']);
+  const items = [reservations.ordered, reservations.cancellation];
+  for (const item of items) fields(item, ['record', 'route', 'basis', 'decision']);
+  return items;
+}
+
+// Archive only. File identities are local to each independently observed guest.
+// The package-only comparator above still requires globally distinct identities.
+export function verifyReservedGuestRuns(ordered, cancellation, trustedTools, reservations, evidence) {
+  try {
+    fields(evidence, ['ordered', 'cancellation']);
+    const [first, second] = reservationPair(reservations);
+    const [a, b] = matchingBuilds(ordered, cancellation, trustedTools, 'ordered', 'cancel',
+      { reservation: first }, { reservation: second });
+    checkReservedGuest(a, first, evidence.ordered, true);
+    checkReservedGuest(b, second, evidence.cancellation, false);
+    for (const key of ['monitor', 'postScript', 'driver', 'host', 'inputs', 'admin', 'config', 'handoff', 'guest', 'post']) {
+      check(evidence.ordered.trusted[key] !== evidence.cancellation.trusted[key]);
+    }
+    return Object.freeze({ scope: 'offline-separate-guest-lifecycles', payload: a.payload.sha256,
+      ordered: 'closed', cancellation: 'before-signal', packagePairProven: false });
+  } catch {
+    throw invalid();
+  }
 }
 
 function reservedRequest(plan, { record, route, basis, decision }, pins, payload, origin, builds) {
@@ -179,7 +205,7 @@ function reservedRequest(plan, { record, route, basis, decision }, pins, payload
   }
   const grant = record.slice(0, 32);
   containsOnce(origin, grant);
-  return [grant, record.slice(32, 80)];
+  return { startIds: [grant], receiptId: record.slice(32, 80), header: digest };
 }
 
 function syntheticStart(plan, start, pins, payload, origin) {
@@ -225,6 +251,11 @@ export function offlineAttemptOwnerPackages(control, interruption, trustedTools)
 }
 
 function compareAttemptPair(first, second, trustedTools, firstMode, secondMode, firstReceipt, secondReceipt) {
+  const [a, b] = matchingBuilds(first, second, trustedTools, firstMode, secondMode, firstReceipt, secondReceipt);
+  if (a.receiptId || b.receiptId) check(a.receiptId !== b.receiptId);
+}
+
+function matchingBuilds(first, second, trustedTools, firstMode, secondMode, firstReceipt, secondReceipt) {
   for (const input of [first, second]) fields(input, ['data', 'trusted']);
   const a = comparePackage(first.data, first.trusted, firstMode, trustedTools, firstReceipt);
   const b = comparePackage(second.data, second.trusted, secondMode, trustedTools, secondReceipt);
@@ -242,6 +273,7 @@ function compareAttemptPair(first, second, trustedTools, firstMode, secondMode, 
     check((a.pins.get(name) === b.pins.get(name)) === shared);
   }
   for (const index of [3, 4]) check(a.plan.basis[index].sha256 === b.plan.basis[index].sha256);
+  return [a, b];
 }
 
 function attemptBranch(plan, mode, receipt) {
@@ -371,9 +403,9 @@ function comparePackage(data, trusted, mode, trustedTools, { start, reservation 
     containsOnce(bytes.get(host), pins.get(owner));
     containsOnce(bytes.get(host), reader);
     if (attempt) {
-      const startIds = reservation ? reservedRequest(plan, reservation, pins, payload, bytes.get(owner), sources)
-        : start ? syntheticStart(plan, start, pins, payload, bytes.get(owner)) : [];
-      return { plan, held, pins, payload, startIds };
+      const ids = reservation ? reservedRequest(plan, reservation, pins, payload, bytes.get(owner), sources)
+        : { startIds: start ? syntheticStart(plan, start, pins, payload, bytes.get(owner)) : [] };
+      return { plan, held, pins, payload, ...ids };
     }
     const transcript = createHash('sha256').update('tahtiapuri-offline-package-v1\n');
     for (const value of [trusted.plan, payload.sha256, trusted.reader]) transcript.update(value + '\n');
