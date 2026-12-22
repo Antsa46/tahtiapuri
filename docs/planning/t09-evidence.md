@@ -855,8 +855,8 @@ Kaikki 31 yhdistelmää, joissa vähintään yksi arvo oli vanha, hylättiin.
 Muistissa tehty koe tuotti 128 odotettua hylkäystä ja yhden onnistuneen
 vapautuksen. Katkennut kirjoitus esti uusinnan. Kaksi optimointitasoa
 antoivat saman tuloksen. S2:n Electron-tiedostoista täsmäsi 73/74,
-mutta juuri `startup.cjs` erosi. Windowsin kertakuitin kulutus ja
-nykyisen sovelluksen käynnistyminen siitä jäävät osoitettaviksi.
+mutta juuri `startup.cjs` erosi. Tämä vertailu ei osoita käynnistystä.
+Katso [myöhemmät vierasajot](#kertakuitin-käyttö-ja-toistuva-tiedostotunniste).
 
 ## Koepakettien vertailu
 
@@ -1281,9 +1281,9 @@ Kaikki 74 komponenttitestiä läpäisivät.
 
 Näyttö koskee synteettisiä koontitietoja, muistia ja IPC-komponenttia.
 [Valmistelukoe](#toimituksen-tarkistus-ennen-sääluvan-vahvistusta) täydentää
-tätä näyttöä Windowsissa. Kummankin kuitin kulutus, peruutus ja siivous
-samalla sovellusversiolla ovat edelleen avoinna. Sarjat 200 ja 203
-säilyvät aiempina erillisinä kokeina. Isännän palautuminen on avoin.
+tätä näyttöä Windowsissa. [Kuitin käyttökokeet](#kertakuitin-käyttö-ja-toistuva-tiedostotunniste)
+arvioidaan erikseen. Sarjojen 200 ja 203 tulokset koskevat aiempia koonteja.
+Isännän palautuminen on avoin.
 
 ### Toimituksen tarkistus ennen sääluvan vahvistusta
 
@@ -1335,6 +1335,43 @@ Vertailussa käytettiin todellisia ohjelmatiedostoja, muistissa tehtyjä
 kopioita ja synteettisiä koetietoja. Näitä Windows-ohjelmia ei käynnistetty.
 Aiemman valmistelukokeen kuittia ei voi siirtää uuteen koontiin. Kumpikin
 käyttökoe tarvitsee oman päätöksen ja varauksen ennen viimeisiä koonteja.
+
+#### Kertakuitin käyttö ja toistuva tiedostotunniste
+
+Kaksi verkotonta Windows Sandbox -ajoa käytti samaa F-toimitusta.
+Kummassakin valmistelija piti alkuperäisen varauksen auki kahden koonnin
+yli. Käynnistin tarkisti toimituksen uudelleen. Valvoja seurasi alkuperäistä
+Electron-pyyntöä. Vieras luki saman kuitin ennen käyttöä (728 tavua)
+ja käyttömerkinnän jälkeen (734 tavua). Keskeneräistä kuittia ei jäänyt.
+
+| Ajo | Mitä havaittiin | Mitä siitä voi päätellä |
+| --- | --- | --- |
+| Peruutus | Pyyntömerkki ilmestyi ja poistui. Sulkumerkkiä ei syntynyt. Paluukoodi oli 2734. | Synteettisen vastauksen peruutus ehti ennen lähetysmerkkiä. Nimikyselylle ja ennusteelle ei myönnetty lupia. |
+| Normaali sulku | Pyyntömerkki ja erillinen sulkumerkki ilmestyivät järjestyksessä. Molemmat poistuivat. Paluukoodi oli 0. | Onnistunut natiivipolku edellytti nimikyselyluvan poistoa, molempien lupien puuttumista ennen ennustelupaa ja lopuksi ennusteluvan poistoa. Työntekijät odottivat. |
+
+Molemmissa ajoissa valvoja vahvisti käyttöoikeuksien purkamisen, prosessien
+sulun sekä koetilin ja profiilin poiston. Erillinen jälkitarkistus vahvisti
+vieraan poissaolon ja ajolukon vapautumisen. Riippumaton katselmus hyväksyi
+ajot erillisinä osanäyttöinä. Aiempi peruutusyritys jäi hylätyksi, koska
+koeohjain ei välittänyt tulosta kutsujalle. Senkin vieras sulkeutui ja
+lukko vapautui. Korjaus tarkistettiin ennen uuden varauksen tekemistä.
+
+**Pakettivertailu hylkäsi parin.** Vertailu käytti toteutuneita koonteja,
+varauksia ja muistissa uudelleen muodostettuja suunnitelmia. Yritysten,
+vieraiden ja päätösten tunnukset erosivat. Kuitin tiedostotunniste toistui.
+Myös päätöstiedoston ja kummankin hakemiston tunnisteet toistuivat
+vieraiden välillä. Kunkin vieraan sisällä nämä neljä tunnistetta erosivat.
+
+[Windowsin FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)
+yksilöi tiedoston levyn sarjanumeron ja tiedostotunnisteen yhdistelmällä
+yhden tietokoneen sisällä. Tunnisteen toistuminen eri vieraskoneissa
+ei yksin osoita luvan uudelleenkäyttöä. Säilytä
+[pakettivertailun](../../tests/e2e/isolation/weather-offline-package.mjs)
+hylkäys. Pelkkä suunnitelmaan kirjoitettu vierastunnus ei osoita erillisiä
+ajoja. Älä uusi kokeita saadaksesi erilaiset tunnisteet.
+
+Kokeissa ei mitattu liikennettä eikä yritetty käyttää kulutettua kuittia
+uudelleen. Isännän palautuminen on avoinna. Sääpalveluun ei otettu yhteyttä.
 
 ### Mallikokeen hylkäys ja vieraskopion siivous
 
@@ -1580,7 +1617,8 @@ kulutuksen jälkeen. S2:n käynnistys käytti testi-ikkunaa.
 Koesarjassa 200 kumpikaan ajo ei kuluttanut toimituksen kertakuittia.
 Sarja 201 osoitti omistajan menetyksen vaikutukset samalla luettelolla.
 [Sarja 203](#kertakuitin-ja-verkkolupien-järjestys) yhdisti synteettisen
-kertakuitin, sovelluksen ja luvanvaihdon. Säilytä epäonnistumisten aineisto. Arvioi
+kertakuitin, sovelluksen ja luvanvaihdon. [F:n erilliset vierasajot](#kertakuitin-käyttö-ja-toistuva-tiedostotunniste)
+käyttivät kumpikin omaa varausta. Säilytä epäonnistumisten aineisto. Arvioi
 erikseen alkuperäisen hyväksynnän lähde, sen säilyminen koontien yli
 sekä oikeus palauttaa tila alkuperäisten kahvojen menetyksen jälkeen.
 

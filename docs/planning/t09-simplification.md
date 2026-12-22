@@ -124,8 +124,11 @@ toimituksen ja alkuperäisen pyynnön tarkistus ennen luvan kulutusta.
 oikea toimitus tuotti yhden kuitin ja poikkeava pysähtyi ennen vahvistusta.
 Jälkimmäisessä tapauksessa tarkista hylkäyksen syy, käyttökelpoisen
 kuitin puuttuminen ja siivous. Pelkkä käynnistymättä jääminen ei riitä.
-Koetili ja verkkoluvat pysyvät omien valvojiensa vastuulla. Isäntäkoneen
-oikeudet säilyvät ennallaan. Oikea sääpyyntö kuuluu erikseen vaiheeseen S5.
+[Peruutus ja normaali sulku](t09-evidence.md#kertakuitin-käyttö-ja-toistuva-tiedostotunniste)
+etenivät erikseen. Säilytä kummankin ajon omat tarkistukset ja
+pakettivertailun hylkäys. Koetili ja verkkoluvat pysyvät omien
+valvojiensa vastuulla. Isäntäkoneen oikeudet säilyvät ennallaan.
+Oikea sääpyyntö kuuluu erikseen vaiheeseen S5.
 
 ### Mitä vertailukoonnista säilyy
 
