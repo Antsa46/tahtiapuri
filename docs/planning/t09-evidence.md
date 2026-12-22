@@ -1722,6 +1722,30 @@ Pakettia ei toimitettu vieraaseen eikä käynnistetty. Seuraavaksi varmista
 suojattu toimitus ja saman yrityksen valvojaotos, työntekijän alustustulos,
 verrokit ja sulku. Koonti ei osoita verkkorajoja tai palautumista.
 
+#### Yhden CPU-käynnistyksen tulosten arviointi
+
+Paikallinen tuloslukija arvioi yhden käynnistyksen. F:n kahden käynnistyksen
+vertailu säilyy omana kokeenaan. Ennen ajoa tarkistettiin yhdeksän ehtoa ja
+jäsennettiin kuusi PowerShell-skriptiä sekä yksi Node-ajuri. Lukijan korjausten
+jälkeen kaikkien seitsemän tiedoston tarkisteet täsmäsivät ennakkotarkistukseen.
+
+| Kysymys | Hyväksyttävä näyttö |
+| --- | --- |
+| Saapuiko oikea paketti? | Saman yrityksen luettelo, sovelluksen ja käynnistimen tarkisteet sekä työpöytätuloksen alkuperä täsmäävät. |
+| Sulkeutuiko ajo normaalisti? | Koetili täytti ehdot. Electron, käynnistimen taustatyöt, kuuntelijat, profiili, koetili, vieras ja ohjausyhteys sulkeutuivat. Ristiriitainen palautumistieto estää hyväksynnän. |
+| Mitä työntekijässä tapahtui? | Samasta yrityksestä saatiin kelvollinen alustuskuitti ja valvoja vahvisti sekä koetilin että kyseisen havainnon. Ilman molempia vahvistuksia mittaus jää avoimeksi. |
+
+Puuttuva tai virheellinen alustuskuitti estää tämän sovellustuloksen hyväksynnän.
+Kutsuja varmentaa erikseen alkuperäiset syötteet, käytetyn vierasasetuksen ja
+kuittihakemiston ennen lukijan käyttöä. Asetusten ja skriptien tarkisteet
+on saatava riippumattomasta lähteestä.
+
+Kohdennetut testit läpäisivät 31/31. Lukija hylkäsi 34 ristiriitaa sekä
+valvojaosumalla että ilman sitä. Kolmen aiemman ajon tallenteet hylättiin
+uuden yrityksen näyttönä. Riippumaton katselmus hyväksyi korjatun tulkinnan.
+Tässä vaiheessa ei käynnistetty vierasta tai sovellusta. Varsinainen toimitus,
+työntekijän alustus ja yhteysestot ovat yhä avoimia.
+
 ## Toimitus ja isännän palautuminen
 
 S2:n ja S3:n kokeissa oli eri luettelo. Sido varaus, kertakäyttö ja
