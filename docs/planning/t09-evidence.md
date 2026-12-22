@@ -1510,6 +1510,33 @@ sisältö, viittaukset ja palautustarve. Täyden koonnin keskeytyksestä
 palautuminen ja [isännän siivous](#palautuminen-ilman-alkuperäisiä-kahvoja)
 ovat avoinna. Aiemman epäselvän työtilan omistajuus ei ratkea jälkikäteen.
 
+#### Koontivaraus ennen kopiointia
+
+Verkottoman yhteispaketin koonti on kaksivaiheinen. Kutsuja tallentaa
+etukäteen uuden koontitunnisteen, yrityksen sekä lähde- ja sovellusluetteloiden
+tarkisteet erilleen työtilasta. Varaus luo tyhjän kansion ja palauttaa
+sen nimen ja omistajuuskuitin tarkisteen. Tallenna ja lue tulos takaisin
+ennen toisen prosessin käynnistystä. Jos tallennus jäi kesken, keskeytä.
+Säilytä epäselvä kohde. Älä johda odotettua tarkistetta siitä itsestään.
+
+Toinen prosessi tunnistaa kansion ja sen vanhemman, vahvistaa oikeudet,
+vertaa kuittia ja vaatii tyhjän juuren. Lähdelokin voi luoda vain kerran.
+Jos työ pysähtyy sen jälkeen, samaan varaukseen ei aloiteta toista koontia.
+Aiempi yksivaiheinen kutsu ei riitä. Muiden koontitapojen valinta säilyy.
+
+Synteettisessä Windows-kokeessa ensimmäinen prosessi palautti varauksen.
+Toinen pysähtyi puuttuvaan aloitustiedostoon ennen paketin kopiointia.
+Kolmas hylkäsi käytetyn varauksen. Uusi lukija tunnisti saman juuren ja
+alkuperäisen 33 lähteen lokin. Varmistettu koetila ja kuitin työkappale
+poistettiin ja niiden poissaolo tarkistettiin uudelleen. Komponenttitestit
+läpäisivät kahdessa PowerShell-versiossa. [Mittauskopion](#erillinen-cpu-mittauskoonti)
+204 syötteestä vaihtui vain koontiskripti. Käynnistimen 33 syötettä
+tarkistettiin uudelleen.
+
+Tulos koskee hallittua koontivirhettä. Se ei osoita täydestä koonnista
+palautumista, käynnissä olevan kirjoittajan päättymistä tai virrankatkaisun
+jälkeistä siivousta. Aiemman epäselvän kansion rajaus säilyy.
+
 ### Mallin verkkokokeen rajat
 
 Sarjoissa 204 ja 206 käytettiin erillisiä mittauskoonteja. Kummassakin
