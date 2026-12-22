@@ -38,13 +38,31 @@ export function planHeader(record, expected) {
 
 // The decision is the original preparer's separate 80-character record.
 // Only its grant belongs in the launcher. Keep the file identity private.
-export function reservationHeader(record, expected, decision) {
+function reservation(record, expected, decision) {
   const plan = review(record, expected);
   if (typeof decision !== 'string' || decision.length !== 80 || /[^0-9a-f]/.test(decision) ||
       decision.slice(0, 32) !== plan.grant || !identity(decision.slice(32)) ||
       [plan.receipt, plan.origin, plan.journal].includes(decision.slice(32)))
     throw new Error('approval-decision');
-  return header(plan);
+  return plan;
+}
+
+export function reservationHeader(record, expected, decision) {
+  return header(reservation(record, expected, decision));
+}
+
+// Keep the separate recovery header authoritative for the in-image bytes.
+// Any disagreement with the reserved plan must stop compilation.
+export function requestHeader(record, expected, decision) {
+  const { grant, receipt, attempt, origin, journal, route, images } = reservation(record, expected, decision);
+  const names = roles.map(role => '::recovery_pins::' + role + 'Sha');
+  const checks = names.map((name, i) =>
+    'static_assert(sizeof(' + name + ')==65 && std::string_view(' + name + ',65)==' +
+    'std::string_view("' + images[i] + '",65));\n').join('');
+  return '#pragma once\n#include "weather-offline-recovery-pins.h"\n' +
+    'namespace weather_field::detail::origin::ticket {\n' + checks +
+    'inline const approval::BuildPlan requestPlan{{"' + grant + '","' + receipt + '"},"' +
+    [attempt, origin, journal, route].join('","') + '",' + names.join(',') + '};\n}\n';
 }
 
 function header({ grant, receipt, attempt, origin, journal, route, images }) {

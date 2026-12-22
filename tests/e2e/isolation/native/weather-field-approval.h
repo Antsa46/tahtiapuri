@@ -130,8 +130,8 @@ template<class Storage> class Admission final {
         file_.match(ready_+std::string(mark));
     }
 public:
-    Admission(Storage& file,const Grant& grant,const Binding& binding)
-        :file_(file),ready_(expected(grant,binding)) {
+    Admission(Storage& file,const Grant& authorization,const Binding& binding)
+        :file_(file),ready_(expected(authorization,binding)) {
         file_.match(ready_);
     }
     Admission(const Admission&)=delete;

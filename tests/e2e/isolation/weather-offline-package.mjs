@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { finalManifest, reservationHeader } from './weather-offline-build-review.mjs';
+import { finalManifest, requestHeader } from './weather-offline-build-review.mjs';
 import { attemptPayloadCatalog, payloadCatalog } from './weather-payload-catalog.mjs';
 
 const owner = 'origin-guest.exe', host = 'weather-field-host.exe', peer = 'account-field.exe';
@@ -160,7 +160,7 @@ function reservedRequest(plan, { record, route, basis, decision }, pins, payload
   check(receipt.define === 'TAHTIAPURI_OFFLINE_REQUEST_RECEIPT');
   const expected = { attempt: plan.attempt.replaceAll('-', ''), route, desktop: pins.get(desktop),
     broker: pins.get(broker), worker: pins.get(worker), peer: pins.get(peer), payload: payload.sha256 };
-  const header = Buffer.from(reservationHeader(record, expected, decision));
+  const header = Buffer.from(requestHeader(record, expected, decision));
   const digest = hash(header);
   check(digest !== (plan.heldForecast ?? plan.cancelReply).recoveryHeader);
   check(receipt.manifest === finalManifest(record, expected, pins.get(owner), pins.get(host)));

@@ -110,16 +110,18 @@ Jätä uusi apuohjelma tekemättä, jos sama havainto saadaan sovelluksesta.
 
 ### Sääluvan valmistelu verkottomassa kokeessa
 
-Rajaa nykyisen valmistelijan uusi sovelluspaketin tarkistus verkottomaan
-Windows Sandboxiin.
+Valmistelija ja käynnistin käyttävät samaa vain lukevaa tarkistusta.
+Kumpikin tarkistaa toimituksen itse. Valmistelija käyttää sitä vain
+verkottomassa Windows Sandboxissa. Omistajuus ja oikeuksien muutos
+kuuluvat edelleen käynnistimen omaan vaiheeseen.
 Säilytä [alkuperäinen varaus](t09-evidence.md#normaalin-sulun-ja-peruutuksen-erilliset-varaukset)
 koontien yli. Vertaa lopullisia ohjelmia ja koko sovelluksen tiedostoja
 ennalta sidottuun toimitukseen ennen kertaluvan vahvistamista. Käytä
 olemassa olevia tiedosto- ja roolitarkistuksia. Säilytä käynnistimen oma
 toimituksen ja alkuperäisen pyynnön tarkistus ennen luvan kulutusta.
 
-Osoita erillisillä varauksilla, että oikea toimitus voidaan vahvistaa
-kerran ja että poikkeava toimitus pysähtyy jo ennen vahvistusta.
+[Kahden erillisen varauksen kokeessa](t09-evidence.md#toimituksen-tarkistus-ennen-sääluvan-vahvistusta)
+oikea toimitus tuotti yhden kuitin ja poikkeava pysähtyi ennen vahvistusta.
 Jälkimmäisessä tapauksessa tarkista hylkäyksen syy, käyttökelpoisen
 kuitin puuttuminen ja siivous. Pelkkä käynnistymättä jääminen ei riitä.
 Koetili ja verkkoluvat pysyvät omien valvojiensa vastuulla. Isäntäkoneen

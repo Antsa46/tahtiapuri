@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { finalManifest, planHeader, reservationHeader } from './weather-offline-build-review.mjs';
+import { finalManifest, planHeader, requestHeader, reservationHeader } from './weather-offline-build-review.mjs';
 
 const grant = '00000000000040008000000000000001';
 const attempt = '0000000000004000b000000000000002';
@@ -33,8 +33,29 @@ test('reservation requires the same grant and a separate decision file without c
     decision.toUpperCase(), decision.slice(0, -1) + 'g', attempt + volume + file,
     grant + '0'.repeat(16) + file, grant + volume + '0'.repeat(32),
     grant + receipt, grant + origin, grant + journal]) {
-    assert.throws(() => reservationHeader(record, expected, bad), /^Error: approval-decision$/);
+    for (const render of [reservationHeader, requestHeader])
+      assert.throws(() => render(record, expected, bad), /^Error: approval-decision$/);
   }
+});
+
+test('a request checks both pin sources and keeps the decision file identity private', () => {
+  const decision = grant + 'b'.repeat(48);
+  const text = requestHeader(record, expected, decision);
+  assert.equal(text, requestHeader(record, expected, grant + 'c'.repeat(48)));
+  assert(!text.includes(decision.slice(32)));
+  const [checks, plan] = text.split('inline const approval::BuildPlan requestPlan');
+  assert.match(checks, /#include "weather-offline-recovery-pins\.h"/);
+  assert.equal(checks.split('static_assert(').length, 6);
+  for (const role of ['desktop', 'broker', 'worker', 'peer', 'payload']) {
+    const name = '::recovery_pins::' + role + 'Sha';
+    const value = expected[role];
+    assert(checks.includes('static_assert(sizeof(' + name + ')==65 && std::string_view(' +
+      name + ',65)==std::string_view("' + value + '",65));'));
+    assert.equal(plan.split(name).length, 2);
+    assert(!plan.includes(value));
+    assert.throws(() => requestHeader(record, { ...expected, [role]: launcher }, decision), /approval-pins/);
+  }
+  assert.equal(plan.split(grant).length, 2);
 });
 
 test('rejects non-string, truncated, extended and non-hex handoffs', () => {

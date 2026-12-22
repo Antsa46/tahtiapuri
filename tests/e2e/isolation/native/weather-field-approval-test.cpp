@@ -465,7 +465,72 @@ void holdBuild() {
     std::cout<<"reviewed once\n";
 }
 
+// The memory test observes protocol boundaries, not Windows file permissions.
+void deliveryOrder() {
+    const auto plan=planFor(grant,pins);
+    const auto manifest=manifestFor(plan,{pins.launcher,pins.host});
+    struct Delivery {
+        string& trace;
+        Binding files;
+        unsigned failAt;
+        Binding inspect() {
+            trace+='I';
+            if (!failAt) throw std::runtime_error("payload-digest");
+            return files;
+        }
+        Binding recheck() {
+            trace+='R';
+            if (!--failAt) files.worker[0]='e';
+            return files;
+        }
+    };
+    struct Receipt {
+        string& trace;
+        BuildReview review;
+        string pending,published;
+        void seal(const BuildPlan& b,std::string_view m,const Binding& actual) {
+            trace+='S';
+            pending=review.finish(b,m,actual);
+        }
+        void publish() {
+            trace+='P';
+            check(pending==ready && published.empty());
+            published=pending;
+            pending.clear();
+        }
+    };
+    const auto run=[&](unsigned failAt,const Binding& files,const string& record,
+                       const char* steps,const char* failure) {
+        string trace;
+        Delivery delivery{trace,files,failAt};
+        Receipt receipt{trace,BuildReview(plan),{},{}};
+        try {
+            publishDelivery(receipt,plan,record,delivery);
+            check(!failure && receipt.published==ready);
+        } catch (const std::runtime_error& error) {
+            check(failure && string(error.what())==failure);
+        }
+        check(trace==steps);
+        check(receipt.pending==(trace=="ISR" ? ready : ""));
+        check(receipt.published==(trace=="ISRPR" ? ready : ""));
+    };
+    run(3,pins,manifest,"ISRPR",nullptr);
+    run(0,pins,manifest,"I","payload-digest");
+    run(1,pins,manifest,"ISR","approval-sealed-change");
+    run(2,pins,manifest,"ISRPR","approval-published-change");
+    auto changed=manifest;
+    changed[64]='f';
+    run(3,pins,changed,"I","approval-final-review");
+    for (auto part:{&Binding::launcher,&Binding::host,&Binding::desktop,&Binding::broker,
+                    &Binding::worker,&Binding::peer,&Binding::payload,&Binding::route,
+                    &Binding::originRoot,&Binding::journalRoot,&Binding::attempt}) {
+        auto wrong=pins;
+        (wrong.*part)[0]='e';
+        run(3,wrong,manifest,"I","approval-final-review");
+    }
+}
 void buildChecks() {
+    deliveryOrder();
     static_assert(!std::is_copy_constructible_v<BuildReview> && !std::is_move_constructible_v<BuildReview>);
     const auto plan=planFor(grant,pins);
     const string decisionFile(48,'d');
@@ -479,7 +544,17 @@ void buildChecks() {
     auto initial=plan;
     BuildReview review(initial);
     initial.route[0]='c';
+    const auto request=requestHeader(plan);
+#ifdef TAHTIAPURI_S4_PREPARE
+    check(review.header()==request && review.header()!=requestHeader(initial));
+#else
     check(review.header()==planHeader(plan) && review.header()!=planHeader(initial));
+#endif
+    const auto initializer=request.find("inline const approval::BuildPlan requestPlan");
+    check(initializer!=string::npos && request.find("compiledPlan")==string::npos);
+    for (const auto& digest:{plan.desktop,plan.broker,plan.worker,plan.peer,plan.payload})
+        check(request.find(digest)<initializer && request.find(digest)==request.rfind(digest));
+    check(request.find(plan.grant.id,initializer)!=string::npos && request!=requestHeader(initial));
     check(review.finish(plan,manifest,pins)==ready);
     refuses([&]{ review.finish(plan,manifest,pins); });
     const auto reject=[&](const BuildPlan& reviewed,std::string_view input,const Binding& actual) {

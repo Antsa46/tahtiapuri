@@ -1280,10 +1280,61 @@ kutsuja ei saanut ennustetta. Omistaja sai yhden peruutusilmoituksen.
 Kaikki 74 komponenttitestiä läpäisivät.
 
 Näyttö koskee synteettisiä koontitietoja, muistia ja IPC-komponenttia.
-Windowsissa on vielä osoitettava alkuperäisten kahvojen säilyminen
-koontien yli, kummankin kuitin kulutus, peruutus ja siivous samalla
-sovellusversiolla. Sarjat 200 ja 203 säilyvät aiempina erillisinä kokeina.
-Isännän palautuminen on edelleen avoin.
+[Valmistelukoe](#toimituksen-tarkistus-ennen-sääluvan-vahvistusta) täydentää
+tätä näyttöä Windowsissa. Kummankin kuitin kulutus, peruutus ja siivous
+samalla sovellusversiolla ovat edelleen avoinna. Sarjat 200 ja 203
+säilyvät aiempina erillisinä kokeina. Isännän palautuminen on avoin.
+
+### Toimituksen tarkistus ennen sääluvan vahvistusta
+
+S4:n valmistelija ja käynnistin käyttävät samaa vain lukevaa tarkistusta.
+Lukija tarkistaa sovelluksen tiedostopuun, tiedostojen tunnisteet,
+sisällön ja käyttöoikeudet. Valmistelija pitää kohteet auki kuitin
+julkaisuun ja takaisinlukuun asti. Käynnistimen pitää tarkistaa sama
+toimitus uudelleen ennen kuitin käyttöä. Oikeuksien muuttaminen,
+koetilin hallinta ja verkkoluvat eivät kuulu lukijalle.
+
+Kaksi erillistä verkotonta Windows Sandbox -koetta käytti F:n
+sovellustiedostoja ja omia varauksia. Valmistelija säilytti alkuperäiset
+kahvat molempien koontivaiheiden ajan. Se tarkisti myös lopulliset
+ohjelmat ja niiden sidoksen varaukseen.
+
+| Toimitus | Havainto |
+| --- | --- |
+| Alkuperäinen | Valmistelija julkaisi yhden 728 tavun kuitin ja vahvisti sen takaisinluvulla. Keskeneräinen tiedosto poistui. Kuittia ei käytetty. |
+| Yhden tavun muutos vieraan ajotapatiedostossa | Syynä oli `payload-digest`. Alkuperäinen keskeneräinen tiedosto pysyi tyhjänä eikä valmista kuittia syntynyt. |
+
+Molemmat vieraat sulkeutuivat ja ajolukot vapautuivat. Riippumaton
+katselmus hyväksyi tämän rajauksen. Muistissa tarkistettiin lisäksi
+julkaisujärjestys, sidosten poikkeamat ja takaisinluvun virheet.
+Windowsin sovitus ja raakahavainnot säilyvät paikallisina.
+
+Kumpikaan koe ei käynnistänyt Electronia tai myöntänyt verkkolupaa.
+Ne eivät osoita kertakäyttöä, peruutusta tai isännän palautumista.
+Koontien tarkastuksessa käynnistimen viisi toimitustarkistetta löytyivät
+kukin kahdesti. Käynnistys edellyttää yhtä esiintymää ja molempien
+lähteiden yhtäpitävyyttä.
+
+#### Käynnistimen tarkisteet koonnin jälkeen
+
+[Uusi koontiotsake](../../tests/e2e/isolation/native/weather-field-approval-build.h)
+vertaa varauksen viittä tarkistetta palautumisessa käytettäviin arvoihin
+jo käännöksessä. Käynnistin käyttää samoja viittä taulukkoa. S2:n vanha
+otsake säilyy erillään. Käynnistimen oma tiedostotarkistus ja
+[pakettivertailun](../../tests/e2e/isolation/weather-offline-package.mjs)
+vaatimus yhdestä esiintymästä säilyvät.
+
+Kahden uuden Windows-koonnin varaukset olivat synteettisiä. Normaalin
+sulun ja peruutuksen versioissa jokainen tarkiste ja päätöstunnus löytyi
+käynnistimestä täsmälleen kerran. C++ ja JavaScript tuottivat samat
+otsakkeet. Erillinen käännöstesti hylkäsi kaikki 14 ristiriitaa, myös
+roolien vaihdot ja tarkisteen pituuden muutokset. Pakettivertailu hyväksyi
+koontiparin ja hylkäsi väärän lähdepolun kummassakin versiossa.
+
+Vertailussa käytettiin todellisia ohjelmatiedostoja, muistissa tehtyjä
+kopioita ja synteettisiä koetietoja. Näitä Windows-ohjelmia ei käynnistetty.
+Aiemman valmistelukokeen kuittia ei voi siirtää uuteen koontiin. Kumpikin
+käyttökoe tarvitsee oman päätöksen ja varauksen ennen viimeisiä koonteja.
 
 ### Mallikokeen hylkäys ja vieraskopion siivous
 

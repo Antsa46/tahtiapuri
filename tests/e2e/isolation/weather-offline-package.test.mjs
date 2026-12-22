@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fixtureTools, offlinePackageFixture as fixture } from './weather-offline-package.fixture.mjs';
-import { finalManifest, reservationHeader } from './weather-offline-build-review.mjs';
+import { finalManifest, requestHeader, reservationHeader } from './weather-offline-build-review.mjs';
 import { attemptPayloadCatalog } from './weather-payload-catalog.mjs';
 import { verifySyntheticRequestEvidence } from './weather-payload-results.mjs';
 import { offlineActiveOwnerPackage, offlineAttemptOwnerPackages, offlineOwnerPackages, offlineRequestBasis, offlineRequestPackages,
@@ -146,7 +146,8 @@ function reservedRequest(request, options = {}) {
       raw[host].write(hash(raw[owner]), 0, 'ascii');
     }
     if (rows) {
-      const header = Buffer.from(reservationHeader(record, pins, decision));
+      const render = options.legacyHeader ? reservationHeader : requestHeader;
+      const header = Buffer.from(render(record, pins, decision));
       const source = { path: 'trial/weather-offline-s2-plan.h', bytes: header.length, ...ref(header) };
       rows[owner].sourceFiles.push(source);
       options.editHeader?.(source, rows);
@@ -210,6 +211,7 @@ test('repinned packages require independent reservations, one owner header and e
   };
   for (const options of [{ grant: a.record.slice(0, 32) }, { receipt: a.record.slice(32, 80) },
     { attempt: a.record.slice(80, 112) }, { model: 'other' }, { embedded: 0 }, { embedded: 2 }]) rejectCancel(options);
+  rejectCancel({ legacyHeader: true });
   // The peer is trial-specific, so pairwise comparisons alone cannot catch a rebuilt receipt.
   rejectCancel({ editHeader(_, rows) { rows[peer].sourceFiles.push(ref('later input')); } });
   // One source entry cannot double as the recovery and reservation headers.
